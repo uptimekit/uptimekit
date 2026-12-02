@@ -13,16 +13,14 @@ Before you begin, ensure you have the following installed on your server or loca
 ## Installation Steps
 
 <Steps>
-  <Step title="Clone the Repository">
-    Start by downloading [docker-compose.yml](https://github.com/uptimekit/uptimekit) and [.env.example](https://github.com/uptimekit/uptimekit)
-  </Step>
-  <Step title="Configure Environment Variables">
-    Create a copy of the example environment file:
+  <Step title="Download the Configuration Files">
+    Download [docker-compose.yml](https://github.com/uptimekit/uptimekit/blob/main/docker-compose.yml) and save [.env.example](https://github.com/uptimekit/uptimekit/blob/main/.env.example) as `.env`:
 
     ```bash
-    curl -L https://raw.githubusercontent.com/uptimekit/uptimekit/refs/heads/main/docker-compose.production.yml -o docker-compose.production.yml
+    curl -o docker-compose.yml https://raw.githubusercontent.com/uptimekit/uptimekit/main/docker-compose.yml && curl -L https://raw.githubusercontent.com/uptimekit/uptimekit/refs/heads/main/.env.example -o .env
     ```
-
+  </Step>
+  <Step title="Configure Environment Variables">
     Open the `.env` file and configure the following variables. Make sure to replace the placeholder values with your actual configuration.
 
     ```ini
@@ -72,7 +70,7 @@ Before you begin, ensure you have the following installed on your server or loca
 
 ## Updating the Dashboard
 
-To update to the latest version, pull the latest changes from git and restart the containers:
+To update to the latest version, pull the latest images and restart the containers:
 
 ```bash
 docker compose pull
