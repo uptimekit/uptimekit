@@ -45,7 +45,7 @@ You can host your status pages on a custom domain by configuring the `APP_STATUS
 
 <Info>
     If you don't configure a custom domain, status pages will be accessible via
-    the default the domain reverse proxying the status page.
+    the default domain that reverse proxies the status page.
 </Info>
 
 ## Slug-Based Routing
@@ -133,7 +133,7 @@ You can make status pages private by enabling password protection. This is usefu
     ```
 
     <Info>
-      This environment variable is **optional**. If not set, UptimeKit will use `BETTER_AUTH_SECRET` as a fallback. The secret is used to sign session tokens, not for the actual status page passwords (those are set per-page in the dashboard).
+      This environment variable is **optional**. If not set, UptimeKit will use `APP_SECRET` as a fallback, then `BETTER_AUTH_SECRET`. The secret is used to sign session tokens, not for the actual status page passwords (those are set per-page in the dashboard).
     </Info>
 
     <Info>
@@ -168,9 +168,9 @@ Password-protected status pages include several security features:
 | Secure Storage   | Passwords are never stored in plain text                                                                           |
 
 <Warning>
-    Always use strong, unique passwords for protected status pages. Either
-    `STATUS_PAGE_ACCESS_SECRET` or `BETTER_AUTH_SECRET` must be configured for
-    password protection to work.
+    Always use strong, unique passwords for protected status pages. One of
+    `STATUS_PAGE_ACCESS_SECRET`, `APP_SECRET` or `BETTER_AUTH_SECRET` must be
+    configured for password protection to work.
 </Warning>
 
 ### User Authentication Flow
@@ -217,7 +217,7 @@ Here's a complete example of status page configuration in your `.env` file:
 ```ini
 # Status Page Configuration
 APP_STATUS_PAGE_DOMAIN=status.uptimekit.dev
-STATUS_PAGE_ACCESS_SECRET=dGhpcyBpcyBhIHZlcnkgc2VjdXJlIHNlY3JldCBrZXk=  # Optional, falls back to BETTER_AUTH_SECRET
+STATUS_PAGE_ACCESS_SECRET=dGhpcyBpcyBhIHZlcnkgc2VjdXJlIHNlY3JldCBrZXk=  # Optional, falls back to APP_SECRET, then BETTER_AUTH_SECRET
 
 # Dashboard Configuration
 BETTER_AUTH_SECRET=change_me_to_a_secure_secret  # Also used as fallback for STATUS_PAGE_ACCESS_SECRET
