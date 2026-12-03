@@ -108,6 +108,7 @@ export interface IncidentMonitor {
 export interface Incident {
     id: string;
     title: string;
+    description?: string | null;
     status: string;
     severity: string;
     startedAt: Date;

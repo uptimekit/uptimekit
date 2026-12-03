@@ -91,6 +91,12 @@ export function IncidentCard({
 
             {isExpanded && (
                 <div className="animate-slide-up border-border border-t px-5 pt-4 pb-5">
+                    {incident.description && (
+                        <p className="mb-4 whitespace-pre-wrap text-card-foreground text-sm">
+                            {incident.description}
+                        </p>
+                    )}
+
                     {/* Affected services */}
                     {incident.monitors && incident.monitors.length > 0 && (
                         <div className="mb-4">

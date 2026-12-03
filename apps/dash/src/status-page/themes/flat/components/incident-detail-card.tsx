@@ -1,3 +1,4 @@
+import { isIncidentOver } from "@/status-page/lib/status-event";
 import type { Incident } from "../../types";
 import { IncidentCard } from "./incident-card";
 
@@ -6,7 +7,7 @@ interface IncidentDetailCardProps {
 }
 
 export function IncidentDetailCard({ incident }: IncidentDetailCardProps) {
-    const isResolved = incident.endedAt !== null;
+    const isResolved = isIncidentOver(incident);
 
     return (
         <div className={isResolved ? "opacity-80" : undefined}>
