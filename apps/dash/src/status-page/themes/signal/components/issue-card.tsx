@@ -1,6 +1,7 @@
 import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
+import { isIncidentOver } from "@/status-page/lib/status-event";
 import { cn } from "@/status-page/lib/utils";
 import type { Incident } from "../../types";
 import { StatusBadge, StatusDot } from "./status-indicator";
@@ -42,7 +43,7 @@ export function IssueCard({ incident, className, ...display }: IssueCardProps) {
                             </h3>
                             <p className="mt-1 text-[12px] text-muted-foreground">
                                 {formatShortDate(incident.startedAt)}
-                                {incident.endedAt ? " • Resolved" : ""}
+                                {isIncidentOver(incident) ? " • Resolved" : ""}
                             </p>
                         </div>
                     </div>
