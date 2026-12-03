@@ -179,6 +179,7 @@ export async function prepareStatusPageData(
         ...activeReports.map((r) => ({
             id: r.id,
             title: r.title,
+            description: r.description,
             status: r.status,
             severity: r.severity,
             startedAt: r.startedAt,
@@ -197,6 +198,7 @@ export async function prepareStatusPageData(
         ...activeMaintenances.map((m) => ({
             id: m.id,
             title: m.title,
+            description: m.description,
             status: m.status,
             severity: "maintenance",
             startedAt: m.startAt,
@@ -219,6 +221,7 @@ export async function prepareStatusPageData(
         ...reports.map((r) => ({
             id: r.id,
             title: r.title,
+            description: r.description,
             status: r.status,
             severity: r.severity,
             startedAt: r.startedAt,
@@ -237,6 +240,7 @@ export async function prepareStatusPageData(
         ...maintenances.map((m) => ({
             id: m.id,
             title: m.title,
+            description: m.description,
             status: m.status,
             severity: "maintenance",
             startedAt: m.startAt,

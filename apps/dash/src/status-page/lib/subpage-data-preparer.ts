@@ -37,6 +37,7 @@ function mapIncident(report: StatusPageReport, routeSlug?: string) {
     return {
         id: report.id,
         title: report.title,
+        description: report.description,
         status: report.status,
         severity: report.severity,
         startedAt: report.startedAt,
@@ -61,6 +62,7 @@ function mapMaintenanceIncident(
     return {
         id: maintenance.id,
         title: maintenance.title,
+        description: maintenance.description,
         status: maintenance.status,
         severity: "maintenance",
         startedAt: maintenance.startAt,

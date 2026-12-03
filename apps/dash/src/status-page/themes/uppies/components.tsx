@@ -1,7 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 import { SubscribeForm } from "@/status-page/components/subscribe-form";
 import { buildPath } from "@/status-page/lib/route-utils";
-import { formatEventDateTime } from "@/status-page/lib/status-event";
+import {
+    formatEventDateTime,
+    isIncidentOver,
+} from "@/status-page/lib/status-event";
 import { cn } from "@/status-page/lib/utils";
 import type {
     Incident,
@@ -271,7 +274,7 @@ function ImpactChips({ incident }: { incident: Incident }) {
 
 function Updates({ incident }: { incident: Incident }) {
     if (incident.activities.length === 0) return null;
-    const dotClass = incident.endedAt ? undefined : "update-open";
+    const dotClass = isIncidentOver(incident) ? undefined : "update-open";
 
     return (
         <ol className="updates">
@@ -303,15 +306,21 @@ export function OpenIncident({
 }) {
     return (
         <article
-            className={cn("incident", !incident.endedAt && "incident-open")}
+            className={cn(
+                "incident",
+                !isIncidentOver(incident) && "incident-open",
+            )}
         >
             <Heading>{incident.title}</Heading>
             <p className="meta">
                 started {formatEventDateTime(incident.startedAt)} UTC
-                {incident.endedAt
+                {isIncidentOver(incident) && incident.endedAt
                     ? `, resolved ${formatEventDateTime(incident.endedAt)} UTC`
                     : null}
             </p>
+            {incident.description ? (
+                <p className="update-body">{incident.description}</p>
+            ) : null}
             <ImpactChips incident={incident} />
             <Updates incident={incident} />
         </article>

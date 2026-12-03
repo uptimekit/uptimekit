@@ -26,10 +26,19 @@ export function getIncidentStatus(incident: Incident): StatusType {
     return getEventStatus(incident.severity, incident.status);
 }
 
+// Maintenance endedAt holds the planned end, so it is set before the window even starts.
+export function isIncidentOver(incident: Incident): boolean {
+    if (incident.severity === "maintenance") {
+        return incident.status === "completed";
+    }
+    return incident.endedAt !== null;
+}
+
 export function maintenanceToIncident(maintenance: Maintenance): Incident {
     return {
         id: maintenance.id,
         title: maintenance.title,
+        description: maintenance.description,
         status: maintenance.status,
         severity: "maintenance",
         startedAt: maintenance.startAt,

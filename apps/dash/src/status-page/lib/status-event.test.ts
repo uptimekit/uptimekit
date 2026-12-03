@@ -4,6 +4,7 @@ import {
     formatEventDate,
     formatEventDateTime,
     getEventStatus,
+    isIncidentOver,
     maintenanceToIncident,
 } from "./status-event";
 
@@ -40,9 +41,16 @@ describe("status event semantics", () => {
             id: "maintenance-1",
             severity: "maintenance",
             startedAt: maintenance.startAt,
+            description: "Planned maintenance",
             endedAt: maintenance.endAt,
             activities: [],
         });
+        expect(isIncidentOver(maintenanceToIncident(maintenance))).toBe(false);
+        expect(
+            isIncidentOver(
+                maintenanceToIncident({ ...maintenance, status: "completed" }),
+            ),
+        ).toBe(true);
     });
 
     it("formats public event dates in UTC", () => {
