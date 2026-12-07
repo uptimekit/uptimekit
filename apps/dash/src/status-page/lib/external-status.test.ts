@@ -1,3 +1,7 @@
+import { EventEmitter } from "node:events";
+import https from "node:https";
+import type { LookupFunction } from "node:net";
+import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     getExternalMonitorStatus,
@@ -26,7 +30,40 @@ vi.mock("node:dns/promises", () => ({
 afterEach(() => {
     dnsLookupMock.mockReset();
     fetchPublicHttpUrlMock.mockClear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
+
+// Stands in for the network: connects to whatever the request's own lookup
+// returns and answers with `body`, recording each address it connected to.
+function serveOverHttps(body: string) {
+    const connectedTo: string[] = [];
+    vi.spyOn(https, "request").mockImplementation(((
+        url: URL,
+        options: { lookup: LookupFunction },
+        onResponse: (response: PassThrough) => void,
+    ) => {
+        const request = Object.assign(new EventEmitter(), {
+            destroy: (error: Error) => request.emit("error", error),
+            end: () =>
+                options.lookup(url.hostname, {}, (error, address) => {
+                    if (error) {
+                        request.emit("error", error);
+                        return;
+                    }
+                    connectedTo.push(String(address));
+                    const response = Object.assign(new PassThrough(), {
+                        statusCode: 200,
+                        headers: {},
+                    });
+                    onResponse(response);
+                    response.end(body);
+                }),
+        });
+        return request;
+    }) as unknown as typeof https.request);
+    return connectedTo;
+}
 
 describe("external status helpers", () => {
     it("recognizes configured external monitor types", () => {
@@ -118,20 +155,54 @@ describe("external status helpers", () => {
         expect(dnsLookupMock).not.toHaveBeenCalled();
     });
 
-    it("refuses a host whose address at connection time is private", async () => {
-        dnsLookupMock.mockResolvedValue([
-            { address: "169.254.169.254", family: 4 },
-        ]);
+    it("connects to the address it checked instead of resolving again (DNS rebinding)", async () => {
+        dnsLookupMock
+            .mockResolvedValueOnce([{ address: "93.184.216.34", family: 4 }])
+            .mockResolvedValue([{ address: "169.254.169.254", family: 4 }]);
+        const connectedTo = serveOverHttps(
+            JSON.stringify({
+                components: [{ id: "edge", status: "OPERATIONAL" }],
+            }),
+        );
+        const unpinnedFetch = vi.fn(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        components: [{ id: "edge", status: "MAJOROUTAGE" }],
+                    }),
+                ),
+        );
+        vi.stubGlobal("fetch", unpinnedFetch);
 
         await expect(
             getExternalMonitorStatus({
                 type: "instatus",
                 config: {
                     url: "https://rebind.example.com/",
-                    componentId: "london-baremetal",
+                    componentId: "edge",
+                },
+            }),
+        ).resolves.toBe("operational");
+        expect(unpinnedFetch).not.toHaveBeenCalled();
+        expect(dnsLookupMock).toHaveBeenCalledOnce();
+        expect(connectedTo).toEqual(["93.184.216.34"]);
+    });
+
+    it("refuses a host that resolves to a private address when connecting", async () => {
+        dnsLookupMock.mockResolvedValue([
+            { address: "169.254.169.254", family: 4 },
+        ]);
+        const connectedTo = serveOverHttps("{}");
+
+        await expect(
+            getExternalMonitorStatus({
+                type: "instatus",
+                config: {
+                    url: "https://private.example.com/",
+                    componentId: "edge",
                 },
             }),
         ).resolves.toBe("unknown");
-        expect(dnsLookupMock).toHaveBeenCalled();
+        expect(connectedTo).toEqual([]);
     });
 });
