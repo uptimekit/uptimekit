@@ -168,6 +168,7 @@ async function postWebhook(url: string, body: unknown, destination: string) {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify(body),
+            redirect: "error",
             signal: controller.signal,
         });
 

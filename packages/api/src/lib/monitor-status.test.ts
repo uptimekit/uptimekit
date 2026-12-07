@@ -181,6 +181,46 @@ describe("reporting workers", () => {
         ).toBe("pending");
     });
 
+    it("stops waiting for a worker that never reported once another reported for a window", () => {
+        const workerStatusById = new Map([
+            [
+                "vps",
+                snapshot(
+                    "down",
+                    "2026-04-26T10:09:30Z",
+                    "2026-04-26T10:06:00Z",
+                ),
+            ],
+        ]);
+        const reportingWorkerIds = getReportingWorkerIds({
+            workerIds: ["silent", "vps"],
+            workerStatusById,
+            at: now,
+            timing,
+            reportingWorkerId: "vps",
+        });
+
+        expect(reportingWorkerIds).toEqual(["vps"]);
+        expect(
+            getAggregateMonitorStatus({
+                configuredWorkerIds: reportingWorkerIds,
+                workerStatusById,
+            }).status,
+        ).toBe("down");
+    });
+
+    it("stays pending while a worker reports pending", () => {
+        expect(
+            getAggregateMonitorStatus({
+                configuredWorkerIds: ["a", "b"],
+                workerStatusById: new Map([
+                    ["a", snapshot("pending", "2026-04-26T10:09:30Z")],
+                    ["b", snapshot("up", "2026-04-26T10:09:30Z")],
+                ]),
+            }).status,
+        ).toBe("pending");
+    });
+
     it("keeps the worker sending events and falls back when none reports", () => {
         const workerStatusById = new Map([
             ["dedicated", snapshot("up", "2026-04-26T09:00:00Z")],

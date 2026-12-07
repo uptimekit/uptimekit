@@ -11,6 +11,8 @@ export async function fetchIntegrationWebhook(
     try {
         const response = await fetch(url, {
             ...init,
+            // URLs are SSRF-checked before sending; a redirect would hand the request to an unchecked host.
+            redirect: "error",
             signal: controller.signal,
         });
 
