@@ -55,6 +55,20 @@ describe("safe public URL validation", () => {
         expect(dnsLookupMock).not.toHaveBeenCalled();
     });
 
+    // IANA special-purpose blocks marked not globally reachable; local-use
+    // NAT64 can translate to internal IPv4 such as 169.254.169.254.
+    it.each([
+        "64:ff9b:1::a9fe:a9fe",
+        "100:0:0:1::1",
+        "2001:1ff::1",
+        "3fff::1",
+        "5f00::1",
+    ])("rejects the non-public IPv6 literal %s", async (address) => {
+        await expect(
+            assertSafePublicHttpUrl(`http://[${address}]`),
+        ).rejects.toThrow("URL cannot target private IP addresses");
+    });
+
     it.each([
         "localhost",
         "service.localhost",

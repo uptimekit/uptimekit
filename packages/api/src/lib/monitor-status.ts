@@ -347,7 +347,10 @@ export function getAggregateMonitorStatus(input: {
 
     if (
         input.configuredWorkerIds.length === 0 ||
-        !configuredWorkerStates.allWorkersReporting
+        !configuredWorkerStates.allWorkersReporting ||
+        configuredWorkerStates.states.some(
+            (state) => state.status === "pending",
+        )
     ) {
         return buildAggregateMonitorStatusResult({
             configuredWorkerIds: input.configuredWorkerIds,
@@ -617,17 +620,28 @@ export function getReportingWorkerIds(input: {
 }) {
     const oldestAcceptedMs =
         input.at.getTime() - getWorkerReportWindowMs(input.timing);
-    const reportingWorkerIds = input.workerIds.filter((workerId) => {
-        if (workerId === input.reportingWorkerId) {
-            return true;
-        }
-
+    const isRecent = (workerId: string) => {
         const snapshot = input.workerStatusById.get(workerId);
         return (
-            snapshot === undefined ||
-            snapshot.timestamp.getTime() >= oldestAcceptedMs
+            workerId === input.reportingWorkerId ||
+            (snapshot !== undefined &&
+                snapshot.timestamp.getTime() >= oldestAcceptedMs)
+        );
+    };
+    // A worker that never reported is waited for only until another has
+    // reported for a whole window; after that it is as dead as one that stopped.
+    const waitedAWindow = input.workerIds.filter(isRecent).some((workerId) => {
+        const snapshot = input.workerStatusById.get(workerId);
+        return (
+            snapshot !== undefined &&
+            (snapshot.since ?? snapshot.timestamp).getTime() <= oldestAcceptedMs
         );
     });
+    const reportingWorkerIds = input.workerIds.filter(
+        (workerId) =>
+            isRecent(workerId) ||
+            (!input.workerStatusById.has(workerId) && !waitedAWindow),
+    );
 
     return reportingWorkerIds.length > 0 ? reportingWorkerIds : input.workerIds;
 }

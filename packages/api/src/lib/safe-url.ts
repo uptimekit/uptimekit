@@ -22,6 +22,7 @@ const BLOCKED_IPV4_SUBNETS = [
     ["172.16.0.0", 12],
     ["192.0.0.0", 24],
     ["192.0.2.0", 24],
+    ["192.88.99.0", 24],
     ["192.168.0.0", 16],
     ["198.18.0.0", 15],
     ["198.51.100.0", 24],
@@ -34,11 +35,14 @@ const BLOCKED_IPV4_SUBNETS = [
 const BLOCKED_IPV6_SUBNETS = [
     ["::", 96],
     ["64:ff9b::", 96],
+    ["64:ff9b:1::", 48],
     ["100::", 64],
-    ["2001::", 32],
-    ["2001:2::", 48],
+    ["100:0:0:1::", 64],
+    ["2001::", 23],
     ["2001:db8::", 32],
     ["2002::", 16],
+    ["3fff::", 20],
+    ["5f00::", 16],
     ["fc00::", 7],
     ["fe80::", 10],
     ["ff00::", 8],
@@ -76,7 +80,9 @@ interface SafePublicHttpUrlOptions {
 }
 
 interface FetchPublicHttpUrlOptions extends SafePublicHttpUrlOptions {
+    body?: string;
     headers?: OutgoingHttpHeaders;
+    method?: string;
     maxBodyBytes?: number;
     timeoutMs?: number;
 }
@@ -315,11 +321,13 @@ export async function fetchPublicHttpUrl(
 
     return new Promise<PublicHttpResponse>((resolve, reject) => {
         let settled = false;
+        let deadline: NodeJS.Timeout | undefined;
         const settleError = (error: Error) => {
             if (settled) {
                 return;
             }
             settled = true;
+            clearTimeout(deadline);
             reject(error);
         };
         const settleResponse = (response: PublicHttpResponse) => {
@@ -327,15 +335,22 @@ export async function fetchPublicHttpUrl(
                 return;
             }
             settled = true;
+            clearTimeout(deadline);
             resolve(response);
         };
 
         const request = transport.request(
             url,
             {
-                headers: options.headers,
+                headers:
+                    options.body === undefined
+                        ? options.headers
+                        : {
+                              ...options.headers,
+                              "content-length": Buffer.byteLength(options.body),
+                          },
                 lookup: createPublicLookup(label),
-                method: "GET",
+                method: options.method ?? "GET",
             },
             (response) => {
                 readResponseBody(response, maxBodyBytes, label)
@@ -358,15 +373,17 @@ export async function fetchPublicHttpUrl(
             },
         );
 
-        request.setTimeout(timeoutMs, () => {
+        // One deadline for the whole exchange: an idle timeout alone lets a
+        // slow drip of bytes hold the request open.
+        deadline = setTimeout(() => {
             request.destroy(
                 new Error(`${label} request timed out after ${timeoutMs}ms`),
             );
-        });
+        }, timeoutMs);
         request.on("error", (error) => {
             settleError(error);
         });
-        request.end();
+        request.end(options.body);
     });
 }
 

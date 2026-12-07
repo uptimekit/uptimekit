@@ -2,7 +2,7 @@ import { db } from "@uptimekit/db";
 import type { z } from "zod";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
 import { createLogger } from "../../../lib/logger";
-import { fetchIntegrationWebhook } from "../http";
+import { fetchInternalWebhook } from "../http";
 import type { IntegrationDefinition } from "../registry";
 import {
     type AppriseConfigSchema,
@@ -37,7 +37,7 @@ export const appriseIntegration: IntegrationDefinition<
                     `Timestamp: ${new Date().toLocaleString()}`,
                 ].join("\n");
 
-                await fetchIntegrationWebhook(`${appriseUrl}/notify`, {
+                await fetchInternalWebhook(`${appriseUrl}/notify`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -81,7 +81,7 @@ export const appriseIntegration: IntegrationDefinition<
                     `View Monitor: ${monitorUrl}`,
                 ].join("\n");
 
-                await fetchIntegrationWebhook(`${appriseUrl}/notify`, {
+                await fetchInternalWebhook(`${appriseUrl}/notify`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -165,7 +165,7 @@ export const appriseIntegration: IntegrationDefinition<
                 `Manage Incident: ${incidentUrl}`,
             ].join("\n");
 
-            await fetchIntegrationWebhook(`${appriseUrl}/notify`, {
+            await fetchInternalWebhook(`${appriseUrl}/notify`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
