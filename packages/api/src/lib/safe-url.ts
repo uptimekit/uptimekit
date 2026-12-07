@@ -321,11 +321,13 @@ export async function fetchPublicHttpUrl(
 
     return new Promise<PublicHttpResponse>((resolve, reject) => {
         let settled = false;
+        let deadline: NodeJS.Timeout | undefined;
         const settleError = (error: Error) => {
             if (settled) {
                 return;
             }
             settled = true;
+            clearTimeout(deadline);
             reject(error);
         };
         const settleResponse = (response: PublicHttpResponse) => {
@@ -333,6 +335,7 @@ export async function fetchPublicHttpUrl(
                 return;
             }
             settled = true;
+            clearTimeout(deadline);
             resolve(response);
         };
 
@@ -370,11 +373,13 @@ export async function fetchPublicHttpUrl(
             },
         );
 
-        request.setTimeout(timeoutMs, () => {
+        // One deadline for the whole exchange: an idle timeout alone lets a
+        // slow drip of bytes hold the request open.
+        deadline = setTimeout(() => {
             request.destroy(
                 new Error(`${label} request timed out after ${timeoutMs}ms`),
             );
-        });
+        }, timeoutMs);
         request.on("error", (error) => {
             settleError(error);
         });

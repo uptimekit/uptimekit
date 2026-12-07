@@ -67,4 +67,26 @@ describe("fetchIntegrationWebhook", () => {
             internal.server.close();
         }
     });
+
+    it("times out a response that trickles in past the deadline", async () => {
+        vi.stubEnv("NODE_ENV", "development");
+        const trickle = await listen((_request, response) => {
+            response.writeHead(200);
+            const drip = setInterval(() => response.write("."), 50);
+            response.on("close", () => clearInterval(drip));
+        });
+
+        try {
+            await expect(
+                fetchIntegrationWebhook(
+                    trickle.url,
+                    { method: "POST", body: "{}" },
+                    300,
+                ),
+            ).rejects.toThrow("Webhook request timed out after 300ms");
+        } finally {
+            trickle.server.closeAllConnections();
+            trickle.server.close();
+        }
+    });
 });
