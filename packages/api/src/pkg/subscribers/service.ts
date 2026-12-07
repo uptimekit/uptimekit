@@ -4,7 +4,7 @@ import { statusPage } from "@uptimekit/db/schema/status-pages";
 import { and, eq, inArray } from "drizzle-orm";
 import type { AppEventName, PersistedAppEvent } from "../../lib/events";
 import { createLogger } from "../../lib/logger";
-import { assertSafeWebhookUrl } from "../../lib/safe-url";
+import { fetchPublicHttpUrl } from "../../lib/safe-url";
 import { sendSubscriberEmail } from "./email";
 import {
     renderSubscriberEmailHtml,
@@ -155,39 +155,20 @@ function buildMessageContent(
     };
 }
 
+// The SSRF-pinned client re-checks each resolved IP and never follows redirects.
 async function postWebhook(url: string, body: unknown, destination: string) {
-    await assertSafeWebhookUrl(url);
+    const response = await fetchPublicHttpUrl(url, {
+        label: `${destination} webhook`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        timeoutMs: 10_000,
+    });
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-    try {
-        const response = await fetch(url, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(body),
-            redirect: "error",
-            signal: controller.signal,
-        });
-
-        clearTimeout(timeoutId);
-
-        if (!response.ok) {
-            const text = await response.text();
-            throw new Error(
-                `${destination} webhook failed: ${response.status} ${text}`,
-            );
-        }
-    } catch (error) {
-        clearTimeout(timeoutId);
-        if (error instanceof Error && error.name === "AbortError") {
-            throw new Error(
-                `${destination} webhook timed out after 10 seconds`,
-            );
-        }
-        throw error;
+    if (!response.ok) {
+        throw new Error(
+            `${destination} webhook failed: ${response.status} ${response.body}`,
+        );
     }
 }
 

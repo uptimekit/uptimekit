@@ -80,7 +80,9 @@ interface SafePublicHttpUrlOptions {
 }
 
 interface FetchPublicHttpUrlOptions extends SafePublicHttpUrlOptions {
+    body?: string;
     headers?: OutgoingHttpHeaders;
+    method?: string;
     maxBodyBytes?: number;
     timeoutMs?: number;
 }
@@ -337,9 +339,15 @@ export async function fetchPublicHttpUrl(
         const request = transport.request(
             url,
             {
-                headers: options.headers,
+                headers:
+                    options.body === undefined
+                        ? options.headers
+                        : {
+                              ...options.headers,
+                              "content-length": Buffer.byteLength(options.body),
+                          },
                 lookup: createPublicLookup(label),
-                method: "GET",
+                method: options.method ?? "GET",
             },
             (response) => {
                 readResponseBody(response, maxBodyBytes, label)
@@ -370,7 +378,7 @@ export async function fetchPublicHttpUrl(
         request.on("error", (error) => {
             settleError(error);
         });
-        request.end();
+        request.end(options.body);
     });
 }
 
