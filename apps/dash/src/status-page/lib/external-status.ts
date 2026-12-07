@@ -1,6 +1,7 @@
-import { assertSafePublicHttpUrl } from "@uptimekit/api/lib/safe-url";
+import { fetchPublicHttpUrl } from "@uptimekit/api/lib/safe-url";
 import type { StatusType } from "@/status-page/themes/types";
 import { calculateAggregateStatus } from "./status-utils";
+import { createTtlCache } from "./ttl-cache";
 
 const EXTERNAL_MONITOR_TYPES = new Set(["instatus"]);
 
@@ -122,23 +123,33 @@ export function mapExternalComponentStatus(status: unknown): StatusType {
     }
 }
 
+// Keeps the 60 s revalidation the Next fetch cache used to give.
+const instatusComponentsCache = createTtlCache<ExternalStatusComponent[]>({
+    ttlMs: 60_000,
+    maxEntries: 500,
+});
+
+// The DNS-pinned client checks the address it connects to, so a host cannot
+// pass the check with a public IP and then be fetched at a private one.
+async function loadInstatusComponents(componentsUrl: string) {
+    const response = await fetchPublicHttpUrl(componentsUrl, {
+        label: "Status page URL",
+    });
+
+    if (!response.ok) {
+        throw new Error(`Instatus returned ${response.status}`);
+    }
+
+    const payload = JSON.parse(response.body) as ExternalStatusResponse;
+    return Array.isArray(payload.components) ? payload.components : [];
+}
+
 async function getInstatusComponents(statusPageUrl: string) {
     try {
-        await assertSafePublicHttpUrl(statusPageUrl, {
-            label: "Status page URL",
-        });
-
-        const response = await fetch(getInstatusComponentsUrl(statusPageUrl), {
-            next: { revalidate: 60 },
-            redirect: "error",
-        });
-
-        if (!response.ok) {
-            throw new Error(`Instatus returned ${response.status}`);
-        }
-
-        const payload = (await response.json()) as ExternalStatusResponse;
-        return Array.isArray(payload.components) ? payload.components : [];
+        const componentsUrl = getInstatusComponentsUrl(statusPageUrl);
+        return await instatusComponentsCache.get(componentsUrl, () =>
+            loadInstatusComponents(componentsUrl),
+        );
     } catch (error) {
         console.error(
             "[external-status] Failed to fetch Instatus components",

@@ -7,6 +7,15 @@ import {
 } from "./external-status";
 
 const dnsLookupMock = vi.hoisted(() => vi.fn());
+const fetchPublicHttpUrlMock = vi.hoisted(() => vi.fn());
+
+// The real client runs unless a test supplies a response, so the SSRF checks stay real.
+vi.mock("@uptimekit/api/lib/safe-url", async (importOriginal) => {
+    const actual =
+        await importOriginal<typeof import("@uptimekit/api/lib/safe-url")>();
+    fetchPublicHttpUrlMock.mockImplementation(actual.fetchPublicHttpUrl);
+    return { ...actual, fetchPublicHttpUrl: fetchPublicHttpUrlMock };
+});
 
 vi.mock("node:dns/promises", () => ({
     default: {
@@ -16,7 +25,7 @@ vi.mock("node:dns/promises", () => ({
 
 afterEach(() => {
     dnsLookupMock.mockReset();
-    vi.unstubAllGlobals();
+    fetchPublicHttpUrlMock.mockClear();
 });
 
 describe("external status helpers", () => {
@@ -47,31 +56,25 @@ describe("external status helpers", () => {
     });
 
     it("matches components by id before falling back to duplicate-prone names", async () => {
-        dnsLookupMock.mockResolvedValue([
-            { address: "93.184.216.34", family: 4 },
-        ]);
-
-        const fetchMock = vi.fn(async () => {
-            return new Response(
-                JSON.stringify({
-                    components: [
-                        {
-                            id: "london-compute",
-                            name: "London",
-                            status: "OPERATIONAL",
-                        },
-                        {
-                            id: "london-baremetal",
-                            name: "London",
-                            status: "UNDERMAINTENANCE",
-                        },
-                    ],
-                }),
-                { status: 200 },
-            );
+        fetchPublicHttpUrlMock.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            headers: {},
+            body: JSON.stringify({
+                components: [
+                    {
+                        id: "london-compute",
+                        name: "London",
+                        status: "OPERATIONAL",
+                    },
+                    {
+                        id: "london-baremetal",
+                        name: "London",
+                        status: "UNDERMAINTENANCE",
+                    },
+                ],
+            }),
         });
-
-        vi.stubGlobal("fetch", fetchMock);
 
         await expect(
             getExternalMonitorStatus({
@@ -83,18 +86,13 @@ describe("external status helpers", () => {
                 },
             }),
         ).resolves.toBe("maintenance");
-        expect(fetchMock).toHaveBeenCalledWith(
+        expect(fetchPublicHttpUrlMock).toHaveBeenCalledWith(
             "https://status.example.com/v3/components.json",
-            { next: { revalidate: 60 }, redirect: "error" },
+            { label: "Status page URL" },
         );
     });
 
     it("returns unknown without a valid status page URL", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async () => new Response("{}", { status: 200 })),
-        );
-
         await expect(
             getExternalMonitorStatus({
                 type: "instatus",
@@ -104,15 +102,10 @@ describe("external status helpers", () => {
                 },
             }),
         ).resolves.toBe("unknown");
-        expect(fetch).not.toHaveBeenCalled();
+        expect(fetchPublicHttpUrlMock).not.toHaveBeenCalled();
     });
 
     it("does not fetch unsafe saved status page URLs", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async () => new Response("{}", { status: 200 })),
-        );
-
         await expect(
             getExternalMonitorStatus({
                 type: "instatus",
@@ -122,7 +115,23 @@ describe("external status helpers", () => {
                 },
             }),
         ).resolves.toBe("unknown");
-        expect(fetch).not.toHaveBeenCalled();
         expect(dnsLookupMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a host whose address at connection time is private", async () => {
+        dnsLookupMock.mockResolvedValue([
+            { address: "169.254.169.254", family: 4 },
+        ]);
+
+        await expect(
+            getExternalMonitorStatus({
+                type: "instatus",
+                config: {
+                    url: "https://rebind.example.com/",
+                    componentId: "london-baremetal",
+                },
+            }),
+        ).resolves.toBe("unknown");
+        expect(dnsLookupMock).toHaveBeenCalled();
     });
 });
