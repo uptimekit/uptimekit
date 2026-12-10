@@ -551,7 +551,7 @@ function UsersTableDialog1({ model }: { model: UsersTableModel }) {
                 <div className="relative w-full sm:w-64">
                     <FontAwesomeIcon
                         icon={faMagnifyingGlass}
-                        className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
+                        className="pointer-events-none absolute top-2.5 left-2 z-10 h-4 w-4 text-muted-foreground"
                     />
                     <Input
                         placeholder="Search by name or email"

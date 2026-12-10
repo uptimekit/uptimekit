@@ -81,7 +81,7 @@ export function SubscribersTable({ statusPageId }: { statusPageId: string }) {
                 <div className="relative w-full max-w-xs">
                     <FontAwesomeIcon
                         icon={faMagnifyingGlass}
-                        className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
+                        className="pointer-events-none absolute top-2.5 left-2 z-10 h-4 w-4 text-muted-foreground"
                     />
                     <Input
                         placeholder="Search subscribers..."

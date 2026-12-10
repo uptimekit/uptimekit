@@ -991,7 +991,7 @@ function NotificationsTableContentSection2({
             <div className="relative hidden w-64 md:block">
                 <FontAwesomeIcon
                     icon={faMagnifyingGlass}
-                    className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
+                    className="pointer-events-none absolute top-2.5 left-2 z-10 h-4 w-4 text-muted-foreground"
                 />
                 <Input
                     placeholder="Search notifications..."
