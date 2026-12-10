@@ -14,9 +14,10 @@ import {
 import { cn } from "@/status-page/lib/utils";
 import type { StatusType, UptimeDay } from "../../types";
 
-// motion is only needed once a visitor hovers a bar. Loading it here, from a
-// client component, keeps it out of the JS every status page theme downloads:
-// themes are selected in a server component, where Next can't code-split.
+// motion only animates the hover tooltip. Loading it here, from a client
+// component, keeps it out of the JS every status page theme downloads (themes
+// are selected in a server component, where Next can't code-split) and off
+// this theme's critical path: the chunk loads after hydration.
 const UptimeBarTooltip = dynamic(() => import("./uptime-bar-tooltip"), {
     ssr: false,
 });
