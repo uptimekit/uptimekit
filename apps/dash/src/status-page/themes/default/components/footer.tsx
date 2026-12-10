@@ -1,5 +1,5 @@
 import { faHeart } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { cn } from "@/status-page/lib/utils";
 
 interface FooterProps {

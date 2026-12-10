@@ -1,6 +1,6 @@
 import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { isIncidentOver } from "@/status-page/lib/status-event";
 import { cn } from "@/status-page/lib/utils";
 import type { Incident } from "../../types";

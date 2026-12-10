@@ -7,7 +7,6 @@ import {
     faPlus,
     faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -36,6 +35,7 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import {
     ALL_REGIONS,

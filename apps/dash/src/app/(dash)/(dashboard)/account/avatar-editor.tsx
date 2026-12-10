@@ -1,11 +1,9 @@
 "use client";
 
 import { faPencil, faTrash, faUser } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 import { sileo } from "sileo";
 import { z } from "zod";
-
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +21,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 

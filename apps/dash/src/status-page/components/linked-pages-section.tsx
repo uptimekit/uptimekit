@@ -1,5 +1,5 @@
 import { faChevronRight, faLock } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { StatusDot } from "@/status-page/components/status-indicator";
 import { cn } from "@/status-page/lib/utils";
 import { statusConfig } from "@/status-page/themes/status-config";

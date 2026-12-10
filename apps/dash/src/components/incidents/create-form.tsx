@@ -1,7 +1,6 @@
 "use client";
 
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -23,6 +22,7 @@ import {
     ComboboxValue,
 } from "@/components/ui/combobox";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Form,
     FormControl,

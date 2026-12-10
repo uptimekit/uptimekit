@@ -1,7 +1,6 @@
 "use client";
 
 import { faEllipsis, faTrash } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { format } from "date-fns";
 import { useState } from "react";
 import { sileo } from "sileo";
@@ -32,6 +31,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Label } from "@/components/ui/label";
 import {
     Select,

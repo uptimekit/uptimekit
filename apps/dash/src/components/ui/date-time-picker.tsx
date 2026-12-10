@@ -1,11 +1,11 @@
 "use client";
 
 import { faCalendar, faClock } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { format } from "date-fns";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import {
     Popover,

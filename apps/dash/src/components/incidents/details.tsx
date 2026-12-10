@@ -9,7 +9,6 @@ import {
     faTrash,
     faWrench,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistance, formatDistanceToNow } from "date-fns";
@@ -66,6 +65,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Form,
     FormControl,

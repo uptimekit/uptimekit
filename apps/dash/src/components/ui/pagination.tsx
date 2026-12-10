@@ -7,10 +7,10 @@ import {
     faChevronRight,
     faEllipsis,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
 import type { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { cn } from "@/lib/utils";
 
 export function Pagination({

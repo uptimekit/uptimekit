@@ -1,10 +1,11 @@
 "use client";
 
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
+import { HoverPrefetchLink } from "@/components/ui/hover-prefetch-link";
 import {
     SidebarGroup,
     SidebarGroupAction,
@@ -132,7 +133,9 @@ export function SidebarActiveIncidents() {
                                         isActive={pathname === href}
                                         tooltip={incident.title}
                                         render={
-                                            <Link href={href as any}>
+                                            <HoverPrefetchLink
+                                                href={href as any}
+                                            >
                                                 <StatusDot
                                                     className={cn(
                                                         healthDotClasses[
@@ -145,7 +148,7 @@ export function SidebarActiveIncidents() {
                                                     )}
                                                 />
                                                 <span>{incident.title}</span>
-                                            </Link>
+                                            </HoverPrefetchLink>
                                         }
                                     />
                                 </SidebarMenuItem>
@@ -199,7 +202,9 @@ export function SidebarMonitors() {
                                                     "text-muted-foreground",
                                             )}
                                             render={
-                                                <Link href={href as any}>
+                                                <HoverPrefetchLink
+                                                    href={href as any}
+                                                >
                                                     <StatusDot
                                                         className={cn(
                                                             dotClass,
@@ -208,7 +213,7 @@ export function SidebarMonitors() {
                                                         )}
                                                     />
                                                     <span>{monitor.name}</span>
-                                                </Link>
+                                                </HoverPrefetchLink>
                                             }
                                         />
                                     </SidebarMenuItem>

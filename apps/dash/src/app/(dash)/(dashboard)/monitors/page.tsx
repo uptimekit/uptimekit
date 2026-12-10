@@ -1,18 +1,10 @@
-import { Suspense } from "react";
-import { MonitorsTable } from "@/components/monitors/table";
+import type { SearchParams } from "nuqs/server";
+import { MonitorsPage } from "@/components/monitors/monitors-page";
 
-export default function MonitorsPage() {
-    return (
-        <div className="flex flex-1 flex-col pb-8">
-            <Suspense
-                fallback={
-                    <div className="flex flex-1 items-center justify-center py-12 text-muted-foreground">
-                        Loading monitors...
-                    </div>
-                }
-            >
-                <MonitorsTable />
-            </Suspense>
-        </div>
-    );
+export default function Page({
+    searchParams,
+}: {
+    searchParams: Promise<SearchParams>;
+}) {
+    return <MonitorsPage searchParams={searchParams} />;
 }

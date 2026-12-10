@@ -1,8 +1,8 @@
 "use client";
 
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import countries from "world-countries";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
 import { orpc } from "@/utils/orpc";
 import {

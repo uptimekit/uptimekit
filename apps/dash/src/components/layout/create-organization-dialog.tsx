@@ -1,14 +1,12 @@
 "use client";
 
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { sileo } from "sileo";
 import * as z from "zod";
-
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -20,6 +18,7 @@ import {
     DialogPopup,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Form,
     FormControl,

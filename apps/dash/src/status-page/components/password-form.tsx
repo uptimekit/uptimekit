@@ -1,9 +1,9 @@
 "use client";
 
 import { faLock } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 
 interface PasswordFormProps {
     statusPageId: string;

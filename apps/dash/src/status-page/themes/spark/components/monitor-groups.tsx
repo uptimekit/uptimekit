@@ -7,8 +7,8 @@ import {
     faWrench,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useRef, useState } from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { ViewportTooltip } from "@/status-page/components/viewport-tooltip";
 import type { ViewportTooltipPosition } from "@/status-page/components/viewport-tooltip-position";
 import { calculateAggregateStatus } from "@/status-page/lib/status-utils";

@@ -1,7 +1,6 @@
 "use client";
 
 import { faAt, faLock } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useForm } from "@tanstack/react-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +10,7 @@ import z from "zod";
 import { AuthDivider } from "@/components/auth/auth-divider";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     InputGroup,
     InputGroupAddon,

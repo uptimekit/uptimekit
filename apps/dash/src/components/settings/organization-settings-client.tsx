@@ -1,7 +1,6 @@
 "use client";
 
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -16,6 +15,7 @@ import { OidcSettings } from "@/components/settings/oidc-settings";
 import { TagSettings } from "@/components/settings/tag-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { Card, CardContent } from "@/components/ui/card";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Form,
     FormControl,

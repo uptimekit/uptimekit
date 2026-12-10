@@ -11,6 +11,20 @@
         "Noto Color Emoji";
 }
 
+/*
+ * Base icon box from @fortawesome/fontawesome-svg-core, which used to inject it
+ * at runtime. Kept unlayered on purpose: the injected sheet was unlayered too,
+ * so it wins over Tailwind's layered utilities exactly as before.
+ */
+.svg-inline--fa {
+    box-sizing: content-box;
+    display: var(--fa-display, inline-block);
+    height: 1em;
+    overflow: visible;
+    vertical-align: -0.125em;
+    width: var(--fa-width, 1.25em);
+}
+
 html,
 body {
     scrollbar-gutter: stable;

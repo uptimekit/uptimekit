@@ -1,4 +1,4 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { cn } from "@/status-page/lib/utils";
 import { statusConfig } from "../../status-config";
 import type { StatusType } from "../../types";

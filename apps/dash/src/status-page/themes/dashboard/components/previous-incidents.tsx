@@ -1,7 +1,7 @@
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import type React from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { IncidentCard } from "@/status-page/components/incident-card";
 import { buildPath } from "@/status-page/lib/route-utils";
 import type { Incident } from "../../types";

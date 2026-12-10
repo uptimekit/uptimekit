@@ -156,6 +156,13 @@ const authConfig: BetterAuthOptions = {
         schema: schema,
     }),
     trustedOrigins,
+    advanced: {
+        database: {
+            // Session lookups run on every proxied page and RPC call; joining
+            // the user in saves a sequential round trip on each.
+            joins: true,
+        },
+    },
     emailAndPassword: {
         enabled: true,
     },

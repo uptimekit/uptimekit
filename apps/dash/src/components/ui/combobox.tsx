@@ -2,9 +2,9 @@
 
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { faCaretDown, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";

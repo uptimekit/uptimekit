@@ -8,7 +8,6 @@ import {
     faSpinner,
     faUpRightFromSquare,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
     keepPreviousData,
@@ -53,6 +52,7 @@ import {
     ComboboxPopup,
     ComboboxValue,
 } from "@/components/ui/combobox";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Form,
     FormControl,

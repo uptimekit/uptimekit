@@ -1,7 +1,7 @@
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import type React from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 
 interface BackLinkProps {
     href: string;

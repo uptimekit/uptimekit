@@ -23,17 +23,11 @@ import {
     faTrash,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-    parseAsBoolean,
-    parseAsString,
-    parseAsStringEnum,
-    useQueryStates,
-} from "nuqs";
+import { useQueryStates } from "nuqs";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { sileo } from "sileo";
 import {
@@ -66,6 +60,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
+import { HoverPrefetchLink } from "@/components/ui/hover-prefetch-link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
@@ -80,18 +76,12 @@ import {
     type GroupTreeNode,
 } from "./group-tree";
 import { LatencySparkline } from "./latency-sparkline";
+import {
+    getMonitorsListInput,
+    MONITOR_LIST_LIMIT,
+    monitorListSearchParams,
+} from "./list-query";
 import { TagCreationDialog } from "./tag-creation-dialog";
-
-// Monitors load on one page (no pagination) so a group's members never split
-// across pages; beyond this the table shows a "first N of M" notice, not silence.
-const MONITOR_LIST_LIMIT = 1000;
-const MONITOR_STATUS_FILTERS = [
-    "up",
-    "down",
-    "degraded",
-    "maintenance",
-] as const;
-const MONITOR_TYPE_FILTERS = ["http", "ping", "tcp", "dns", "keyword"] as const;
 
 export type MonitorStatus =
     | "up"
@@ -170,14 +160,7 @@ function useMonitorsTableModel() {
     const [searchOpen, setSearchOpen] = useState(false);
     const [groupsOpen, setGroupsOpen] = useState(false);
     const [tagsOpen, setTagsOpen] = useState(false);
-    const [filters, setFilters] = useQueryStates({
-        search: parseAsString.withDefault(""),
-        active: parseAsBoolean,
-        type: parseAsStringEnum([...MONITOR_TYPE_FILTERS]),
-        status: parseAsStringEnum([...MONITOR_STATUS_FILTERS]),
-        groupId: parseAsString,
-        tagId: parseAsString,
-    });
+    const [filters, setFilters] = useQueryStates(monitorListSearchParams);
     const {
         search,
         active: activeFilter,
@@ -218,16 +201,10 @@ function useMonitorsTableModel() {
 
     const { data, isLoading } = useQuery({
         ...orpc.monitors.list.queryOptions({
-            input: {
-                q: debouncedSearch || undefined,
-                active: activeFilter ?? undefined,
-                type: typeFilter ?? undefined,
-                status: statusFilter ?? undefined,
-                groupId: groupFilter ?? undefined,
-                tagId: tagFilter ?? undefined,
-                limit: MONITOR_LIST_LIMIT,
-                offset: 0,
-            },
+            input: getMonitorsListInput({
+                ...filters,
+                search: debouncedSearch,
+            }),
         }),
         refetchInterval: 60_000,
     });
@@ -397,7 +374,7 @@ function useMonitorsTableModel() {
             </TableCell>
 
             <TableCell className="relative py-0" style={{ paddingLeft: 8 }}>
-                <Link
+                <HoverPrefetchLink
                     href={`/monitors/${monitor.id}`}
                     className="absolute inset-0 z-0"
                     aria-label={`Open ${monitor.name}`}
@@ -501,7 +478,7 @@ function useMonitorsTableModel() {
             </TableCell>
 
             <TableCell className="relative w-[200px]">
-                <Link
+                <HoverPrefetchLink
                     href={`/monitors/${monitor.id}`}
                     className="absolute inset-0 z-0"
                     aria-label={`Open ${monitor.name}`}
@@ -526,7 +503,7 @@ function useMonitorsTableModel() {
                 className="relative w-[100px] font-medium text-muted-foreground text-sm"
                 hidden={monitor.type === "instatus"}
             >
-                <Link
+                <HoverPrefetchLink
                     href={`/monitors/${monitor.id}`}
                     className="absolute inset-0 z-0"
                     aria-label={`Open ${monitor.name}`}
@@ -546,7 +523,7 @@ function useMonitorsTableModel() {
             </TableCell>
 
             <TableCell className="relative hidden h-[72px] w-[140px] p-0 lg:table-cell">
-                <Link
+                <HoverPrefetchLink
                     href={`/monitors/${monitor.id}`}
                     className="absolute inset-0 z-10"
                     aria-label={`Open ${monitor.name}`}

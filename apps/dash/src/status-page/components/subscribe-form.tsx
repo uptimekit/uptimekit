@@ -9,8 +9,8 @@ import {
     faSpinner,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type FormEvent, useState } from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { getFeedLinks } from "@/status-page/lib/feed-links";
 import { cn } from "@/status-page/lib/utils";
 

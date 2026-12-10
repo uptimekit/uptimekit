@@ -23,7 +23,6 @@ import {
     faWrench,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
@@ -59,6 +58,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
+import { HoverPrefetchLink } from "@/components/ui/hover-prefetch-link";
 import { Input } from "@/components/ui/input";
 import {
     Pagination,
@@ -2531,7 +2532,7 @@ function IncidentTableRow({
                 />
             </TableCell>
             <TableCell className="min-w-[280px] pl-2">
-                <Link
+                <HoverPrefetchLink
                     href={`/incidents/${incident.id}`}
                     className="flex items-center gap-4"
                     onClick={(event) => event.stopPropagation()}
@@ -2592,7 +2593,7 @@ function IncidentTableRow({
                             )}
                         </div>
                     </div>
-                </Link>
+                </HoverPrefetchLink>
             </TableCell>
             <TableCell className="font-medium text-muted-foreground text-sm">
                 {formatDistanceToNow(new Date(incident.startedAt), {

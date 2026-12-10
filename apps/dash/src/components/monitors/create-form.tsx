@@ -1,6 +1,6 @@
 "use client";
 
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
     faBell,
     faChevronRight,
@@ -12,7 +12,6 @@ import {
     faServer,
     faSignal,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -61,6 +60,7 @@ import {
     DialogPanel,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Form,
     FormControl,

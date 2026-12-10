@@ -1,6 +1,6 @@
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type React from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Tooltip,
     TooltipContent,

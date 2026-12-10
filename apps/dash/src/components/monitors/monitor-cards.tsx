@@ -3,9 +3,9 @@ import {
     faSignal,
     faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { formatDistanceToNow } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 
 interface MonitorCardsProps {
     status: string;

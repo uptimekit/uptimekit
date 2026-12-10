@@ -6,7 +6,6 @@ import {
     faPencil,
     faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -26,6 +25,7 @@ import {
     DialogPanel,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { orpc } from "@/utils/orpc";
 
 export default function IncidentDetailsPage() {

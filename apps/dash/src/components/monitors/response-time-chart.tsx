@@ -9,7 +9,6 @@ import {
     faGlobe,
     faUpDown,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
@@ -33,6 +32,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Popover,
     PopoverContent,

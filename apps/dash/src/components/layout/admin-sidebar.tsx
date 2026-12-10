@@ -9,11 +9,11 @@ import {
     faShieldHalved,
     faUsers,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import {
     Sidebar,
     SidebarContent,

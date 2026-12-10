@@ -4,7 +4,6 @@ import {
     faSignal,
     faUsers,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     getWorkerHeartbeatThreshold,
     isWorkerHeartbeatFresh,
@@ -18,6 +17,7 @@ import { and, count, eq, isNull, lt, or } from "drizzle-orm";
 import WorkersMap from "@/components/admin/lazy-workers-map";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
 
 // Disable prerendering - this page needs database access at runtime

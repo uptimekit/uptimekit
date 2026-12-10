@@ -1,7 +1,6 @@
 "use client";
 
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
@@ -17,6 +16,7 @@ import {
     DialogPanel,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Label } from "@/components/ui/label";
 import {
     Select,

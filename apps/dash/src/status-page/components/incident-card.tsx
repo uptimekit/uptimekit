@@ -1,6 +1,6 @@
 import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { StatusDot } from "@/status-page/components/status-indicator";
 import {
     formatEventDate,
@@ -8,6 +8,14 @@ import {
 } from "@/status-page/lib/status-event";
 import { cn } from "@/status-page/lib/utils";
 import type { Incident } from "@/status-page/themes/types";
+
+const activityTimeFormat = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+});
 
 interface IncidentCardBaseProps {
     incident: Incident;
@@ -170,15 +178,11 @@ export function IncidentCard({
                                                     For now just showing timestamp.
                                                 */}
                                                 <span className="text-muted-foreground text-xs">
-                                                    {new Date(
-                                                        activity.createdAt,
-                                                    ).toLocaleString("en-US", {
-                                                        month: "short",
-                                                        day: "numeric",
-                                                        hour: "numeric",
-                                                        minute: "2-digit",
-                                                        timeZone: "UTC", // Or user local? Next.js server side uses UTC by default commonly
-                                                    })}
+                                                    {activityTimeFormat.format(
+                                                        new Date(
+                                                            activity.createdAt,
+                                                        ),
+                                                    )}
                                                 </span>
                                             </div>
                                             <p className="text-card-foreground text-sm">

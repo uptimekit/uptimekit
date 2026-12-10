@@ -49,22 +49,28 @@ export function maintenanceToIncident(maintenance: Maintenance): Incident {
     };
 }
 
+// toLocaleString builds a new formatter per call, which is measurable when a
+// status page renders hundreds of dates; a shared formatter gives identical output.
+const eventDateFormat = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+});
+
+const eventDateTimeFormat = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+    hour12: false,
+});
+
 export function formatEventDate(date: Date): string {
-    return new Date(date).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-    });
+    return eventDateFormat.format(new Date(date));
 }
 
 export function formatEventDateTime(date: Date): string {
-    return new Date(date).toLocaleString("en-US", {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "UTC",
-        hour12: false,
-    });
+    return eventDateTimeFormat.format(new Date(date));
 }

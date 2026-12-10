@@ -5,9 +5,9 @@ import {
     faGlobe,
     faHouse,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Image from "next/image";
 import Link from "next/link";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { SubscribeForm } from "@/status-page/components/subscribe-form";
 import { buildPath } from "@/status-page/lib/route-utils";
 

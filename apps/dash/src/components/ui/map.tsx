@@ -14,7 +14,6 @@ import {
     faSpinner,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     createContext,
     forwardRef,
@@ -27,6 +26,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { cn } from "@/lib/utils";
 
 // MapLibre looks for its worker next to its own module, which no longer exists once bundled.

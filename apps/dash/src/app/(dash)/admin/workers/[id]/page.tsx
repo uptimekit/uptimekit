@@ -1,5 +1,4 @@
 import { faChevronLeft } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { db } from "@uptimekit/db";
 import { worker, workerApiKey } from "@uptimekit/db/schema/workers";
 import { format } from "date-fns";
@@ -16,6 +15,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Separator } from "@/components/ui/separator";
 
 // Disable prerendering - this page needs database access at runtime

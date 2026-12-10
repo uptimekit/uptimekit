@@ -35,6 +35,7 @@ import {
     getIncidentHistoryCutoff,
     type IncidentHistoryPeriod,
 } from "./incident-history";
+import { createTtlCache } from "./ttl-cache";
 
 // Retry wrapper for database queries to handle connection issues during startup
 async function withRetry<T>(
@@ -402,7 +403,25 @@ export type StatusPageData = NonNullable<
     Awaited<ReturnType<typeof getStatusPageByDomain>>
 >;
 
-async function getStatusPageMonitorRecords(statusPageId: string) {
+type StatusPageMonitorRecords = Awaited<
+    ReturnType<typeof loadStatusPageMonitorRecords>
+>;
+
+// Every public view resolves its page, but the monitor list is only read when
+// the page data cache (same TTL) recomputes. The page row itself, which holds
+// visibility and password, is still read fresh on each request.
+const statusPageMonitorRecordsCache = createTtlCache<StatusPageMonitorRecords>({
+    ttlMs: 15_000,
+    maxEntries: 500,
+});
+
+function getStatusPageMonitorRecords(statusPageId: string) {
+    return statusPageMonitorRecordsCache.get(statusPageId, () =>
+        loadStatusPageMonitorRecords(statusPageId),
+    );
+}
+
+async function loadStatusPageMonitorRecords(statusPageId: string) {
     const records = await db.query.statusPageMonitor.findMany({
         where: eq(statusPageMonitor.statusPageId, statusPageId),
         columns: {
