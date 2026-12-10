@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { type ComponentProps, type MouseEvent, useState } from "react";
+import {
+    type ComponentProps,
+    type FocusEvent,
+    type MouseEvent,
+    type TouchEvent,
+    useState,
+} from "react";
 
 /**
- * A `Link` that prefetches on hover instead of when it scrolls into view.
+ * A `Link` that prefetches once the user shows intent (hover, touch or
+ * keyboard focus) instead of when it scrolls into view.
  *
  * Dashboard routes are dynamic, so a viewport prefetch fetches little beyond
  * the route tree and metadata, yet each one is a server request with a session
@@ -13,20 +20,28 @@ import { type ComponentProps, type MouseEvent, useState } from "react";
  */
 export function HoverPrefetchLink<RouteType>({
     onMouseEnter,
+    onTouchStart,
+    onFocus,
     ...props
 }: ComponentProps<typeof Link<RouteType>>) {
     const [isIntentShown, setIsIntentShown] = useState(false);
-
-    const handleMouseEnter = (event: MouseEvent<HTMLAnchorElement>) => {
-        setIsIntentShown(true);
-        onMouseEnter?.(event);
-    };
 
     return (
         <Link
             {...props}
             prefetch={isIntentShown ? null : false}
-            onMouseEnter={handleMouseEnter}
+            onMouseEnter={(event: MouseEvent<HTMLAnchorElement>) => {
+                setIsIntentShown(true);
+                onMouseEnter?.(event);
+            }}
+            onTouchStart={(event: TouchEvent<HTMLAnchorElement>) => {
+                setIsIntentShown(true);
+                onTouchStart?.(event);
+            }}
+            onFocus={(event: FocusEvent<HTMLAnchorElement>) => {
+                setIsIntentShown(true);
+                onFocus?.(event);
+            }}
         />
     );
 }

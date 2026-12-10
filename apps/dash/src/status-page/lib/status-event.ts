@@ -67,10 +67,23 @@ const eventDateTimeFormat = new Intl.DateTimeFormat("en-US", {
     hour12: false,
 });
 
+/**
+ * Formats with a shared formatter. Unlike `toLocaleString`, `format` throws on
+ * an invalid date, so this keeps the old "Invalid Date" output instead of
+ * failing the whole page render over one malformed timestamp.
+ */
+export function formatWithSharedFormat(
+    format: Intl.DateTimeFormat,
+    value: Date | string | number,
+): string {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Invalid Date" : format.format(date);
+}
+
 export function formatEventDate(date: Date): string {
-    return eventDateFormat.format(new Date(date));
+    return formatWithSharedFormat(eventDateFormat, date);
 }
 
 export function formatEventDateTime(date: Date): string {
-    return eventDateTimeFormat.format(new Date(date));
+    return formatWithSharedFormat(eventDateTimeFormat, date);
 }

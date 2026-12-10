@@ -19,6 +19,12 @@ export function FontAwesomeIcon({
     className,
     ...props
 }: FontAwesomeIconProps) {
+    // Lookups like `icons[status]` can miss at runtime; react-fontawesome
+    // rendered nothing then, rather than failing the surrounding tree.
+    if (!icon?.icon) {
+        return null;
+    }
+
     const [width, height, , , pathData] = icon.icon;
     const isLabelled = Boolean(title || props["aria-label"]);
     const paths = Array.isArray(pathData) ? pathData : [pathData];

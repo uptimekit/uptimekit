@@ -3,6 +3,7 @@ import type { Maintenance } from "@/status-page/themes/types";
 import {
     formatEventDate,
     formatEventDateTime,
+    formatWithSharedFormat,
     getEventStatus,
     isIncidentOver,
     maintenanceToIncident,
@@ -58,5 +59,35 @@ describe("status event semantics", () => {
 
         expect(formatEventDate(date)).toBe("Aug 8, 2026");
         expect(formatEventDateTime(date)).toContain("Aug 8");
+    });
+});
+
+const utcDayFormat = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+});
+
+describe("formatWithSharedFormat", () => {
+    it("formats dates, ISO strings and timestamps alike", () => {
+        const iso = "2026-03-04T12:00:00.000Z";
+
+        expect(formatWithSharedFormat(utcDayFormat, iso)).toBe("Mar 4");
+        expect(formatWithSharedFormat(utcDayFormat, new Date(iso))).toBe(
+            "Mar 4",
+        );
+        expect(
+            formatWithSharedFormat(utcDayFormat, new Date(iso).getTime()),
+        ).toBe("Mar 4");
+    });
+
+    // Intl.DateTimeFormat#format throws a RangeError on invalid dates, which
+    // would take down the whole status page render.
+    it("returns 'Invalid Date' instead of throwing", () => {
+        expect(formatWithSharedFormat(utcDayFormat, "not a date")).toBe(
+            "Invalid Date",
+        );
+        expect(formatEventDate(new Date(Number.NaN))).toBe("Invalid Date");
+        expect(formatEventDateTime(new Date(Number.NaN))).toBe("Invalid Date");
     });
 });

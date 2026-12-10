@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { StatusDot } from "@/status-page/components/status-indicator";
 import {
     formatEventDate,
+    formatWithSharedFormat,
     getIncidentStatus,
 } from "@/status-page/lib/status-event";
 import { cn } from "@/status-page/lib/utils";
@@ -178,10 +179,9 @@ export function IncidentCard({
                                                     For now just showing timestamp.
                                                 */}
                                                 <span className="text-muted-foreground text-xs">
-                                                    {activityTimeFormat.format(
-                                                        new Date(
-                                                            activity.createdAt,
-                                                        ),
+                                                    {formatWithSharedFormat(
+                                                        activityTimeFormat,
+                                                        activity.createdAt,
                                                     )}
                                                 </span>
                                             </div>
