@@ -230,7 +230,7 @@ export function ComboboxChipsInput({
     return (
         <ComboboxPrimitive.Input
             className={cn(
-                "min-w-12 flex-1 text-base outline-none sm:text-sm [[data-slot=combobox-chip]+&]:ps-0.5",
+                "min-w-12 flex-1 text-base text-foreground outline-none sm:text-sm [[data-slot=combobox-chip]+&]:ps-0.5",
                 sizeValue === "sm" ? "ps-1.5" : "ps-2",
                 className,
             )}
@@ -350,6 +350,7 @@ export function ComboboxPopup({
     alignOffset,
     align = "start",
     anchor: anchorProp,
+    portalProps,
     ...props
 }: ComboboxPrimitive.Popup.Props & {
     align?: ComboboxPrimitive.Positioner.Props["align"];
@@ -357,12 +358,13 @@ export function ComboboxPopup({
     alignOffset?: ComboboxPrimitive.Positioner.Props["alignOffset"];
     side?: ComboboxPrimitive.Positioner.Props["side"];
     anchor?: ComboboxPrimitive.Positioner.Props["anchor"];
+    portalProps?: ComboboxPrimitive.Portal.Props;
 }): React.ReactElement {
     const { chipsRef } = React.useContext(ComboboxContext);
     const anchor = anchorProp ?? chipsRef;
 
     return (
-        <ComboboxPrimitive.Portal>
+        <ComboboxPrimitive.Portal {...portalProps}>
             <ComboboxPrimitive.Positioner
                 align={align}
                 alignOffset={alignOffset}
@@ -399,7 +401,7 @@ export function ComboboxItem({
     return (
         <ComboboxPrimitive.Item
             className={cn(
-                "grid min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm py-1 ps-2 pe-4 text-base outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                "grid min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-default grid-cols-[1rem_minmax(0,1fr)] items-center gap-2 rounded-sm py-1 ps-2 pe-4 text-base outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
                 className,
             )}
             data-slot="combobox-item"
@@ -421,7 +423,7 @@ export function ComboboxItem({
                     <path d="M5.252 12.7 10.2 18.63 18.748 5.37" />
                 </svg>
             </ComboboxPrimitive.ItemIndicator>
-            <div className="col-start-2">{children}</div>
+            <div className="wrap-anywhere col-start-2 min-w-0">{children}</div>
         </ComboboxPrimitive.Item>
     );
 }
@@ -511,7 +513,7 @@ export function ComboboxList({
     const { searchQuery } = React.useContext(ComboboxContext);
 
     return (
-        <ScrollArea scrollbarGutter scrollFade>
+        <ScrollArea overscrollContain scrollbarGutter scrollFade>
             <ComboboxPrimitive.List
                 className={cn(
                     "not-empty:scroll-py-1 not-empty:px-1 not-empty:py-1 in-data-has-overflow-y:pe-3",
@@ -636,7 +638,10 @@ function ComboboxChipRemove(
     );
 }
 
-const useComboboxFilter: typeof ComboboxPrimitive.useFilter =
+export const useComboboxFilter: typeof ComboboxPrimitive.useFilter =
     ComboboxPrimitive.useFilter;
+
+export const createComboboxItems: typeof ComboboxPrimitive.createItems =
+    ComboboxPrimitive.createItems;
 
 export { ComboboxPrimitive };

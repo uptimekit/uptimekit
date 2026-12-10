@@ -33,7 +33,7 @@ export function FieldLabel({
     );
 }
 
-function FieldItem({
+export function FieldItem({
     className,
     ...props
 }: FieldPrimitive.Item.Props): React.ReactElement {
@@ -59,7 +59,7 @@ export function FieldDescription({
     );
 }
 
-function FieldError({
+export function FieldError({
     className,
     ...props
 }: FieldPrimitive.Error.Props): React.ReactElement {
@@ -72,7 +72,9 @@ function FieldError({
     );
 }
 
-const FieldControl: typeof FieldPrimitive.Control = FieldPrimitive.Control;
-const FieldValidity: typeof FieldPrimitive.Validity = FieldPrimitive.Validity;
+export const FieldControl: typeof FieldPrimitive.Control =
+    FieldPrimitive.Control;
+export const FieldValidity: typeof FieldPrimitive.Validity =
+    FieldPrimitive.Validity;
 
 export { FieldPrimitive };

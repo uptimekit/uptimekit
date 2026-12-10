@@ -291,7 +291,6 @@ export function SidebarTrigger({
     ...props
 }: React.ComponentProps<typeof Button>): React.ReactElement {
     const { toggleSidebar } = useSidebar();
-    const { state } = useSidebar();
 
     return (
         <Button
@@ -348,7 +347,7 @@ export function SidebarInset({
     return (
         <main
             className={cn(
-                "relative flex w-full flex-1 flex-col overflow-hidden bg-background",
+                "relative flex w-full flex-1 flex-col bg-background",
                 "md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ms-2 md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ms-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm/5",
                 className,
             )}
@@ -406,7 +405,12 @@ export function SidebarSeparator({
 }: React.ComponentProps<typeof Separator>): React.ReactElement {
     return (
         <Separator
-            className={cn("mx-2 w-auto bg-sidebar-border", className)}
+            className={cn(
+                // Separator sets a full width per orientation; the plain w-auto
+                // loses to it, making the separator overflow by its margins.
+                "mx-2 bg-sidebar-border data-[orientation=horizontal]:w-auto",
+                className,
+            )}
             data-sidebar="separator"
             data-slot="sidebar-separator"
             {...props}
@@ -420,12 +424,14 @@ export function SidebarContent({
 }: React.ComponentProps<"div">): React.ReactElement {
     return (
         <ScrollArea
-            className="**:data-[slot=scroll-area-scrollbar]:hidden"
+            className="min-h-0 flex-1"
+            fill
+            overscrollContain
             scrollFade
         >
             <div
                 className={cn(
-                    "flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+                    "flex h-full flex-col gap-2 group-data-[collapsible=icon]:overflow-hidden",
                     className,
                 )}
                 data-sidebar="content"

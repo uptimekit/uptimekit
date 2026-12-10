@@ -91,7 +91,10 @@ function PaginationPrevious({
             size="default"
             {...props}
         >
-            <FontAwesomeIcon icon={faChevronLeft} className="sm:-ms-1" />
+            <FontAwesomeIcon
+                icon={faChevronLeft}
+                className="sm:-ms-1 rtl:rotate-180"
+            />
             <span className="max-sm:hidden">Previous</span>
         </PaginationLink>
     );
@@ -109,7 +112,10 @@ function PaginationNext({
             {...props}
         >
             <span className="max-sm:hidden">Next</span>
-            <FontAwesomeIcon icon={faChevronRight} className="sm:-me-1" />
+            <FontAwesomeIcon
+                icon={faChevronRight}
+                className="sm:-me-1 rtl:rotate-180"
+            />
         </PaginationLink>
     );
 }

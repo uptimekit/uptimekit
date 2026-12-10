@@ -12,24 +12,28 @@ import { cn } from "@/lib/utils";
 
 export const Sheet: typeof SheetPrimitive.Root = SheetPrimitive.Root;
 
-const SheetPortal: typeof SheetPrimitive.Portal = SheetPrimitive.Portal;
+export const SheetPortal: typeof SheetPrimitive.Portal = SheetPrimitive.Portal;
 
-function SheetTrigger(props: SheetPrimitive.Trigger.Props): React.ReactElement {
+export function SheetTrigger(
+    props: SheetPrimitive.Trigger.Props,
+): React.ReactElement {
     return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
 }
 
-function SheetClose(props: SheetPrimitive.Close.Props): React.ReactElement {
+export function SheetClose(
+    props: SheetPrimitive.Close.Props,
+): React.ReactElement {
     return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
-function SheetBackdrop({
+export function SheetBackdrop({
     className,
     ...props
 }: SheetPrimitive.Backdrop.Props): React.ReactElement {
     return (
         <SheetPrimitive.Backdrop
             className={cn(
-                "fixed inset-0 z-50 bg-black/32 backdrop-blur-sm transition-all duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0",
+                "fixed inset-0 z-50 bg-black/32 backdrop-blur-sm transition-all duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-[-webkit-touch-callout:none]:absolute",
                 className,
             )}
             data-slot="sheet-backdrop"
@@ -38,7 +42,7 @@ function SheetBackdrop({
     );
 }
 
-function SheetViewport({
+export function SheetViewport({
     className,
     side,
     variant = "default",
@@ -71,15 +75,17 @@ export function SheetPopup({
     side = "right",
     variant = "default",
     closeProps,
+    portalProps,
     ...props
 }: SheetPrimitive.Popup.Props & {
     showCloseButton?: boolean;
     side?: "right" | "left" | "top" | "bottom";
     variant?: "default" | "inset";
     closeProps?: SheetPrimitive.Close.Props;
+    portalProps?: SheetPrimitive.Portal.Props;
 }): React.ReactElement {
     return (
-        <SheetPortal>
+        <SheetPortal {...portalProps}>
             <SheetBackdrop />
             <SheetViewport side={side} variant={variant}>
                 <SheetPrimitive.Popup
@@ -137,7 +143,7 @@ export function SheetHeader({
     });
 }
 
-function SheetFooter({
+export function SheetFooter({
     className,
     variant = "default",
     render,
@@ -170,7 +176,7 @@ export function SheetTitle({
     return (
         <SheetPrimitive.Title
             className={cn(
-                "font-heading font-semibold text-xl leading-none",
+                "font-bold font-heading text-xl leading-none",
                 className,
             )}
             data-slot="sheet-title"
@@ -192,7 +198,7 @@ export function SheetDescription({
     );
 }
 
-function SheetPanel({
+export function SheetPanel({
     className,
     scrollFade = true,
     render,
@@ -209,7 +215,7 @@ function SheetPanel({
     };
 
     return (
-        <ScrollArea scrollFade={scrollFade}>
+        <ScrollArea overscrollContain scrollFade={scrollFade}>
             {useRender({
                 defaultTagName: "div",
                 props: mergeProps<"div">(defaultProps, props),
@@ -219,4 +225,8 @@ function SheetPanel({
     );
 }
 
-export { SheetPrimitive };
+export {
+    SheetBackdrop as SheetOverlay,
+    SheetPopup as SheetContent,
+    SheetPrimitive,
+};

@@ -4,25 +4,18 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-const TooltipCreateHandle: typeof TooltipPrimitive.createHandle =
+export const TooltipCreateHandle: typeof TooltipPrimitive.createHandle =
     TooltipPrimitive.createHandle;
 
-const TooltipProvider: typeof TooltipPrimitive.Provider =
+export const TooltipProvider: typeof TooltipPrimitive.Provider =
     TooltipPrimitive.Provider;
 
 export const Tooltip: typeof TooltipPrimitive.Root = TooltipPrimitive.Root;
 
-export function TooltipTrigger({
-    render,
-    ...props
-}: TooltipPrimitive.Trigger.Props): React.ReactElement {
-    return (
-        <TooltipPrimitive.Trigger
-            data-slot="tooltip-trigger"
-            render={render}
-            {...props}
-        />
-    );
+export function TooltipTrigger(
+    props: TooltipPrimitive.Trigger.Props,
+): React.ReactElement {
+    return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
 export function TooltipPopup({
@@ -32,15 +25,17 @@ export function TooltipPopup({
     side = "top",
     anchor,
     children,
+    portalProps,
     ...props
 }: TooltipPrimitive.Popup.Props & {
     align?: TooltipPrimitive.Positioner.Props["align"];
     side?: TooltipPrimitive.Positioner.Props["side"];
     sideOffset?: TooltipPrimitive.Positioner.Props["sideOffset"];
     anchor?: TooltipPrimitive.Positioner.Props["anchor"];
+    portalProps?: TooltipPrimitive.Portal.Props;
 }): React.ReactElement {
     return (
-        <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Portal {...portalProps}>
             <TooltipPrimitive.Positioner
                 align={align}
                 anchor={anchor}

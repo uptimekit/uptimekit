@@ -4,7 +4,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-const PopoverCreateHandle: typeof PopoverPrimitive.createHandle =
+export const PopoverCreateHandle: typeof PopoverPrimitive.createHandle =
     PopoverPrimitive.createHandle;
 
 export const Popover: typeof PopoverPrimitive.Root = PopoverPrimitive.Root;
@@ -12,14 +12,12 @@ export const Popover: typeof PopoverPrimitive.Root = PopoverPrimitive.Root;
 export function PopoverTrigger({
     className,
     children,
-    render,
     ...props
 }: PopoverPrimitive.Trigger.Props): React.ReactElement {
     return (
         <PopoverPrimitive.Trigger
             className={className}
             data-slot="popover-trigger"
-            render={render}
             {...props}
         >
             {children}
@@ -27,7 +25,7 @@ export function PopoverTrigger({
     );
 }
 
-function PopoverPopup({
+export function PopoverPopup({
     children,
     className,
     side = "bottom",
@@ -36,8 +34,10 @@ function PopoverPopup({
     alignOffset = 0,
     tooltipStyle = false,
     anchor,
+    portalProps,
     ...props
 }: PopoverPrimitive.Popup.Props & {
+    portalProps?: PopoverPrimitive.Portal.Props;
     side?: PopoverPrimitive.Positioner.Props["side"];
     align?: PopoverPrimitive.Positioner.Props["align"];
     sideOffset?: PopoverPrimitive.Positioner.Props["sideOffset"];
@@ -46,7 +46,7 @@ function PopoverPopup({
     anchor?: PopoverPrimitive.Positioner.Props["anchor"];
 }): React.ReactElement {
     return (
-        <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Portal {...portalProps}>
             <PopoverPrimitive.Positioner
                 align={align}
                 alignOffset={alignOffset}
@@ -83,13 +83,13 @@ function PopoverPopup({
     );
 }
 
-function PopoverClose({
+export function PopoverClose({
     ...props
 }: PopoverPrimitive.Close.Props): React.ReactElement {
     return <PopoverPrimitive.Close data-slot="popover-close" {...props} />;
 }
 
-function PopoverTitle({
+export function PopoverTitle({
     className,
     ...props
 }: PopoverPrimitive.Title.Props): React.ReactElement {
@@ -102,7 +102,7 @@ function PopoverTitle({
     );
 }
 
-function PopoverDescription({
+export function PopoverDescription({
     className,
     ...props
 }: PopoverPrimitive.Description.Props): React.ReactElement {

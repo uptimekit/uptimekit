@@ -94,7 +94,7 @@ export function EmptyTitle({
 }: React.ComponentProps<"div">): React.ReactElement {
     return (
         <div
-            className={cn("font-heading font-semibold text-xl", className)}
+            className={cn("font-bold font-heading text-xl", className)}
             data-slot="empty-title"
             {...props}
         />
@@ -117,7 +117,7 @@ export function EmptyDescription({
     );
 }
 
-function EmptyContent({
+export function EmptyContent({
     className,
     ...props
 }: React.ComponentProps<"div">): React.ReactElement {

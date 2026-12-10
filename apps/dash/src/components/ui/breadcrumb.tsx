@@ -86,7 +86,12 @@ export function BreadcrumbSeparator({
             role="presentation"
             {...props}
         >
-            {children ?? <FontAwesomeIcon icon={faChevronRight} />}
+            {children ?? (
+                <FontAwesomeIcon
+                    icon={faChevronRight}
+                    className="rtl:rotate-180"
+                />
+            )}
         </li>
     );
 }

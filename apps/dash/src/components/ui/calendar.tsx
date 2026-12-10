@@ -6,18 +6,34 @@ import {
     faUpDown,
 } from "@fortawesome/free-solid-svg-icons";
 import type * as React from "react";
-import { DayPicker } from "react-day-picker";
+import { type DateLib, DayPicker } from "react-day-picker";
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { cn } from "@/lib/utils";
 
 const buttonClassNames =
     "relative flex size-(--cell-size) text-base sm:text-sm items-center justify-center rounded-lg text-foreground not-in-data-selected:hover:bg-accent disabled:pointer-events-none disabled:opacity-64 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
+type CalendarClassNames = NonNullable<
+    React.ComponentProps<typeof DayPicker>["classNames"]
+>;
+type CalendarFormatters = NonNullable<
+    React.ComponentProps<typeof DayPicker>["formatters"]
+>;
+
+// A key set to `undefined` counts as not provided, so it never clears a default.
+function withoutUndefined<T extends object>(value: T | undefined): Partial<T> {
+    return Object.fromEntries(
+        Object.entries(value ?? {}).filter(([, entry]) => entry !== undefined),
+    ) as Partial<T>;
+}
+
 export function Calendar({
     className,
     classNames,
+    fixedWeeks = true,
     showOutsideDays = true,
     components: userComponents,
+    formatters: userFormatters,
     mode = "single",
     ...props
 }: React.ComponentProps<typeof DayPicker>): React.ReactElement {
@@ -29,7 +45,7 @@ export function Calendar({
         day: "size-(--cell-size) text-sm py-px",
         day_button: cn(
             buttonClassNames,
-            "in-data-disabled:pointer-events-none in-[.range-middle]:rounded-none in-[.range-end:not(.range-start)]:rounded-s-none in-[.range-start:not(.range-end)]:rounded-e-none in-[.range-middle]:in-data-selected:bg-accent in-data-selected:bg-primary in-[.range-middle]:in-data-selected:text-foreground in-data-disabled:text-muted-foreground/72 in-data-outside:text-muted-foreground/72 in-data-selected:in-data-outside:text-primary-foreground in-data-selected:text-primary-foreground in-data-disabled:line-through outline-none in-[[data-selected]:not(.range-middle)]:transition-[color,background-color,border-radius,box-shadow] focus-visible:z-1 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "in-data-disabled:pointer-events-none in-[.range-middle]:rounded-none in-[.range-end:not(.range-start)]:rounded-s-none in-[.range-start:not(.range-end)]:rounded-e-none in-[.range-middle]:in-data-selected:bg-accent in-data-selected:bg-primary in-[.range-middle]:in-data-selected:text-foreground in-data-disabled:text-muted-foreground/72 in-data-outside:text-muted-foreground/72 in-data-selected:in-data-outside:text-primary-foreground in-data-selected:text-primary-foreground in-data-disabled:line-through outline-none in-[[data-selected]:not(.range-middle)]:transition-[border-radius,box-shadow] focus-visible:z-1 focus-visible:ring-[3px] focus-visible:ring-ring/50",
         ),
         dropdown: "absolute bg-popover inset-0 opacity-0",
         dropdown_root:
@@ -47,13 +63,13 @@ export function Calendar({
         range_end: "range-end",
         range_middle: "range-middle",
         range_start: "range-start",
-        today: "*:after:pointer-events-none *:after:absolute *:after:bottom-1 *:after:start-1/2 *:after:z-1 *:after:size-[3px] *:after:-translate-x-1/2 *:after:rounded-full *:after:bg-primary [&[data-selected]:not(.range-middle)>*]:after:bg-background [&[data-disabled]>*]:after:bg-foreground/30 *:after:transition-colors",
+        today: "*:after:pointer-events-none *:after:absolute *:after:bottom-1 *:after:start-1/2 *:after:z-1 *:after:size-[3px] *:after:-translate-x-1/2 *:after:rounded-full *:after:bg-primary [&[data-selected]:not(.range-middle)>*]:after:bg-background [&[data-disabled]>*]:after:bg-foreground/30",
         week_number:
             "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
         weekday:
             "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
     };
-    const mergedClassNames: typeof defaultClassNames = Object.keys(
+    const mergedClassNames: CalendarClassNames = Object.keys(
         defaultClassNames,
     ).reduce(
         (acc, key) => {
@@ -67,7 +83,8 @@ export function Calendar({
 
             return acc;
         },
-        { ...defaultClassNames } as typeof defaultClassNames,
+        // Parts without a coss default keep the consumer's classes as passed.
+        withoutUndefined<CalendarClassNames>(classNames),
     );
 
     const defaultComponents = {
@@ -125,10 +142,12 @@ export function Calendar({
         classNames: mergedClassNames,
         components: mergedComponents,
         "data-slot": "calendar",
+        fixedWeeks,
         formatters: {
-            formatMonthDropdown: (date: Date) =>
-                date.toLocaleString("default", { month: "short" }),
-        } as React.ComponentProps<typeof DayPicker>["formatters"],
+            formatMonthDropdown: (month: Date, dateLib: DateLib) =>
+                dateLib.format(month, "LLL"),
+            ...withoutUndefined<CalendarFormatters>(userFormatters),
+        } as CalendarFormatters,
         mode,
         showOutsideDays,
         ...props,
