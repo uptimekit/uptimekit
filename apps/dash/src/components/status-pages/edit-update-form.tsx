@@ -4,9 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { sileo } from "sileo";
 import * as z from "zod";
-
 import { AffectedMonitorsField } from "@/components/status-pages/affected-monitors-field";
 import {
     AlertDialog,
@@ -17,7 +15,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
 import { Button } from "@/components/ui/button";
 import {
     Form,
@@ -35,6 +32,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 const formSchema = z.object({
@@ -112,7 +110,7 @@ export function EditUpdateForm({
                 updateId,
             }),
         onSuccess: () => {
-            sileo.success({ title: "Update edited successfully" });
+            toast.success({ title: "Update edited successfully" });
             queryClient.invalidateQueries({
                 queryKey: orpc.statusUpdates.get.key({
                     input: { statusPageId, reportId },
@@ -121,7 +119,7 @@ export function EditUpdateForm({
             onSuccess?.();
         },
         onError: (error: Error) => {
-            sileo.error({ title: `Failed to edit update: ${error.message}` });
+            toast.error({ title: `Failed to edit update: ${error.message}` });
         },
     });
 
@@ -132,7 +130,7 @@ export function EditUpdateForm({
                 updateId,
             }),
         onSuccess: () => {
-            sileo.success({ title: "Update deleted successfully" });
+            toast.success({ title: "Update deleted successfully" });
             queryClient.invalidateQueries({
                 queryKey: orpc.statusUpdates.get.key({
                     input: { statusPageId, reportId },
@@ -141,7 +139,7 @@ export function EditUpdateForm({
             onSuccess?.();
         },
         onError: (error: Error) => {
-            sileo.error({ title: `Failed to delete update: ${error.message}` });
+            toast.error({ title: `Failed to delete update: ${error.message}` });
         },
     });
 

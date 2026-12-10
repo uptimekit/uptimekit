@@ -17,7 +17,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -65,6 +64,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 interface User {
@@ -194,11 +194,11 @@ function useUsersTableModel() {
             await client.users.ban({ id: userId });
         },
         onSuccess: () => {
-            sileo.success({ title: "User banned successfully" });
+            toast.success({ title: "User banned successfully" });
             invalidateUsers();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -207,11 +207,11 @@ function useUsersTableModel() {
             await client.users.unban({ id: userId });
         },
         onSuccess: () => {
-            sileo.success({ title: "User unbanned successfully" });
+            toast.success({ title: "User unbanned successfully" });
             invalidateUsers();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -220,11 +220,11 @@ function useUsersTableModel() {
             await client.users.setRole({ id, role });
         },
         onSuccess: () => {
-            sileo.success({ title: "User role updated successfully" });
+            toast.success({ title: "User role updated successfully" });
             invalidateUsers();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -238,13 +238,13 @@ function useUsersTableModel() {
             });
         },
         onSuccess: () => {
-            sileo.success({ title: "User created successfully" });
+            toast.success({ title: "User created successfully" });
             setCreateOpen(false);
             setCreateForm({ email: "", name: "", password: "", role: "user" });
             invalidateUsers();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -273,7 +273,7 @@ function useUsersTableModel() {
             });
         },
         onSuccess: () => {
-            sileo.success({ title: "User updated successfully" });
+            toast.success({ title: "User updated successfully" });
             setEditOpen(false);
             setEditingUser(null);
             setEditForm({
@@ -289,7 +289,7 @@ function useUsersTableModel() {
             invalidateUsers();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -298,12 +298,12 @@ function useUsersTableModel() {
             await client.users.delete({ id: userId });
         },
         onSuccess: () => {
-            sileo.success({ title: "User deleted successfully" });
+            toast.success({ title: "User deleted successfully" });
             setDeletingUser(null);
             invalidateUsers();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 

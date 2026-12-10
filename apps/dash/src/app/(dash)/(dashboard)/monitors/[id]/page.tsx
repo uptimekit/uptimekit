@@ -13,7 +13,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { sileo } from "sileo";
 import { AvailabilityTable } from "@/components/monitors/availability-table";
 import { MonitorCards } from "@/components/monitors/monitor-cards";
 import { ResponseTimeChart } from "@/components/monitors/response-time-chart";
@@ -23,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 
@@ -159,7 +159,7 @@ export default function MonitorDetailsPage() {
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
             client.monitors.toggle({ id, active }),
         onSuccess: () => {
-            sileo.success({ title: "Monitor updated" });
+            toast.success({ title: "Monitor updated" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.get.key({ input: { id } }),
             });
@@ -167,7 +167,7 @@ export default function MonitorDetailsPage() {
                 queryKey: orpc.monitors.list.key(),
             });
         },
-        onError: () => sileo.error({ title: "Failed to update monitor" }),
+        onError: () => toast.error({ title: "Failed to update monitor" }),
     });
 
     if (loadingMonitor) {

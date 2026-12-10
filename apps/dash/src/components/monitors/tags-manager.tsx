@@ -8,7 +8,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -40,6 +39,7 @@ import {
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 const PRESET_COLORS = [
@@ -151,7 +151,7 @@ export function TagsManager({
         mutationFn: ({ name, color }: { name: string; color: string }) =>
             client.monitors.createTag({ name, color }),
         onSuccess: () => {
-            sileo.success({ title: "Tag created" });
+            toast.success({ title: "Tag created" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listTags.key(),
             });
@@ -159,7 +159,7 @@ export function TagsManager({
             setTagName("");
             setTagColor(PRESET_COLORS[0]);
         },
-        onError: () => sileo.error({ title: "Failed to create tag" }),
+        onError: () => toast.error({ title: "Failed to create tag" }),
     });
 
     const { mutate: updateTag, isPending: isUpdating } = useMutation({
@@ -173,7 +173,7 @@ export function TagsManager({
             color?: string;
         }) => client.monitors.updateTag({ id, name, color }),
         onSuccess: () => {
-            sileo.success({ title: "Tag updated" });
+            toast.success({ title: "Tag updated" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listTags.key(),
             });
@@ -185,13 +185,13 @@ export function TagsManager({
             setTagName("");
             setTagColor(PRESET_COLORS[0]);
         },
-        onError: () => sileo.error({ title: "Failed to update tag" }),
+        onError: () => toast.error({ title: "Failed to update tag" }),
     });
 
     const { mutate: deleteTag } = useMutation({
         mutationFn: (id: string) => client.monitors.deleteTag({ id }),
         onSuccess: () => {
-            sileo.success({ title: "Tag deleted" });
+            toast.success({ title: "Tag deleted" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listTags.key(),
             });
@@ -199,7 +199,7 @@ export function TagsManager({
                 queryKey: orpc.monitors.list.key(),
             });
         },
-        onError: () => sileo.error({ title: "Failed to delete tag" }),
+        onError: () => toast.error({ title: "Failed to delete tag" }),
     });
 
     return (

@@ -4,7 +4,6 @@ import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
-import { sileo } from "sileo";
 import * as z from "zod";
 import { GroupedMonitorCombobox } from "@/components/monitors/grouped-monitor-combobox";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 const formSchema = z.object({
@@ -101,7 +101,7 @@ export function AddUpdateForm({
                 reportId,
             }),
         onSuccess: () => {
-            sileo.success({ title: "Update posted successfully" });
+            toast.success({ title: "Update posted successfully" });
             queryClient.invalidateQueries({
                 queryKey: orpc.statusUpdates.get.key({
                     input: { statusPageId, reportId },
@@ -118,7 +118,7 @@ export function AddUpdateForm({
             onSuccess?.();
         },
         onError: (error: Error) => {
-            sileo.error({ title: `Failed to post update: ${error.message}` });
+            toast.error({ title: `Failed to post update: ${error.message}` });
         },
     });
 

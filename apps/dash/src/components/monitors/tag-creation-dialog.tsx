@@ -2,7 +2,6 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 const PRESET_COLORS = [
@@ -61,7 +61,7 @@ export function TagCreationDialog({
         mutationFn: ({ name, color }: { name: string; color: string }) =>
             client.monitors.createTag({ name, color }),
         onSuccess: () => {
-            sileo.success({ title: "Tag created" });
+            toast.success({ title: "Tag created" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listTags.key(),
             });
@@ -70,7 +70,7 @@ export function TagCreationDialog({
             setTagColor(PRESET_COLORS[0]);
             onCreated?.();
         },
-        onError: () => sileo.error({ title: "Failed to create tag" }),
+        onError: () => toast.error({ title: "Failed to create tag" }),
     });
 
     return (

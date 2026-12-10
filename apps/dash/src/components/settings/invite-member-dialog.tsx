@@ -9,7 +9,6 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +40,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const formSchema = z.object({
     email: z.email(),
@@ -72,14 +72,14 @@ export function InviteMemberDialog() {
         });
 
         if (error) {
-            sileo.error({ title: error.message || error.statusText });
+            toast.error({ title: error.message || error.statusText });
             return;
         }
 
         if (data) {
             const link = `${window.location.origin}/invite/${data.id}`;
             setInviteLink(link);
-            sileo.success({ title: "Invitation created" });
+            toast.success({ title: "Invitation created" });
         }
     };
 
@@ -88,7 +88,7 @@ export function InviteMemberDialog() {
             navigator.clipboard.writeText(inviteLink);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-            sileo.success({ title: "Link copied to clipboard" });
+            toast.success({ title: "Link copied to clipboard" });
         }
     };
 

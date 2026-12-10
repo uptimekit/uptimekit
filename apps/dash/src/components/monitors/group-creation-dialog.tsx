@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -23,6 +22,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 import {
     buildGroupPaths,
@@ -74,7 +74,7 @@ export function GroupCreationDialog({
         mutationFn: (input: { name: string; parentId: string | null }) =>
             client.monitors.createGroup(input),
         onSuccess: (group) => {
-            sileo.success({ title: "Group created" });
+            toast.success({ title: "Group created" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listGroups.key(),
             });
@@ -85,7 +85,7 @@ export function GroupCreationDialog({
                 onCreated?.(group);
             }
         },
-        onError: () => sileo.error({ title: "Failed to create group" }),
+        onError: () => toast.error({ title: "Failed to create group" }),
     });
 
     const submit = () => {

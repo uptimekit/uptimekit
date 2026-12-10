@@ -10,7 +10,6 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import {
     Combobox,
@@ -42,6 +41,7 @@ import {
     isFontAwesomeRegionFlag,
     REGIONS_BY_CONTINENT,
 } from "@/lib/regions";
+import { toast } from "@/lib/toast";
 import { orpc } from "@/utils/orpc";
 
 function WorkerLocationField({
@@ -135,14 +135,14 @@ export function CreateWorkerDialog() {
     const { mutate, isPending } = useMutation({
         ...orpc.workers.create.mutationOptions(),
         onSuccess: (data) => {
-            sileo.success({ title: "Worker created successfully" });
+            toast.success({ title: "Worker created successfully" });
             setNewWorkerKey(data.key);
             queryClient.invalidateQueries({
                 queryKey: orpc.workers.list.key(),
             });
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -161,12 +161,12 @@ export function CreateWorkerDialog() {
         const location = selectedLocation;
 
         if (!name) {
-            sileo.error({ title: "Name is required" });
+            toast.error({ title: "Name is required" });
             return;
         }
 
         if (!location) {
-            sileo.error({ title: "Location is required" });
+            toast.error({ title: "Location is required" });
             return;
         }
 
@@ -179,10 +179,10 @@ export function CreateWorkerDialog() {
         try {
             await navigator.clipboard.writeText(newWorkerKey);
             setIsCopied(true);
-            sileo.success({ title: "API key copied to clipboard" });
+            toast.success({ title: "API key copied to clipboard" });
             setTimeout(() => setIsCopied(false), 2000);
         } catch {
-            sileo.error({ title: "Failed to copy API key" });
+            toast.error({ title: "Failed to copy API key" });
         }
     };
 

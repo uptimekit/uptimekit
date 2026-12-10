@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import {
     Card,
@@ -21,6 +20,7 @@ import {
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 export default function TwoFactorPage() {
     const router = useRouter();
@@ -43,18 +43,18 @@ export default function TwoFactorPage() {
                     {
                         onSuccess: () => {
                             router.push("/");
-                            sileo.success({
+                            toast.success({
                                 title: "Two-factor authentication verified",
                             });
                         },
                         onError: (ctx) => {
                             if (ctx.error.message === "Invalid 2FA token") {
                                 router.push("/login");
-                                sileo.error({
+                                toast.error({
                                     title: "Invalid 2FA session, please login again",
                                 });
                             } else {
-                                sileo.error({ title: ctx.error.message });
+                                toast.error({ title: ctx.error.message });
                             }
                         },
                     },
@@ -67,25 +67,25 @@ export default function TwoFactorPage() {
                     {
                         onSuccess: () => {
                             router.push("/");
-                            sileo.success({
+                            toast.success({
                                 title: "Two-factor authentication verified",
                             });
                         },
                         onError: (ctx) => {
                             if (ctx.error.message === "Invalid 2FA token") {
                                 router.push("/login");
-                                sileo.error({
+                                toast.error({
                                     title: "Invalid 2FA session, please login again",
                                 });
                             } else {
-                                sileo.error({ title: ctx.error.message });
+                                toast.error({ title: ctx.error.message });
                             }
                         },
                     },
                 );
             }
         } catch (_) {
-            sileo.error({ title: "Failed to verify code" });
+            toast.error({ title: "Failed to verify code" });
         }
         setIsVerifying(false);
     };

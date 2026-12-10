@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { sileo } from "sileo";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +29,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const formSchema = z.object({
     name: z.string().min(2, {
@@ -77,7 +77,7 @@ export function CreateOrganizationDialog({
                             await authClient.organization.setActive({
                                 organizationId: ctx.data.id,
                             });
-                            sileo.success({
+                            toast.success({
                                 title: "Organization created successfully",
                             });
                             setOpen(false);
@@ -86,14 +86,14 @@ export function CreateOrganizationDialog({
                             router.refresh();
                             router.push("/");
                         } catch {
-                            sileo.error({
+                            toast.error({
                                 title: "Organization created but failed to switch",
                             });
                         }
                     }
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                 },
             },
         );

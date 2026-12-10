@@ -3,7 +3,6 @@
 import { faEllipsis, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { format } from "date-fns";
 import { useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -49,6 +48,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const memberRoleOptions = [
     { label: "Admin", value: "admin" },
@@ -82,12 +82,12 @@ export function MembersTable({ canManageMembers }: MembersTableProps) {
             },
             {
                 onSuccess: () => {
-                    sileo.success({ title: "Member removed" });
+                    toast.success({ title: "Member removed" });
                     setIsDeleteDialogOpen(false);
                     refetch();
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                 },
             },
         );
@@ -102,12 +102,12 @@ export function MembersTable({ canManageMembers }: MembersTableProps) {
             },
             {
                 onSuccess: () => {
-                    sileo.success({ title: "Role updated" });
+                    toast.success({ title: "Role updated" });
                     setIsRoleDialogOpen(false);
                     refetch();
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                 },
             },
         );
@@ -274,7 +274,7 @@ export function MembersTable({ canManageMembers }: MembersTableProps) {
                                                                       invitation.id,
                                                               },
                                                           );
-                                                          sileo.success({
+                                                          toast.success({
                                                               title: "Invitation revoked",
                                                           });
                                                           refetch();

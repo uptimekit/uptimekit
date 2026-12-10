@@ -28,7 +28,6 @@ import {
     useFormState,
     useWatch,
 } from "react-hook-form";
-import { sileo } from "sileo";
 import * as z from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,6 +83,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 import { GroupCreationDialog } from "./group-creation-dialog";
@@ -1332,7 +1332,7 @@ function useCreateMonitorFormModel({
             return client.monitors.create(payload as any);
         },
         onSuccess: (result) => {
-            sileo.success({
+            toast.success({
                 title: monitorId ? "Monitor updated" : "Monitor created",
             });
             utils.invalidateQueries({ queryKey: orpc.monitors.list.key() });
@@ -1355,7 +1355,7 @@ function useCreateMonitorFormModel({
                     : null;
 
             if (!createdMonitorId) {
-                sileo.error({
+                toast.error({
                     title: "Monitor created, but the new monitor ID was not returned",
                 });
                 router.push("/monitors");
@@ -1370,7 +1370,7 @@ function useCreateMonitorFormModel({
             });
         },
         onError: (error) => {
-            sileo.error({
+            toast.error({
                 title:
                     error.message ||
                     (monitorId
@@ -1593,7 +1593,7 @@ function CreateMonitorFormFiltersSection7({
                 queryClient.invalidateQueries({
                     queryKey: orpc.monitors.listTags.key(),
                 }),
-            onError: () => sileo.error({ title: "Failed to create tag" }),
+            onError: () => toast.error({ title: "Failed to create tag" }),
         });
 
     return (
@@ -1763,7 +1763,7 @@ function GroupCombobox({
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listGroups.key(),
             }),
-        onError: () => sileo.error({ title: "Failed to create group" }),
+        onError: () => toast.error({ title: "Failed to create group" }),
     });
     const trimmedQuery = query.trim();
     const canQuickCreate =

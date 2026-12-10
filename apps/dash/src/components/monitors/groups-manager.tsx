@@ -9,7 +9,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -47,6 +46,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 import {
     buildGroupPaths,
@@ -104,7 +104,7 @@ function useGroupsManagerModel({
         mutationFn: (input: { name: string; parentId: string | null }) =>
             client.monitors.createGroup(input),
         onSuccess: () => {
-            sileo.success({ title: "Group created" });
+            toast.success({ title: "Group created" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listGroups.key(),
             });
@@ -112,7 +112,7 @@ function useGroupsManagerModel({
             setCreateName("");
             setCreateParentId(null);
         },
-        onError: () => sileo.error({ title: "Failed to create group" }),
+        onError: () => toast.error({ title: "Failed to create group" }),
     });
 
     const { mutate: updateGroup, isPending: isUpdating } = useMutation({
@@ -122,7 +122,7 @@ function useGroupsManagerModel({
             parentId: string | null;
         }) => client.monitors.updateGroup(input),
         onSuccess: () => {
-            sileo.success({ title: "Group updated" });
+            toast.success({ title: "Group updated" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listGroups.key(),
             });
@@ -134,13 +134,13 @@ function useGroupsManagerModel({
             setEditName("");
             setEditParentId(null);
         },
-        onError: () => sileo.error({ title: "Failed to update group" }),
+        onError: () => toast.error({ title: "Failed to update group" }),
     });
 
     const { mutate: deleteGroup, isPending: isDeleting } = useMutation({
         mutationFn: (id: string) => client.monitors.deleteGroup({ id }),
         onSuccess: () => {
-            sileo.success({ title: "Group deleted" });
+            toast.success({ title: "Group deleted" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.listGroups.key(),
             });
@@ -150,7 +150,7 @@ function useGroupsManagerModel({
             setDeleteOpen(false);
             deletingGroupRef.current = null;
         },
-        onError: () => sileo.error({ title: "Failed to delete group" }),
+        onError: () => toast.error({ title: "Failed to delete group" }),
     });
 
     const submitCreate = () => {

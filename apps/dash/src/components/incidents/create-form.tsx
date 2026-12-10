@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { GroupedMonitorCombobox } from "@/components/monitors/grouped-monitor-combobox";
 import { Button } from "@/components/ui/button";
@@ -42,6 +41,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/lib/toast";
 import { orpc } from "@/utils/orpc";
 
 const schema = z
@@ -110,14 +110,14 @@ function useCreateIncidentFormModel() {
     const createIncident = useMutation(
         orpc.incidents.create.mutationOptions({
             onSuccess: (data) => {
-                sileo.success({ title: "Incident created successfully" });
+                toast.success({ title: "Incident created successfully" });
                 void queryClient.invalidateQueries({
                     queryKey: orpc.incidents.key(),
                 });
                 router.push(`/incidents/${data.id}`);
             },
             onError: (err) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to create incident: ${err.message}`,
                 });
             },

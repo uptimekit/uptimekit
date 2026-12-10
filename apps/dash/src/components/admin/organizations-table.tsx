@@ -17,7 +17,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -57,6 +56,7 @@ import {
     PaginationItem,
 } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 interface OrganizationRow {
@@ -212,12 +212,12 @@ function useOrganizationsTableModel() {
             }),
         onSuccess: async () => {
             await invalidateOrganizations();
-            sileo.success({ title: "Organization created" });
+            toast.success({ title: "Organization created" });
             setCreateOpen(false);
             setCreateForm(emptyCreateForm);
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to create organization",
             });
         },
@@ -242,11 +242,11 @@ function useOrganizationsTableModel() {
         },
         onSuccess: async (result) => {
             await invalidateOrganizations();
-            sileo.success({ title: getUsageText(result) });
+            toast.success({ title: getUsageText(result) });
             setEditingOrg(null);
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to update organization",
             });
         },
@@ -257,11 +257,11 @@ function useOrganizationsTableModel() {
             client.organizations.delete({ id: organizationId }),
         onSuccess: async () => {
             await invalidateOrganizations();
-            sileo.success({ title: "Organization deleted" });
+            toast.success({ title: "Organization deleted" });
             setDeletingOrg(null);
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to delete organization",
             });
         },

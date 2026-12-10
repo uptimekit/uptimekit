@@ -5,7 +5,6 @@ import { useForm } from "@tanstack/react-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { sileo } from "sileo";
 import z from "zod";
 import { AuthDivider } from "@/components/auth/auth-divider";
 import { Logo } from "@/components/logo";
@@ -17,6 +16,7 @@ import {
     InputGroupInput,
 } from "@/components/ui/input-group";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 import { DiscordIcon } from "./discord-icon";
 import { handleSocialSignIn } from "./social-sign-in";
 
@@ -163,7 +163,7 @@ export default function SignInForm({
                     },
                     {
                         onError: (error) => {
-                            sileo.error({
+                            toast.error({
                                 title:
                                     error.error.message ||
                                     `Unable to start ${ssoProvider.providerName} sign-in`,
@@ -188,7 +188,7 @@ export default function SignInForm({
                     setStep("password");
                     return;
                 } catch (error) {
-                    sileo.error({
+                    toast.error({
                         title:
                             error instanceof Error
                                 ? error.message
@@ -199,7 +199,7 @@ export default function SignInForm({
             }
 
             if (value.password.length < 8) {
-                sileo.error({
+                toast.error({
                     title: "Password must be at least 8 characters",
                 });
                 return;
@@ -222,11 +222,11 @@ export default function SignInForm({
                             router.push("/two-factor");
                         } else {
                             router.push("/");
-                            sileo.success({ title: "Sign in successful" });
+                            toast.success({ title: "Sign in successful" });
                         }
                     },
                     onError: (error) => {
-                        sileo.error({
+                        toast.error({
                             title:
                                 error.error.message || error.error.statusText,
                         });

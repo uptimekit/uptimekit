@@ -11,7 +11,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +49,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 interface ApiKeyRecord {
     id: string;
@@ -128,10 +128,10 @@ export function ApiKeySettings() {
             setKeyName("");
             setIsCreateOpen(false);
             await queryClient.invalidateQueries({ queryKey });
-            sileo.success({ title: "API key created" });
+            toast.success({ title: "API key created" });
         },
         onError: (error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -152,10 +152,10 @@ export function ApiKeySettings() {
         },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey });
-            sileo.success({ title: "API key updated" });
+            toast.success({ title: "API key updated" });
         },
         onError: (error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -170,10 +170,10 @@ export function ApiKeySettings() {
         onSuccess: async () => {
             setDeletingKey(null);
             await queryClient.invalidateQueries({ queryKey });
-            sileo.success({ title: "API key deleted" });
+            toast.success({ title: "API key deleted" });
         },
         onError: (error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -182,7 +182,7 @@ export function ApiKeySettings() {
 
         await navigator.clipboard.writeText(createdKey.key);
         setCopied(true);
-        sileo.success({ title: "Copied to clipboard" });
+        toast.success({ title: "Copied to clipboard" });
     };
 
     return (

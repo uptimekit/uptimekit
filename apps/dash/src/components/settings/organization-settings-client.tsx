@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { parseAsStringEnum, useQueryState } from "nuqs";
 import { Suspense, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { ApiKeySettings } from "@/components/settings/api-key-settings";
 import { LogoEditor } from "@/components/settings/logo-editor";
@@ -30,6 +29,7 @@ import { SaveBar } from "@/components/ui/save-bar";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const formSchema = z.object({
     name: z.string().min(2, {
@@ -379,7 +379,7 @@ function OrganizationSettingsPageContent({
                     router.refresh();
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                 },
             },
         );
@@ -425,12 +425,12 @@ function OrganizationSettingsPageContent({
             },
             {
                 onSuccess: async () => {
-                    sileo.success({ title: "Organization settings updated" });
+                    toast.success({ title: "Organization settings updated" });
                     form.reset(nextValues);
                     await refetchActiveOrg();
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                     if (
                         ctx.error.message?.toLowerCase().includes("slug") ||
                         ctx.error.message?.toLowerCase().includes("unique")

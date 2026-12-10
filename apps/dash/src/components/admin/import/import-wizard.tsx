@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -33,6 +32,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 import { importSourceForms } from "./connection-forms";
 
@@ -104,7 +104,7 @@ function useImportWizardState() {
             setStep("review");
         },
         onError: (error: Error) =>
-            sileo.error({ title: error.message || "Failed to connect" }),
+            toast.error({ title: error.message || "Failed to connect" }),
     });
 
     const commitMutation = useMutation({
@@ -138,7 +138,7 @@ function useImportWizardState() {
             setStep("done");
         },
         onError: (error: Error) =>
-            sileo.error({ title: error.message || "Import failed" }),
+            toast.error({ title: error.message || "Import failed" }),
     });
 
     const selectedMonitors = (preview?.supported ?? []).filter((monitor) =>

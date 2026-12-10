@@ -3,7 +3,6 @@
 
 import type { IntegrationDefinition } from "@uptimekit/api/pkg/integrations/registry";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { AlertManagerConfig } from "@/components/integrations/alertmanager-config";
 import { NtfyConfig } from "@/components/integrations/ntfy-config";
@@ -32,6 +31,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/lib/toast";
 
 interface ConfigDialogProps {
     open: boolean;
@@ -137,7 +137,7 @@ export function ConfigDialog({
 
     const handleSave = async () => {
         if (!name.trim()) {
-            sileo.error({ title: "Notification name is required" });
+            toast.error({ title: "Notification name is required" });
             return;
         }
 
@@ -147,7 +147,7 @@ export function ConfigDialog({
         } catch (e) {
             if (e instanceof z.ZodError) {
                 const zodError = e as z.ZodError<any>;
-                sileo.error({
+                toast.error({
                     title: `Validation failed: ${zodError.issues[0].message}`,
                 });
                 return;
@@ -165,9 +165,9 @@ export function ConfigDialog({
                 applyToExistingMonitors,
             });
             onOpenChange(false);
-            sileo.success({ title: "Notification saved" });
+            toast.success({ title: "Notification saved" });
         } catch (error: any) {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to save notification",
             });
             console.error(error);
@@ -181,11 +181,11 @@ export function ConfigDialog({
         setTesting(true);
         try {
             await onTest();
-            sileo.success({
+            toast.success({
                 title: "Test event sent successfully! Check your integration endpoint.",
             });
         } catch (error: any) {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to send test event",
             });
             console.error(error);
@@ -201,9 +201,9 @@ export function ConfigDialog({
             await onDelete();
             setDeleteDialogOpen(false);
             onOpenChange(false);
-            sileo.success({ title: "Notification removed" });
+            toast.success({ title: "Notification removed" });
         } catch (error: any) {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to remove notification",
             });
             console.error(error);

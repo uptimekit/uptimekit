@@ -3,7 +3,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { sileo } from "sileo";
 import {
     Card,
     CardContent,
@@ -32,6 +31,7 @@ import {
     isFontAwesomeRegionFlag,
     REGIONS_BY_CONTINENT,
 } from "@/lib/regions";
+import { toast } from "@/lib/toast";
 import { orpc } from "@/utils/orpc";
 
 interface WorkerGeneralInfoFormProps {
@@ -59,7 +59,7 @@ export function WorkerGeneralInfoForm({ worker }: WorkerGeneralInfoFormProps) {
             setSavedLocation(updatedWorker.location);
             setName(updatedWorker.name);
             setSelectedLocation(updatedWorker.location);
-            sileo.success({ title: "Worker updated" });
+            toast.success({ title: "Worker updated" });
             queryClient.invalidateQueries({
                 queryKey: orpc.workers.list.key(),
             });
@@ -75,7 +75,7 @@ export function WorkerGeneralInfoForm({ worker }: WorkerGeneralInfoFormProps) {
             router.refresh();
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 
@@ -91,12 +91,12 @@ export function WorkerGeneralInfoForm({ worker }: WorkerGeneralInfoFormProps) {
         event.preventDefault();
 
         if (!trimmedName) {
-            sileo.error({ title: "Name is required" });
+            toast.error({ title: "Name is required" });
             return;
         }
 
         if (!selectedLocation) {
-            sileo.error({ title: "Location is required" });
+            toast.error({ title: "Location is required" });
             return;
         }
 

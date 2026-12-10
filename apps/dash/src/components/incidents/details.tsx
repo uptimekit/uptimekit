@@ -16,7 +16,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { GroupedMonitorCombobox } from "@/components/monitors/grouped-monitor-combobox";
 import {
@@ -76,11 +75,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentTime } from "@/hooks/use-current-time";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { orpc } from "@/utils/orpc";
 
@@ -637,10 +636,10 @@ export function IncidentDetails({ id }: { id: string }) {
                     queryKey: orpc.incidents.get.key({ input: { id } }),
                 });
                 setComment("");
-                sileo.success({ title: "Comment added" });
+                toast.success({ title: "Comment added" });
             },
             onError: (err) => {
-                sileo.error({ title: `Failed to add comment: ${err.message}` });
+                toast.error({ title: `Failed to add comment: ${err.message}` });
             },
         }),
     );
@@ -655,10 +654,10 @@ export function IncidentDetails({ id }: { id: string }) {
                 queryClient.invalidateQueries({
                     queryKey: orpc.incidents.get.key({ input: { id } }),
                 });
-                sileo.success({ title: "Incident acknowledged" });
+                toast.success({ title: "Incident acknowledged" });
             },
             onError: (err) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to acknowledge incident: ${err.message}`,
                 });
             },
@@ -671,10 +670,10 @@ export function IncidentDetails({ id }: { id: string }) {
                 queryClient.invalidateQueries({
                     queryKey: orpc.incidents.get.key({ input: { id } }),
                 });
-                sileo.success({ title: "Incident resolved" });
+                toast.success({ title: "Incident resolved" });
             },
             onError: (err) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to resolve incident: ${err.message}`,
                 });
             },
@@ -684,12 +683,12 @@ export function IncidentDetails({ id }: { id: string }) {
     const deleteIncident = useMutation(
         orpc.incidents.delete.mutationOptions({
             onSuccess: () => {
-                sileo.success({ title: "Incident deleted" });
+                toast.success({ title: "Incident deleted" });
                 setShowDeleteDialog(false);
                 router.push("/incidents");
             },
             onError: (err) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to delete incident: ${err.message}`,
                 });
                 setShowDeleteDialog(false);
@@ -707,10 +706,10 @@ export function IncidentDetails({ id }: { id: string }) {
                     queryKey: orpc.incidents.list.key(),
                 });
                 setActivityToEdit(null);
-                sileo.success({ title: "Timeline entry updated" });
+                toast.success({ title: "Timeline entry updated" });
             },
             onError: (err) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to update timeline entry: ${err.message}`,
                 });
             },
@@ -727,10 +726,10 @@ export function IncidentDetails({ id }: { id: string }) {
                     queryKey: orpc.incidents.list.key(),
                 });
                 setActivityToDelete(null);
-                sileo.success({ title: "Timeline entry deleted" });
+                toast.success({ title: "Timeline entry deleted" });
             },
             onError: (err) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to delete timeline entry: ${err.message}`,
                 });
             },
@@ -1047,11 +1046,11 @@ function useEditIncidentDialogModel({
                 queryClient.invalidateQueries({
                     queryKey: orpc.incidents.list.key(),
                 });
-                sileo.success({ title: "Incident updated" });
+                toast.success({ title: "Incident updated" });
                 onOpenChange(false);
             },
             onError: (error) => {
-                sileo.error({
+                toast.error({
                     title: `Failed to update incident: ${error.message}`,
                 });
             },

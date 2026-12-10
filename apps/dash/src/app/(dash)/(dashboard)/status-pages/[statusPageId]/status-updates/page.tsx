@@ -12,7 +12,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { LocalizedDateTime } from "@/components/localized-date-time";
 import { CreateStatusUpdateForm } from "@/components/status-pages/create-update-form";
 import { getStatusUpdateSeverityIcon } from "@/components/status-pages/status-update-helpers";
@@ -34,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 
@@ -58,13 +58,13 @@ export default function StatusUpdatesPage() {
                 reportId,
             }),
         onSuccess: () => {
-            sileo.success({ title: "Status update deleted successfully" });
+            toast.success({ title: "Status update deleted successfully" });
             queryClient.invalidateQueries({
                 queryKey: orpc.statusUpdates.list.key(),
             });
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: `Failed to delete status update: ${error.message}`,
             });
         },

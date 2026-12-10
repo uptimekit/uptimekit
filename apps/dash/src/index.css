@@ -9,8 +9,3 @@
         @apply hidden!;
     }
 }
-
-[data-sileo-pill],
-[data-sileo-body] {
-    fill: var(--sidebar);
-}

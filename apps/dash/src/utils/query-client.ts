@@ -1,5 +1,5 @@
 import { isServer, QueryCache, QueryClient } from "@tanstack/react-query";
-import { sileo } from "sileo";
+import { toast } from "@/lib/toast";
 
 function makeQueryClient() {
     const queryClient: QueryClient = new QueryClient({
@@ -13,19 +13,22 @@ function makeQueryClient() {
             },
         },
         queryCache: new QueryCache({
-            onError: (error, query) => {
+            onError: (error) => {
                 if (isServer) {
                     return;
                 }
 
-                sileo.action({
+                // One failed batch request fails every query in it, so the
+                // same error is shown once and Retry refetches them all.
+                toast.action({
+                    id: `query-error:${error.message}`,
                     title: `Error: ${error.message}`,
                     button: {
                         title: "Retry",
                         onClick: () => {
                             queryClient.refetchQueries({
-                                queryKey: query.queryKey,
-                                exact: true,
+                                predicate: (query) =>
+                                    query.state.status === "error",
                             });
                         },
                     },

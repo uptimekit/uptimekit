@@ -10,7 +10,6 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -24,6 +23,7 @@ import {
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 import { orpc } from "@/utils/orpc";
 
 interface WorkerApiKeyManagerProps {
@@ -40,11 +40,11 @@ export function WorkerApiKeyManager({ workerId }: WorkerApiKeyManagerProps) {
         ...orpc.workers.rotateKey.mutationOptions(),
         onSuccess: (data: { key: string }) => {
             setNewKey(data.key);
-            sileo.success({ title: "API Key rotated successfully" });
+            toast.success({ title: "API Key rotated successfully" });
         },
         onError: (error: Error) => {
             console.error(error);
-            sileo.error({ title: "Failed to rotate API Key" });
+            toast.error({ title: "Failed to rotate API Key" });
         },
     });
 
@@ -65,9 +65,9 @@ export function WorkerApiKeyManager({ workerId }: WorkerApiKeyManagerProps) {
 
         try {
             await navigator.clipboard.writeText(newKey);
-            sileo.success({ title: "Copied to clipboard" });
+            toast.success({ title: "Copied to clipboard" });
         } catch {
-            sileo.error({ title: "Failed to copy API key" });
+            toast.error({ title: "Failed to copy API key" });
         }
     };
 

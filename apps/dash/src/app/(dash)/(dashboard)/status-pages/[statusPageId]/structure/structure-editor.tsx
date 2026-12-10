@@ -34,7 +34,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { groupMonitorOptions } from "@/components/monitors/group-tree";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -80,6 +79,7 @@ import {
     normalizeMonitorDisplayName,
     resolveMonitorDisplayName,
 } from "@/lib/status-page-monitor-name";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { orpc } from "@/utils/orpc";
 
@@ -174,14 +174,14 @@ function useStructureEditorState(statusPageId: string) {
     const updateStructureMutation = useMutation(
         orpc.statusPages.updateStructure.mutationOptions({
             onSuccess: () => {
-                sileo.success({ title: "Structure saved successfully" });
+                toast.success({ title: "Structure saved successfully" });
                 queryClient.invalidateQueries({
                     queryKey: orpc.statusPages.getStructure.key({
                         input: { id: statusPageId },
                     }),
                 });
             },
-            onError: (err) => sileo.error({ title: err.message }),
+            onError: (err) => toast.error({ title: err.message }),
         }),
     );
 

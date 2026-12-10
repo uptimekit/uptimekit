@@ -29,7 +29,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -66,6 +65,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 import { GroupCreationDialog } from "./group-creation-dialog";
@@ -2251,7 +2251,7 @@ function BulkAssignWorkerDialog({
             mode: AssignWorkerMode;
         }) => client.monitors.bulkAssignWorkers(input),
         onSuccess: (result) => {
-            sileo.success({
+            toast.success({
                 title: `Workers assigned to ${result.updatedCount} monitor${
                     result.updatedCount === 1 ? "" : "s"
                 }`,
@@ -2263,7 +2263,7 @@ function BulkAssignWorkerDialog({
             onSuccess();
         },
         onError: (error) =>
-            sileo.error({
+            toast.error({
                 title: `Failed to assign workers: ${error.message}`,
             }),
     });
@@ -2504,7 +2504,7 @@ export function MonitorActions({
         mutationFn: (id: string) => client.monitors.delete({ id }),
         onSuccess: () => {
             setDeleteDialogOpen(false);
-            sileo.success({ title: "Monitor deleted" });
+            toast.success({ title: "Monitor deleted" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.list.key(),
             });
@@ -2512,14 +2512,14 @@ export function MonitorActions({
                 router.push("/monitors");
             }
         },
-        onError: () => sileo.error({ title: "Failed to delete monitor" }),
+        onError: () => toast.error({ title: "Failed to delete monitor" }),
     });
 
     const { mutate: toggleMonitor } = useMutation({
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
             client.monitors.toggle({ id, active }),
         onSuccess: () => {
-            sileo.success({ title: "Monitor updated" });
+            toast.success({ title: "Monitor updated" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.list.key(),
             });
@@ -2527,14 +2527,14 @@ export function MonitorActions({
                 queryKey: orpc.monitors.get.key({ input: { id: monitor.id } }),
             });
         },
-        onError: () => sileo.error({ title: "Failed to update monitor" }),
+        onError: () => toast.error({ title: "Failed to update monitor" }),
     });
 
     const { mutate: nukeMonitor, isPending: isNuking } = useMutation({
         mutationFn: (monitorId: string) => client.monitors.nuke({ monitorId }),
         onSuccess: () => {
             setNukeDialogOpen(false);
-            sileo.success({ title: "Monitor data nuked" });
+            toast.success({ title: "Monitor data nuked" });
             queryClient.invalidateQueries({
                 queryKey: orpc.monitors.list.key(),
             });
@@ -2559,7 +2559,7 @@ export function MonitorActions({
                 queryKey: orpc.monitors.getStatusCodeDistribution.key(),
             });
         },
-        onError: () => sileo.error({ title: "Failed to nuke monitor data" }),
+        onError: () => toast.error({ title: "Failed to nuke monitor data" }),
     });
 
     return (

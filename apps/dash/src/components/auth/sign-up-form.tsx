@@ -4,7 +4,6 @@ import { faAt, faLock, faUser } from "@fortawesome/free-solid-svg-icons";
 import { useForm } from "@tanstack/react-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { sileo } from "sileo";
 import z from "zod";
 import { AuthDivider } from "@/components/auth/auth-divider";
 import { Logo } from "@/components/logo";
@@ -16,6 +15,7 @@ import {
     InputGroupInput,
 } from "@/components/ui/input-group";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 import { DiscordIcon } from "./discord-icon";
 import { handleSocialSignIn } from "./social-sign-in";
 
@@ -58,10 +58,10 @@ export default function SignUpForm({
                             return;
                         }
                         router.push("/");
-                        sileo.success({ title: "Sign up successful" });
+                        toast.success({ title: "Sign up successful" });
                     },
                     onError: (error) => {
-                        sileo.error({
+                        toast.error({
                             title:
                                 error.error.message || error.error.statusText,
                         });

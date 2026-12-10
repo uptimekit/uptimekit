@@ -15,7 +15,6 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import { CreateWorkerDialog } from "@/components/admin/create-worker-dialog";
 import {
     AlertDialog,
@@ -50,6 +49,7 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { orpc } from "@/utils/orpc";
 
@@ -128,7 +128,7 @@ function useWorkersTableModel() {
     const deleteMutation = useMutation({
         ...orpc.workers.delete.mutationOptions(),
         onSuccess: () => {
-            sileo.success({ title: "Worker deleted successfully" });
+            toast.success({ title: "Worker deleted successfully" });
             queryClient.invalidateQueries({
                 queryKey: orpc.workers.list.key(),
             });
@@ -136,7 +136,7 @@ function useWorkersTableModel() {
             setWorkerToDelete(null);
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message || "Failed to delete worker" });
+            toast.error({ title: error.message || "Failed to delete worker" });
         },
     });
 

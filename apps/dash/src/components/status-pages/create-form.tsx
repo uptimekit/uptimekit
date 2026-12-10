@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { useStatusPageDomain } from "@/components/providers/status-page-domain-provider";
 import { Button } from "@/components/ui/button";
@@ -28,6 +27,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { getStatusPageBaseDomain } from "@/lib/status-page-url";
+import { toast } from "@/lib/toast";
 
 import { client, orpc } from "@/utils/orpc";
 
@@ -70,7 +70,7 @@ export function CreateStatusPageForm({
     const { mutate, isPending } = useMutation({
         mutationFn: (data: FormValues) => client.statusPages.create(data),
         onSuccess: () => {
-            sileo.success({ title: "Status page created successfully" });
+            toast.success({ title: "Status page created successfully" });
             queryClient.invalidateQueries({
                 queryKey: orpc.statusPages.list.key(),
             });
@@ -79,7 +79,7 @@ export function CreateStatusPageForm({
             onSuccess?.();
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to create status page",
             });
         },

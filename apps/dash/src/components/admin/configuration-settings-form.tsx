@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
-import { sileo } from "sileo";
 import {
     Card,
     CardContent,
@@ -14,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SaveBar } from "@/components/ui/save-bar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 interface ConfigFormData {
@@ -94,10 +94,10 @@ export function ConfigurationSettingsForm() {
                 queryKey: orpc.configuration.list.key(),
             });
             setIsDirty(false);
-            sileo.success({ title: "Settings saved successfully" });
+            toast.success({ title: "Settings saved successfully" });
         },
         onError: (error: Error) => {
-            sileo.error({ title: error.message });
+            toast.error({ title: error.message });
         },
     });
 

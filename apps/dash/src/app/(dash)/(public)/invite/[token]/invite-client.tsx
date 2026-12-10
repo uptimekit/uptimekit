@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import SignInForm from "@/components/auth/sign-in-form";
 import SignUpForm from "@/components/auth/sign-up-form";
 import Loader from "@/components/common/loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 interface InviteClientProps {
     token: string;
@@ -27,11 +27,11 @@ async function acceptInvitation(
         { invitationId: token },
         {
             onSuccess: () => {
-                sileo.success({ title: "Joined organization successfully" });
+                toast.success({ title: "Joined organization successfully" });
                 router.push("/");
             },
             onError: (ctx) => {
-                sileo.error({ title: ctx.error.message });
+                toast.error({ title: ctx.error.message });
             },
         },
     );

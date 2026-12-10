@@ -2,7 +2,6 @@
 
 import { faPencil, faTrash, faUser } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,7 @@ import {
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 
 interface AvatarEditorProps {
     value?: string;
@@ -48,7 +48,7 @@ export function AvatarEditor({ value, onChange, name }: AvatarEditorProps) {
             onChange(tempUrl);
             setDialogOpen(false);
         } catch {
-            sileo.error({ title: "Please enter a valid URL" });
+            toast.error({ title: "Please enter a valid URL" });
         }
     };
 

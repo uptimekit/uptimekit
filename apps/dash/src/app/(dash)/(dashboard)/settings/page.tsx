@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +39,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { setUserPassword } from "@/lib/actions/auth-actions";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 import { AvatarEditor } from "../account/avatar-editor";
 
 const profileFormSchema = z.object({
@@ -64,10 +64,10 @@ async function submitProfile(
         },
         {
             onSuccess: () => {
-                sileo.success({ title: "Profile updated" });
+                toast.success({ title: "Profile updated" });
             },
             onError: (ctx) => {
-                sileo.error({ title: ctx.error.message });
+                toast.error({ title: ctx.error.message });
             },
         },
     );
@@ -338,11 +338,11 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
         if (!hasPassword) {
             const res = await setUserPassword(values.newPassword);
             if (res.success) {
-                sileo.success({ title: "Password set successfully" });
+                toast.success({ title: "Password set successfully" });
                 passwordForm.reset();
                 window.location.reload();
             } else {
-                sileo.error({ title: res.error || "Failed to set password" });
+                toast.error({ title: res.error || "Failed to set password" });
             }
             return;
         }
@@ -355,11 +355,11 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
             },
             {
                 onSuccess: () => {
-                    sileo.success({ title: "Password updated" });
+                    toast.success({ title: "Password updated" });
                     passwordForm.reset();
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                 },
             },
         );
@@ -478,7 +478,7 @@ function TwoFactorSettings({ session }: { session: any }) {
                 },
                 {
                     onError: (ctx) => {
-                        sileo.error({ title: ctx.error.message });
+                        toast.error({ title: ctx.error.message });
                     },
                 },
             );
@@ -504,13 +504,13 @@ function TwoFactorSettings({ session }: { session: any }) {
                 },
                 {
                     onSuccess: () => {
-                        sileo.success({
+                        toast.success({
                             title: "Two-factor authentication enabled",
                         });
                         setStep("backup");
                     },
                     onError: (ctx) => {
-                        sileo.error({ title: ctx.error.message });
+                        toast.error({ title: ctx.error.message });
                     },
                 },
             );
@@ -521,20 +521,20 @@ function TwoFactorSettings({ session }: { session: any }) {
     };
 
     const handleDisableTwoFactor = async () => {
-        sileo.info({ title: "Disabling 2FA..." });
+        toast.info({ title: "Disabling 2FA..." });
         await authClient.twoFactor.disable(
             {
                 password: password,
             },
             {
                 onSuccess: () => {
-                    sileo.success({
+                    toast.success({
                         title: "Two-factor authentication disabled",
                     });
                     setIsOpen(false);
                 },
                 onError: (ctx) => {
-                    sileo.error({ title: ctx.error.message });
+                    toast.error({ title: ctx.error.message });
                 },
             },
         );
@@ -736,7 +736,7 @@ function EnableTwoFactorDialog({
                                 navigator.clipboard.writeText(
                                     backupCodes.join("\n"),
                                 );
-                                sileo.success({
+                                toast.success({
                                     title: "Copied to clipboard",
                                 });
                             }}

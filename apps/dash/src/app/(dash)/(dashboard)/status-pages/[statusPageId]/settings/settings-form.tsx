@@ -31,7 +31,6 @@ import {
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { sileo as toast } from "sileo";
 import * as z from "zod";
 import { useStatusPageDomain } from "@/components/providers/status-page-domain-provider";
 import { Button } from "@/components/ui/button";
@@ -82,6 +81,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { getStatusPageBaseDomain } from "@/lib/status-page-url";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { normalizeUppiesLook } from "@/status-page/lib/status-page-config";
 import { client, orpc } from "@/utils/orpc";

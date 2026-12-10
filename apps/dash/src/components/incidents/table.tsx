@@ -29,7 +29,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -83,6 +82,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 import {
@@ -388,7 +388,7 @@ function useIncidentsTableModel() {
     const { mutate: deleteIncident, isPending: isDeleting } = useMutation({
         mutationFn: (id: string) => client.incidents.delete({ id }),
         onSuccess: (_data, id) => {
-            sileo.success({ title: "Incident deleted" });
+            toast.success({ title: "Incident deleted" });
             queryClient.invalidateQueries({
                 queryKey: orpc.incidents.list.key(),
             });
@@ -400,7 +400,7 @@ function useIncidentsTableModel() {
             setIncidentToDelete(null);
         },
         onError: (err) => {
-            sileo.error({ title: `Failed to delete incident: ${err.message}` });
+            toast.error({ title: `Failed to delete incident: ${err.message}` });
             setIncidentToDelete(null);
         },
     });
@@ -445,7 +445,7 @@ function useIncidentsTableModel() {
             return getBulkActionResult(ids, results);
         },
         onError: (err, { action, ids }) => {
-            sileo.error({
+            toast.error({
                 title: getBulkActionErrorTitle(
                     action,
                     getBulkActionFailureMessage(
@@ -462,7 +462,7 @@ function useIncidentsTableModel() {
                 const succeededIdSet = new Set(data.succeededIds);
 
                 if (data.succeededIds.length > 0) {
-                    sileo.success({
+                    toast.success({
                         title: getBulkActionSuccessTitle(
                             action,
                             data.succeededIds.length,
@@ -483,7 +483,7 @@ function useIncidentsTableModel() {
                 }
 
                 if (data.failedIds.length > 0) {
-                    sileo.error({
+                    toast.error({
                         title: getBulkActionErrorTitle(
                             action,
                             getBulkActionFailureMessage(data.failedIncidents),
@@ -504,7 +504,7 @@ function useIncidentsTableModel() {
             sourceIncidentIds: string[];
         }) => client.incidents.merge(input),
         onSuccess: (_data, input) => {
-            sileo.success({
+            toast.success({
                 title: `${formatIncidentCount(input.sourceIncidentIds.length)} merged`,
             });
             queryClient.invalidateQueries({
@@ -515,7 +515,7 @@ function useIncidentsTableModel() {
             setMergeOpen(false);
         },
         onError: (err) => {
-            sileo.error({ title: `Failed to merge incidents: ${err.message}` });
+            toast.error({ title: `Failed to merge incidents: ${err.message}` });
         },
     });
 

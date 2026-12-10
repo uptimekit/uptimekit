@@ -3,7 +3,6 @@
 import { faImage, faPencil, faTrash } from "@fortawesome/free-solid-svg-icons";
 import Image from "next/image";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +24,7 @@ import {
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 
 interface LogoEditorProps {
     value?: string;
@@ -53,7 +53,7 @@ export function LogoEditor({
             onChange(tempUrl);
             setDialogOpen(false);
         } catch {
-            sileo.error({ title: "Please enter a valid URL" });
+            toast.error({ title: "Please enter a valid URL" });
         }
     };
 

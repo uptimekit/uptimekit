@@ -37,7 +37,6 @@ import {
     useQueryStates,
 } from "nuqs";
 import { useEffect, useState } from "react";
-import { sileo } from "sileo";
 import { z } from "zod";
 import {
     AlertDialog,
@@ -88,6 +87,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { client } from "@/utils/orpc";
 
@@ -402,9 +402,9 @@ function useNotificationsTableModel() {
     const handleTestNotification = async (id: string) => {
         try {
             await testMutation.mutateAsync(id);
-            sileo.success({ title: "Test event sent successfully" });
+            toast.success({ title: "Test event sent successfully" });
         } catch (error: any) {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to send test event",
             });
         }
@@ -1765,11 +1765,11 @@ function NotificationsTableView({ model }: { model: NotificationsTableModel }) {
                                         configToRemove.id,
                                     );
                                     setConfigToRemove(null);
-                                    sileo.success({
+                                    toast.success({
                                         title: "Notification removed",
                                     });
                                 } catch (error: any) {
-                                    sileo.error({
+                                    toast.error({
                                         title:
                                             error.message ||
                                             "Failed to remove notification",

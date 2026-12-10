@@ -3,7 +3,6 @@
 import { faShieldHalved, faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { sileo } from "sileo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FontAwesomeIcon } from "@/components/ui/font-awesome-icon";
@@ -12,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useBrowserOrigin } from "@/hooks/use-browser-origin";
+import { toast } from "@/lib/toast";
 import { client, orpc } from "@/utils/orpc";
 
 const emptyForm = {
@@ -127,10 +127,10 @@ function OidcSettingsContent({
         onSuccess: async () => {
             await invalidateProvider();
             setForm((current) => ({ ...current, clientSecret: "" }));
-            sileo.success({ title: "Single sign-on updated" });
+            toast.success({ title: "Single sign-on updated" });
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to update single sign-on",
             });
         },
@@ -141,10 +141,10 @@ function OidcSettingsContent({
         onSuccess: async () => {
             await invalidateProvider();
             setForm(emptyForm);
-            sileo.success({ title: "Single sign-on removed" });
+            toast.success({ title: "Single sign-on removed" });
         },
         onError: (error: Error) => {
-            sileo.error({
+            toast.error({
                 title: error.message || "Failed to remove single sign-on",
             });
         },
