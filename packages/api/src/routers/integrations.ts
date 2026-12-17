@@ -13,6 +13,7 @@ import {
     assertSafeWebhookUrl,
     UnsafePublicHttpUrlError,
 } from "../lib/safe-url";
+import { assertSafeAppriseNotifyUrl } from "../pkg/integrations/definitions/apprise-url";
 import { integrationRegistry } from "../pkg/integrations/registry";
 
 export const integrationsRouter = {
@@ -152,9 +153,7 @@ export const integrationsRouter = {
 
             if (input.type === "apprise") {
                 try {
-                    await assertSafePublicHttpUrl(parsedConfig.serverUrl, {
-                        label: "apprise server URL",
-                    });
+                    await assertSafeAppriseNotifyUrl(parsedConfig.notifyUrl);
                 } catch (error) {
                     if (error instanceof UnsafePublicHttpUrlError) {
                         throw new ORPCError("BAD_REQUEST", {
@@ -350,7 +349,9 @@ export const integrationsRouter = {
                 };
             } catch (error: any) {
                 const isUrlValidationError =
-                    (config.type === "webhook" || config.type === "ntfy") &&
+                    (config.type === "webhook" ||
+                        config.type === "ntfy" ||
+                        config.type === "apprise") &&
                     error instanceof UnsafePublicHttpUrlError;
 
                 throw new ORPCError(

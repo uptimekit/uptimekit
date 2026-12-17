@@ -8,6 +8,7 @@ import {
     type AppriseConfigSchema,
     appriseIntegrationMeta,
 } from "./apprise-meta";
+import { assertSafeAppriseNotifyUrl } from "./apprise-url";
 
 const logger = createLogger("APPRISE");
 
@@ -26,6 +27,8 @@ export const appriseIntegration: IntegrationDefinition<
         }
 
         try {
+            await assertSafeAppriseNotifyUrl(config.notifyUrl);
+
             // Handle test event separately (no DB lookup needed)
             if (event === "integration.test") {
                 const body = [
