@@ -150,20 +150,9 @@ export const integrationsRouter = {
                 }
             }
 
-            if (input.type === "apprise") {
-                try {
-                    await assertSafePublicHttpUrl(parsedConfig.serverUrl, {
-                        label: "apprise server URL",
-                    });
-                } catch (error) {
-                    if (error instanceof UnsafePublicHttpUrlError) {
-                        throw new ORPCError("BAD_REQUEST", {
-                            message: error.message,
-                        });
-                    }
-                    throw error;
-                }
-            }
+            // Apprise notify URLs use arbitrary schemes (e.g. slack://) and the
+            // server is operator-configured via APPRISE_URL, so there is no
+            // user-supplied HTTP URL to validate here.
 
             const notificationId = input.id ?? crypto.randomUUID();
 
