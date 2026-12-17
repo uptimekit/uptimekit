@@ -136,7 +136,13 @@ describe("slack integration", () => {
         );
     });
 
-    it("uses the resolved timeline snapshot for duration", async () => {
+    it("uses the resolved timeline snapshot and status for resolution events", async () => {
+        mocks.findIncident.mockResolvedValueOnce({
+            title: "API unavailable",
+            status: "investigating",
+            monitors: [{ monitor: { id: "monitor-1", name: "API" } }],
+        });
+
         await slackIntegration.handler(baseConfig, "incident.resolved", {
             incidentId: "incident-1",
             organizationId: "org-1",
@@ -148,8 +154,65 @@ describe("slack integration", () => {
 
         const body = getRequestBody();
         expect(body.attachments[0].color).toBe("#2EB67D");
-        expect(JSON.stringify(body)).toContain("2h 15m");
-        expect(JSON.stringify(body)).toContain("resolved");
+        const serialized = JSON.stringify(body);
+        expect(serialized).toContain("2h 15m");
+        expect(serialized).toContain("*Status*\\nresolved");
+        expect(serialized).not.toContain("*Status*\\ninvestigating");
+    });
+
+    it("keeps Slack field text within the 2000 character limit for long monitor lists", async () => {
+        mocks.findIncident.mockResolvedValueOnce({
+            title: "Wide outage",
+            status: "investigating",
+            monitors: Array.from({ length: 100 }, (_, index) => ({
+                monitor: {
+                    id: `monitor-${index}`,
+                    name: `Monitor with a fairly long name ${index}`,
+                },
+            })),
+        });
+
+        await slackIntegration.handler(baseConfig, "incident.created", {
+            incidentId: "incident-1",
+            organizationId: "org-1",
+            title: "Wide outage",
+            severity: "critical",
+        });
+
+        const body = getRequestBody();
+        const fieldBlocks = body.attachments[0].blocks.filter(
+            (block: { fields?: unknown[] }) => Array.isArray(block.fields),
+        );
+        expect(fieldBlocks).not.toHaveLength(0);
+        for (const block of fieldBlocks) {
+            for (const field of block.fields) {
+                expect(field.text.length).toBeLessThanOrEqual(2000);
+            }
+        }
+        expect(JSON.stringify(body)).toContain(
+            "Monitor with a fairly long name 0",
+        );
+    });
+
+    it("escapes user-controlled text in Slack mrkdwn fields and fallbacks", async () => {
+        await slackIntegration.handler(baseConfig, "incident.created", {
+            incidentId: "incident-1",
+            organizationId: "org-1",
+            title: "<!channel> API unavailable",
+            description: "<https://phish.example|Click here>",
+            severity: "critical",
+        });
+
+        const body = getRequestBody();
+        const serialized = JSON.stringify(body);
+        expect(body.text).toBe(
+            "New incident created: &lt;!channel&gt; API unavailable",
+        );
+        expect(serialized).toContain("&lt;!channel&gt;");
+        expect(serialized).toContain(
+            "&lt;https://phish.example|Click here&gt;",
+        );
+        expect(serialized).not.toContain("<!channel>");
     });
 
     it("formats deleted incidents without querying or linking to the removed incident", async () => {
@@ -192,12 +255,12 @@ describe("slack integration", () => {
         }
     });
 
-    it("formats SSL expiry notifications with a monitor link", async () => {
+    it("formats SSL expiry notifications with a monitor link and escapes certificate fields", async () => {
         await slackIntegration.handler(baseConfig, "monitor.ssl.expiring", {
             monitorId: "monitor-1",
-            monitorName: "API",
+            monitorName: "<!channel> API",
             domain: "api.example.com",
-            issuer: "Let's Encrypt",
+            issuer: "<https://phish.example|Let's Encrypt>",
             validTo: "2026-12-31",
             daysUntilExpiry: 5,
             isValid: true,
@@ -210,7 +273,11 @@ describe("slack integration", () => {
         expect(body.attachments[0].color).toBe("#ECB22E");
         const serialized = JSON.stringify(body);
         expect(serialized).toContain("api.example.com");
-        expect(serialized).toContain("Let's Encrypt");
+        expect(serialized).toContain("&lt;!channel&gt; API");
+        expect(serialized).toContain(
+            "&lt;https://phish.example|Let's Encrypt&gt;",
+        );
+        expect(serialized).not.toContain("<!channel>");
         expect(serialized).toContain("Certificate expires in 5 days.");
         expect(serialized).toContain(
             "http://localhost:3000/monitors/monitor-1",

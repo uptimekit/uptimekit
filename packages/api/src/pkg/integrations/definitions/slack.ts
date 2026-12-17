@@ -134,7 +134,7 @@ function fieldsBlock(
         type: "section",
         fields: fields.map(({ label, value }) => ({
             type: "mrkdwn",
-            text: `*${label}*\n${truncate(value, 2000)}`,
+            text: truncate(`*${label}*\n${value}`, 2000),
         })),
     };
 }
@@ -204,7 +204,9 @@ function getIncidentCopy(
     incidentData: IncidentRecord | null | undefined,
 ) {
     const status =
-        incidentData?.status || payload.status || getDefaultStatus(event);
+        event === "incident.resolved"
+            ? "resolved"
+            : incidentData?.status || payload.status || getDefaultStatus(event);
 
     switch (event) {
         case "incident.created":
@@ -364,7 +366,7 @@ async function buildIncidentMessage(
     }
 
     return {
-        text: `${copy.heading}: ${title}`,
+        text: escapeMrkdwn(`${copy.heading}: ${title}`),
         attachments: [
             {
                 color: getEventColor(event, severity),
@@ -385,26 +387,32 @@ function buildSslMessage(payload: SslPayload): SlackPayload {
         `Certificate expires in ${payload.daysUntilExpiry} day${payload.daysUntilExpiry === 1 ? "" : "s"}.`;
 
     return {
-        text: `${title}: ${payload.domain}`,
+        text: escapeMrkdwn(`${title}: ${payload.domain}`),
         attachments: [
             {
                 color: payload.isValid ? COLORS.amber : COLORS.red,
                 blocks: [
                     headerBlock(`${payload.isValid ? "🔒" : "⚠️"} ${title}`),
                     fieldsBlock([
-                        { label: "Monitor", value: payload.monitorName },
-                        { label: "Domain", value: payload.domain },
+                        {
+                            label: "Monitor",
+                            value: escapeMrkdwn(payload.monitorName),
+                        },
+                        {
+                            label: "Domain",
+                            value: escapeMrkdwn(payload.domain),
+                        },
                         {
                             label: "Issuer",
-                            value: payload.issuer || "Unknown",
+                            value: escapeMrkdwn(payload.issuer || "Unknown"),
                         },
                         {
                             label: "Valid until",
-                            value: payload.validTo || "Unknown",
+                            value: escapeMrkdwn(payload.validTo || "Unknown"),
                         },
                         {
                             label: "Threshold",
-                            value: `${payload.threshold} days`,
+                            value: escapeMrkdwn(`${payload.threshold} days`),
                         },
                     ]),
                     sectionBlock(`*Details*\n${escapeMrkdwn(details)}`),
