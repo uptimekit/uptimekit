@@ -47,6 +47,7 @@
                             "integrations/index",
                             "integrations/discord",
                             "integrations/gchat",
+                            "integrations/slack",
                             "integrations/telegram",
                             "integrations/ntfy",
                             "integrations/webhook",

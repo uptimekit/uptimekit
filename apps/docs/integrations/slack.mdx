@@ -1,0 +1,47 @@
+---
+title: 'Slack Integration'
+description: 'Receive real-time incident notifications in a Slack channel using an incoming webhook'
+icon: 'slack'
+---
+
+The Slack integration sends incident and SSL certificate notifications directly to a Slack channel using a Slack incoming webhook. No bot token or additional service is required.
+
+## Configuration
+
+| Field | Description | Required |
+| --- | --- | --- |
+| Webhook URL | The incoming webhook URL from your Slack app, starting with `https://hooks.slack.com/services/`. | Yes |
+| Message | An optional message shown above each notification. Slack `mrkdwn` mentions such as `<!channel>` are supported. | No |
+
+<Steps>
+  <Step title="Create a Slack incoming webhook">
+    1. Go to [api.slack.com/apps](https://api.slack.com/apps) and click **Create New App**.
+    2. Choose **From scratch**, name the app (e.g. "UptimeKit"), and select your workspace.
+    3. In the app settings, open **Incoming Webhooks** and turn it on.
+    4. Click **Add New Webhook to Workspace**, choose the channel that should receive alerts, and allow access.
+    5. Copy the generated Webhook URL.
+  </Step>
+
+  <Step title="Setup in UptimeKit">
+    1. Go to **Settings** > **Integrations** in your UptimeKit dashboard.
+    2. Find **Slack** in the list and click **Configure**.
+    3. Paste the copied Webhook URL into the field.
+    4. Optionally add a custom message, select events, and save the integration.
+    5. Click **Test** to verify the notification arrives in your Slack channel.
+  </Step>
+</Steps>
+
+## Events
+
+You will be notified for the following events:
+
+- Incident Created: When a new incident is reported.
+- Incident Updated: When an incident's details change.
+- Incident Acknowledged: When a team member acknowledges an incident.
+- Incident Comment Added: When a comment is added to an incident.
+- Incident Merged: When incidents are merged into another incident.
+- Incident Resolved: When the incident is marked as resolved.
+- Incident Deleted: When an incident is deleted.
+- SSL Certificate Expiring: When a monitored domain's SSL certificate is about to expire.
+
+Notifications include the incident status, severity, affected monitors, a link to the incident, and a colour-coded sidebar based on the incident status or severity.

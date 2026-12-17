@@ -25,6 +25,7 @@ import { appriseIntegrationMeta } from "@uptimekit/api/pkg/integrations/definiti
 import { discordIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/discord-meta";
 import { gchatIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/gchat-meta";
 import { ntfyIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/ntfy-meta";
+import { slackIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/slack-meta";
 import { smtpIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/smtp-meta";
 import { telegramIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/telegram-meta";
 import { webhookIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/webhook-meta";
@@ -124,6 +125,10 @@ const frontendRegistry = {
     } as IntegrationDefinition,
     gchat: {
         ...gchatIntegrationMeta,
+        handler: async () => {},
+    } as IntegrationDefinition,
+    slack: {
+        ...slackIntegrationMeta,
         handler: async () => {},
     } as IntegrationDefinition,
     telegram: {
