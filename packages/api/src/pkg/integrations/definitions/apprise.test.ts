@@ -43,6 +43,23 @@ describe("apprise integration", () => {
         });
     });
 
+    it("rejects embedded private HTTP notify URLs", async () => {
+        await expect(
+            appriseIntegration.handler(
+                {
+                    notifyUrl:
+                        "slack://TokenA/TokenB/TokenC/#channel,http://127.0.0.1:5432/",
+                },
+                "integration.test",
+                { description: "Apprise works" },
+            ),
+        ).rejects.toThrow(
+            "apprise notify URL cannot target private IP addresses",
+        );
+
+        expect(mocks.fetchInternalWebhook).not.toHaveBeenCalled();
+    });
+
     it("sends notifications to the configured Apprise server", async () => {
         await appriseIntegration.handler(
             { notifyUrl: "slack://TokenA/TokenB/TokenC/#channel" },

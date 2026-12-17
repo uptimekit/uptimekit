@@ -13,6 +13,7 @@ import {
     assertSafeWebhookUrl,
     UnsafePublicHttpUrlError,
 } from "../lib/safe-url";
+import { assertSafeAppriseNotifyUrl } from "../pkg/integrations/definitions/apprise-url";
 import { integrationRegistry } from "../pkg/integrations/registry";
 
 export const integrationsRouter = {
@@ -150,9 +151,18 @@ export const integrationsRouter = {
                 }
             }
 
-            // Apprise notify URLs use arbitrary schemes (e.g. slack://) and the
-            // server is operator-configured via APPRISE_URL, so there is no
-            // user-supplied HTTP URL to validate here.
+            if (input.type === "apprise") {
+                try {
+                    await assertSafeAppriseNotifyUrl(parsedConfig.notifyUrl);
+                } catch (error) {
+                    if (error instanceof UnsafePublicHttpUrlError) {
+                        throw new ORPCError("BAD_REQUEST", {
+                            message: error.message,
+                        });
+                    }
+                    throw error;
+                }
+            }
 
             const notificationId = input.id ?? crypto.randomUUID();
 
@@ -339,7 +349,9 @@ export const integrationsRouter = {
                 };
             } catch (error: any) {
                 const isUrlValidationError =
-                    (config.type === "webhook" || config.type === "ntfy") &&
+                    (config.type === "webhook" ||
+                        config.type === "ntfy" ||
+                        config.type === "apprise") &&
                     error instanceof UnsafePublicHttpUrlError;
 
                 throw new ORPCError(
