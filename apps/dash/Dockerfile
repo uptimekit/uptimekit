@@ -1,4 +1,4 @@
-FROM docker.io/node:26-alpine AS base
+FROM docker.io/node:26.15.1-alpine AS base
 WORKDIR /app
 
 ENV PNPM_HOME="/pnpm"
@@ -24,7 +24,7 @@ RUN pnpm --filter @uptimekit/db run build:migrate
 
 # The runtime image only ships Next's traced standalone output plus the
 # bundled migrator; no package manager, build tooling or dev dependencies.
-FROM docker.io/node:26-alpine AS runner
+FROM docker.io/node:26.15.1-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat \
