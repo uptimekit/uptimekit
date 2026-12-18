@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build Stage ----
-FROM node:26-bookworm-slim AS base
+FROM node:26.15.1-bookworm-slim AS base
 WORKDIR /app
 
 ENV PNPM_HOME="/pnpm"
@@ -31,7 +31,7 @@ RUN pnpm --filter @uptimekit/db exec esbuild ../../apps/dash/seed-db.ts \
     --banner:js="import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);"
 
 # ---- Demo Stage ----
-FROM node:26-bookworm-slim
+FROM node:26.15.1-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-15 \

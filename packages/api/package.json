@@ -76,7 +76,7 @@
         "effect": "^4.0.6",
         "evlog": "^2.33.1",
         "nodemailer": "^10.2.1",
-        "semver": "^7.8.5",
+        "semver": "^7.8.6",
         "socket.io-client": "^4.8.4",
         "zod": "catalog:"
     }
