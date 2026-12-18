@@ -2,7 +2,7 @@
     "name": "uptimekit",
     "private": true,
     "type": "module",
-    "version": "5.2.4",
+    "version": "5.3.0",
     "engines": {
         "node": "^22.22.0 || ^24.0.0 || >=26.15.1"
     },
