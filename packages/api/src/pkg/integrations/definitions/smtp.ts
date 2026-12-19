@@ -1,6 +1,7 @@
 import { db } from "@uptimekit/db";
 import nodemailer from "nodemailer";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { createLogger } from "../../../lib/logger";
 import type { IntegrationDefinition } from "../registry";
 import { type SmtpConfig, smtpIntegrationMeta } from "./smtp-meta";
@@ -291,6 +292,22 @@ async function sendMail(config: SmtpConfig, content: MailContent) {
     });
 }
 
+function buildWorkerOfflineMail(
+    payload: WorkerOfflineEventPayload,
+): MailContent {
+    const escapeHtml = (value: string) =>
+        value
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+
+    return {
+        subject: payload.title,
+        text: payload.description,
+        html: `<p><strong>${escapeHtml(payload.title)}</strong></p><pre style="font-family:sans-serif;white-space:pre-wrap">${escapeHtml(payload.description)}</pre>`,
+    };
+}
+
 export const smtpIntegration: IntegrationDefinition<SmtpConfig> = {
     ...smtpIntegrationMeta,
     handler: async (config, event, payload) => {
@@ -301,12 +318,16 @@ export const smtpIntegration: IntegrationDefinition<SmtpConfig> = {
             }
 
             const content =
-                event === "monitor.ssl.expiring"
-                    ? buildSslMail(payload as SslPayload)
-                    : await buildIncidentMail(
-                          event,
-                          payload as IncidentPayload,
-                      );
+                event === "worker.offline"
+                    ? buildWorkerOfflineMail(
+                          payload as WorkerOfflineEventPayload,
+                      )
+                    : event === "monitor.ssl.expiring"
+                      ? buildSslMail(payload as SslPayload)
+                      : await buildIncidentMail(
+                            event,
+                            payload as IncidentPayload,
+                        );
 
             if (!content) {
                 return;

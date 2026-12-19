@@ -1,6 +1,7 @@
 import { db } from "@uptimekit/db";
 import type { z } from "zod";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { createLogger } from "../../../lib/logger";
 import { fetchIntegrationWebhook } from "../http";
 import type { IntegrationDefinition } from "../registry";
@@ -486,6 +487,47 @@ async function sendSlackMessage(webhookUrl: string, payload: SlackPayload) {
     });
 }
 
+function buildWorkerOfflineMessage(
+    payload: WorkerOfflineEventPayload,
+): SlackPayload {
+    const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+    const safeTitle = escapeMrkdwn(payload.title).slice(0, 145);
+    const safeDescription = escapeMrkdwn(payload.description).slice(0, 2900);
+    return {
+        text: `${safeTitle}\n${safeDescription}`,
+        attachments: [
+            {
+                color: COLORS.amber,
+                blocks: [
+                    {
+                        type: "header",
+                        text: {
+                            type: "plain_text",
+                            text: `⚠️ ${safeTitle}`,
+                        },
+                    },
+                    {
+                        type: "section",
+                        text: {
+                            type: "mrkdwn",
+                            text: safeDescription,
+                        },
+                    },
+                    {
+                        type: "context",
+                        elements: [
+                            {
+                                type: "mrkdwn",
+                                text: `<${escapeMrkdwn(`${baseUrl}/admin/workers`)}|View workers>`,
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+}
+
 export const slackIntegration: IntegrationDefinition<
     z.infer<typeof SlackConfigSchema>
 > = {
@@ -495,12 +537,16 @@ export const slackIntegration: IntegrationDefinition<
             const message =
                 event === "integration.test"
                     ? buildTestMessage(payload)
-                    : event === "monitor.ssl.expiring"
-                      ? buildSslMessage(payload as SslPayload)
-                      : await buildIncidentMessage(
-                            event,
-                            payload as IncidentPayload,
-                        );
+                    : event === "worker.offline"
+                      ? buildWorkerOfflineMessage(
+                            payload as WorkerOfflineEventPayload,
+                        )
+                      : event === "monitor.ssl.expiring"
+                        ? buildSslMessage(payload as SslPayload)
+                        : await buildIncidentMessage(
+                              event,
+                              payload as IncidentPayload,
+                          );
 
             await sendSlackMessage(
                 config.webhookUrl,

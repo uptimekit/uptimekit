@@ -76,9 +76,24 @@ export interface AppEvents {
     "monitor.timeseries.persist": MonitorTimeseriesOutboxPayload;
 }
 
+export interface WorkerOfflineEventPayload {
+    title: string;
+    description: string;
+    workers: Array<{
+        id: string;
+        name: string;
+        location: string;
+        lastHeartbeat: string;
+    }>;
+    detectedAt: string;
+}
+
 export type AppEventName = keyof AppEvents;
 export type AppEventPayload<K extends AppEventName> = AppEvents[K];
-export type IntegrationEventName = AppEventName | "integration.test";
+export type IntegrationEventName =
+    | AppEventName
+    | "integration.test"
+    | "worker.offline";
 
 export interface PersistedAppEvent<K extends AppEventName = AppEventName> {
     id: string;

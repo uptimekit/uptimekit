@@ -1,6 +1,7 @@
 import { db } from "@uptimekit/db";
 import type { z } from "zod";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { createLogger } from "../../../lib/logger";
 import { fetchInternalWebhook } from "../http";
 import type { IntegrationDefinition } from "../registry";
@@ -47,6 +48,21 @@ export const appriseIntegration: IntegrationDefinition<
                         urls: config.notifyUrl,
                         title: "✅ Integration Test",
                         body,
+                        format: "text",
+                    }),
+                });
+                return;
+            }
+
+            if (event === "worker.offline") {
+                const workerPayload = payload as WorkerOfflineEventPayload;
+                await fetchInternalWebhook(`${appriseUrl}/notify`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        urls: config.notifyUrl,
+                        title: workerPayload.title,
+                        body: workerPayload.description,
                         format: "text",
                     }),
                 });

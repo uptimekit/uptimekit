@@ -1,5 +1,6 @@
 import { db } from "@uptimekit/db";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { createLogger } from "../../../lib/logger";
 import { assertSafePublicHttpUrl } from "../../../lib/safe-url";
 import { fetchIntegrationWebhook } from "../http";
@@ -222,6 +223,17 @@ async function publishMessage(config: NtfyConfig, content: NtfyMessage) {
     });
 }
 
+function buildWorkerOfflineMessage(
+    payload: WorkerOfflineEventPayload,
+): NtfyMessage {
+    const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+    return {
+        title: payload.title,
+        message: payload.description,
+        click: `${baseUrl}/admin/workers`,
+    };
+}
+
 export const ntfyIntegration: IntegrationDefinition<NtfyConfig> = {
     ...ntfyIntegrationMeta,
     handler: async (config, event, payload) => {
@@ -229,12 +241,16 @@ export const ntfyIntegration: IntegrationDefinition<NtfyConfig> = {
             const content =
                 event === "integration.test"
                     ? buildTestMessage(payload)
-                    : event === "monitor.ssl.expiring"
-                      ? buildSslMessage(payload as SslPayload)
-                      : await buildIncidentMessage(
-                            event,
-                            payload as IncidentPayload,
-                        );
+                    : event === "worker.offline"
+                      ? buildWorkerOfflineMessage(
+                            payload as WorkerOfflineEventPayload,
+                        )
+                      : event === "monitor.ssl.expiring"
+                        ? buildSslMessage(payload as SslPayload)
+                        : await buildIncidentMessage(
+                              event,
+                              payload as IncidentPayload,
+                          );
 
             if (!content) {
                 return;
