@@ -1,7 +1,7 @@
 import { db } from "@uptimekit/db";
 import { user } from "@uptimekit/db/schema/auth";
 import { worker } from "@uptimekit/db/schema/workers";
-import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { createLogger } from "../../lib/logger";
 import { getWorkerOfflineNotificationThreshold } from "../../lib/worker-status";
 import { sendSubscriberEmail } from "../subscribers/email";
@@ -10,6 +10,8 @@ const logger = createLogger("WORKER_HEALTH");
 
 const WORKER_HEALTH_CHECK_INTERVAL_MS = 60 * 1000;
 const WORKER_HEALTH_STARTUP_DELAY_MS = 30 * 1000;
+const EMAIL_DELIVERY_TIMEOUT_MS = 15_000;
+const CONFIG_WARNING_COOLDOWN_MS = 15 * 60 * 1000;
 // Arbitrary constant shared by replicas so only one runs the offline sweep.
 const WORKER_HEALTH_ADVISORY_LOCK_KEY = 7_320_114_002;
 
@@ -25,7 +27,10 @@ interface WorkerHealthDependencies {
         threshold: Date,
     ) => Promise<OfflineWorkerRecord[]>;
     findAdminEmails?: () => Promise<string[]>;
-    markWorkersNotified?: (workerIds: string[], at: Date) => Promise<void>;
+    markWorkersNotified?: (
+        workers: OfflineWorkerRecord[],
+        at: Date,
+    ) => Promise<void>;
     sendEmail?: (input: {
         to: string;
         subject: string;
@@ -33,7 +38,27 @@ interface WorkerHealthDependencies {
     }) => Promise<void>;
     withExclusiveLock?: (fn: () => Promise<void>) => Promise<boolean>;
     isEmailConfigured?: () => boolean;
+    emailTimeoutMs?: number;
     now?: Date;
+}
+
+let lastMissingConfigWarningAt = 0;
+let lastNoAdminsWarningAt = 0;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string) {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => {
+            reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+    });
+
+    return Promise.race([promise, timeoutPromise]).finally(() => {
+        if (timeoutId) {
+            clearTimeout(timeoutId);
+        }
+    });
 }
 
 function isEmailProviderConfigured() {
@@ -75,15 +100,32 @@ async function defaultFindAdminEmails(): Promise<string[]> {
     return admins.map((admin) => admin.email).filter(Boolean);
 }
 
-async function defaultMarkWorkersNotified(workerIds: string[], at: Date) {
-    if (workerIds.length === 0) {
+async function defaultMarkWorkersNotified(
+    workers: OfflineWorkerRecord[],
+    at: Date,
+) {
+    if (workers.length === 0) {
         return;
     }
 
+    // Match the observed lastHeartbeat so a concurrent heartbeat recovery is
+    // never overwritten by an in-flight notification sweep.
     await db
         .update(worker)
         .set({ offlineNotifiedAt: at })
-        .where(inArray(worker.id, workerIds));
+        .where(
+            and(
+                isNull(worker.offlineNotifiedAt),
+                or(
+                    ...workers.map((w) =>
+                        and(
+                            eq(worker.id, w.id),
+                            eq(worker.lastHeartbeat, w.lastHeartbeat),
+                        ),
+                    ),
+                ),
+            ),
+        );
 }
 
 async function withWorkerHealthLock(fn: () => Promise<void>) {
@@ -162,6 +204,8 @@ export async function checkOfflineWorkers(
         dependencies.withExclusiveLock ?? withWorkerHealthLock;
     const isEmailConfigured =
         dependencies.isEmailConfigured ?? isEmailProviderConfigured;
+    const emailTimeoutMs =
+        dependencies.emailTimeoutMs ?? EMAIL_DELIVERY_TIMEOUT_MS;
 
     let notifiedWorkers: OfflineWorkerRecord[] = [];
 
@@ -172,50 +216,54 @@ export async function checkOfflineWorkers(
         }
 
         if (!isEmailConfigured()) {
-            logger.warn(
-                `${offlineWorkers.length} worker(s) offline for >15m, but EMAIL_PROVIDER is not configured; skipping email notification`,
-            );
-            await markWorkersNotified(
-                offlineWorkers.map((w) => w.id),
-                now,
-            );
-            notifiedWorkers = offlineWorkers;
+            if (
+                now.getTime() - lastMissingConfigWarningAt >=
+                CONFIG_WARNING_COOLDOWN_MS
+            ) {
+                lastMissingConfigWarningAt = now.getTime();
+                logger.warn(
+                    `${offlineWorkers.length} worker(s) offline for >15m, but EMAIL_PROVIDER is not configured; skipping email notification`,
+                );
+            }
             return;
         }
 
         const adminEmails = await findAdminEmails();
         if (adminEmails.length === 0) {
-            logger.warn(
-                `${offlineWorkers.length} worker(s) offline for >15m, but no admin email addresses were found`,
-            );
-            await markWorkersNotified(
-                offlineWorkers.map((w) => w.id),
-                now,
-            );
-            notifiedWorkers = offlineWorkers;
+            if (
+                now.getTime() - lastNoAdminsWarningAt >=
+                CONFIG_WARNING_COOLDOWN_MS
+            ) {
+                lastNoAdminsWarningAt = now.getTime();
+                logger.warn(
+                    `${offlineWorkers.length} worker(s) offline for >15m, but no admin email addresses were found`,
+                );
+            }
             return;
         }
 
         const { subject, text } = buildOfflineWorkerEmail(offlineWorkers, now);
-        let deliveredCount = 0;
-
-        for (const email of adminEmails) {
-            try {
-                await sendEmail({ to: email, subject, text });
-                deliveredCount++;
-            } catch (error) {
-                logger.error(
-                    `Failed to send offline worker alert to ${email}`,
-                    error,
-                );
-            }
-        }
+        const results = await Promise.allSettled(
+            adminEmails.map((email) =>
+                withTimeout(
+                    sendEmail({ to: email, subject, text }),
+                    emailTimeoutMs,
+                    `Offline worker email to ${email}`,
+                ).catch((error) => {
+                    logger.error(
+                        `Failed to send offline worker alert to ${email}`,
+                        error,
+                    );
+                    throw error;
+                }),
+            ),
+        );
+        const deliveredCount = results.filter(
+            (result) => result.status === "fulfilled",
+        ).length;
 
         if (deliveredCount > 0) {
-            await markWorkersNotified(
-                offlineWorkers.map((w) => w.id),
-                now,
-            );
+            await markWorkersNotified(offlineWorkers, now);
             notifiedWorkers = offlineWorkers;
             logger.info(
                 `Sent offline worker alert for ${offlineWorkers.length} worker(s) to ${deliveredCount} admin(s)`,

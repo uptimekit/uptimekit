@@ -39,7 +39,70 @@ describe("worker health monitor", () => {
             to: "admin@example.com",
             subject: "[UptimeKit] Worker offline: EU Worker",
         });
-        expect(markWorkersNotified).toHaveBeenCalledWith(["w-1"], now);
+        expect(markWorkersNotified).toHaveBeenCalledWith(
+            [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            now,
+        );
+    });
+
+    it("leaves workers unmarked when email provider is not configured", async () => {
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            isEmailConfigured: () => false,
+            markWorkersNotified,
+        });
+
+        expect(notified).toEqual([]);
+        expect(markWorkersNotified).not.toHaveBeenCalled();
+    });
+
+    it("times out stalled email deliveries so the lock is released", async () => {
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            emailTimeoutMs: 20,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            findAdminEmails: async () => ["admin@example.com"],
+            isEmailConfigured: () => true,
+            sendEmail: () => new Promise(() => {}),
+            markWorkersNotified,
+        });
+
+        expect(notified).toEqual([]);
+        expect(markWorkersNotified).not.toHaveBeenCalled();
     });
 
     it("does not mark workers notified if all email deliveries fail", async () => {

@@ -15,7 +15,8 @@ export function OfflineWorkersBanner() {
         ...orpc.workers.list.queryOptions({
             input: {
                 status: "offline",
-                limit: 10,
+                activeOnly: true,
+                limit: 3,
                 offset: 0,
             },
         }),
@@ -23,18 +24,15 @@ export function OfflineWorkersBanner() {
         refetchInterval: 60_000,
     });
 
-    const activeOfflineWorkers =
-        data?.items.filter((worker) => worker.active) ?? [];
+    const totalOffline = data?.total ?? 0;
+    const previewWorkers = data?.items ?? [];
 
-    if (!isAdmin || activeOfflineWorkers.length === 0) {
+    if (!isAdmin || totalOffline === 0) {
         return null;
     }
 
-    const workerNames = activeOfflineWorkers
-        .slice(0, 3)
-        .map((worker) => worker.name)
-        .join(", ");
-    const remainingCount = activeOfflineWorkers.length - 3;
+    const workerNames = previewWorkers.map((worker) => worker.name).join(", ");
+    const remainingCount = totalOffline - previewWorkers.length;
     const summary =
         remainingCount > 0
             ? `${workerNames} and ${remainingCount} more`
@@ -51,9 +49,9 @@ export function OfflineWorkersBanner() {
                     className="h-4 w-4 shrink-0 text-amber-500"
                 />
                 <span className="truncate">
-                    {activeOfflineWorkers.length === 1
+                    {totalOffline === 1
                         ? `Worker ${summary} is offline and not reporting monitor checks.`
-                        : `${activeOfflineWorkers.length} workers (${summary}) are offline and not reporting monitor checks.`}
+                        : `${totalOffline} workers (${summary}) are offline and not reporting monitor checks.`}
                 </span>
             </div>
             <Link

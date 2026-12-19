@@ -60,7 +60,7 @@ export function MonitorCards({
                 </CardHeader>
                 <CardContent>
                     <div className="font-bold text-2xl">
-                        {currentStatusDuration || "-"}
+                        {isPending ? "-" : currentStatusDuration || "-"}
                     </div>
                     <p className="text-muted-foreground text-xs">
                         {isUp
