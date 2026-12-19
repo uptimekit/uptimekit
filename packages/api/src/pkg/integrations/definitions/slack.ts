@@ -491,8 +491,10 @@ function buildWorkerOfflineMessage(
     payload: WorkerOfflineEventPayload,
 ): SlackPayload {
     const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+    const safeTitle = escapeMrkdwn(payload.title).slice(0, 145);
+    const safeDescription = escapeMrkdwn(payload.description).slice(0, 2900);
     return {
-        text: `${payload.title}\n${payload.description}`,
+        text: `${safeTitle}\n${safeDescription}`,
         attachments: [
             {
                 color: COLORS.amber,
@@ -501,14 +503,14 @@ function buildWorkerOfflineMessage(
                         type: "header",
                         text: {
                             type: "plain_text",
-                            text: `⚠️ ${payload.title}`,
+                            text: `⚠️ ${safeTitle}`,
                         },
                     },
                     {
                         type: "section",
                         text: {
                             type: "mrkdwn",
-                            text: payload.description,
+                            text: safeDescription,
                         },
                     },
                     {
@@ -516,7 +518,7 @@ function buildWorkerOfflineMessage(
                         elements: [
                             {
                                 type: "mrkdwn",
-                                text: `<${baseUrl}/admin/workers|View workers>`,
+                                text: `<${escapeMrkdwn(`${baseUrl}/admin/workers`)}|View workers>`,
                             },
                         ],
                     },

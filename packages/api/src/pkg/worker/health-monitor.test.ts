@@ -187,4 +187,43 @@ describe("worker health monitor", () => {
         });
         expect(markWorkersNotified).toHaveBeenCalledTimes(1);
     });
+
+    it("bounds oversized worker lists in channel alerts", async () => {
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+        const sendChannelAlert = vi.fn().mockResolvedValue(undefined);
+        const manyWorkers = Array.from({ length: 20 }, (_, index) => ({
+            id: `w-${index + 1}`,
+            name: `Worker ${index + 1}`,
+            location: "eu",
+            lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+        }));
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => manyWorkers,
+            isEmailConfigured: () => false,
+            findConfiguredChannel: async () => ({
+                id: "ch-1",
+                name: "Ops Slack",
+                type: "slack",
+                config: {
+                    webhookUrl: "https://hooks.slack.com/services/1/2/3",
+                },
+            }),
+            sendChannelAlert,
+            markWorkersNotified,
+        });
+
+        expect(notified).toHaveLength(20);
+        const sentPayload = sendChannelAlert.mock.calls[0]?.[1];
+        expect(sentPayload?.title).toBe("[UptimeKit] 20 workers offline");
+        expect(sentPayload?.description).toContain(
+            "...and 5 more offline workers",
+        );
+        expect(sentPayload?.description.length).toBeLessThanOrEqual(2400);
+    });
 });

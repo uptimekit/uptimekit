@@ -57,13 +57,14 @@ export const telegramIntegration: IntegrationDefinition<
                         .replace(/&/g, "&amp;")
                         .replace(/</g, "&lt;")
                         .replace(/>/g, "&gt;");
-                const message = [
-                    `<b>⚠️ ${escapeHtml(workerPayload.title)}</b>`,
-                    "",
-                    escapeHtml(workerPayload.description),
-                    "",
-                    `<a href="${baseUrl}/admin/workers">View Workers</a>`,
-                ].join("\n");
+                const header = `<b>⚠️ ${escapeHtml(workerPayload.title.slice(0, 200))}</b>`;
+                const footer = `<a href="${baseUrl}/admin/workers">View Workers</a>`;
+                const maxBodyLength = 4000 - header.length - footer.length - 4;
+                const body = escapeHtml(workerPayload.description).slice(
+                    0,
+                    Math.max(0, maxBodyLength),
+                );
+                const message = [header, "", body, "", footer].join("\n");
 
                 await fetchIntegrationWebhook(
                     `https://api.telegram.org/bot${config.botToken}/sendMessage`,

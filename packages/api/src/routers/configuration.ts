@@ -44,7 +44,7 @@ export const configurationRouter = {
 
             // Add any extra items from DB that aren't in defaults
             for (const item of items) {
-                if (!CONFIG_DEFAULTS[item.key]) {
+                if (!Object.hasOwn(CONFIG_DEFAULTS, item.key)) {
                     mergedItems.push(item);
                 }
             }

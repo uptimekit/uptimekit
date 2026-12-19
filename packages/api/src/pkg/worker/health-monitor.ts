@@ -147,6 +147,10 @@ async function defaultSendChannelAlert(
     channel: NotificationChannelRecord,
     payload: WorkerOfflineEventPayload,
 ) {
+    if (channel.type === "apprise" && !process.env.APPRISE_URL?.trim()) {
+        throw new Error("APPRISE_URL is not configured");
+    }
+
     const integration = integrationRegistry.get(channel.type);
     if (!integration || integration.type !== "export") {
         throw new Error(
@@ -214,28 +218,52 @@ function formatOfflineDuration(lastHeartbeat: Date, now: Date) {
         : `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
+const MAX_LISTED_WORKERS = 15;
+const MAX_ALERT_TITLE_LENGTH = 120;
+const MAX_ALERT_DESCRIPTION_LENGTH = 2_400;
+
+function truncateText(value: string, maxLength: number) {
+    if (value.length <= maxLength) {
+        return value;
+    }
+
+    return `${value.slice(0, maxLength - 3)}...`;
+}
+
 function buildOfflineWorkerEmail(
     offlineWorkers: OfflineWorkerRecord[],
     now: Date,
 ) {
     const count = offlineWorkers.length;
-    const subject =
+    const rawSubject =
         count === 1
             ? `[UptimeKit] Worker offline: ${offlineWorkers[0]?.name}`
             : `[UptimeKit] ${count} workers offline`;
+    const subject = truncateText(rawSubject, MAX_ALERT_TITLE_LENGTH);
 
-    const lines = offlineWorkers.map(
+    const visibleWorkers = offlineWorkers.slice(0, MAX_LISTED_WORKERS);
+    const remainingCount = count - visibleWorkers.length;
+    const lines = visibleWorkers.map(
         (w) =>
-            `- ${w.name} (${w.location.toUpperCase()}) — offline for ${formatOfflineDuration(w.lastHeartbeat, now)} (last heartbeat: ${w.lastHeartbeat.toISOString()})`,
+            `- ${truncateText(w.name, 80)} (${w.location.toUpperCase()}) — offline for ${formatOfflineDuration(w.lastHeartbeat, now)} (last heartbeat: ${w.lastHeartbeat.toISOString()})`,
     );
 
-    const text = [
-        `${count === 1 ? "A monitoring worker has" : `${count} monitoring workers have`} been offline for an extended period:`,
-        "",
-        ...lines,
-        "",
-        "Monitors that rely solely on offline workers will no longer report as operational until a worker resumes reporting.",
-    ].join("\n");
+    if (remainingCount > 0) {
+        lines.push(
+            `- ...and ${remainingCount} more offline worker${remainingCount === 1 ? "" : "s"}`,
+        );
+    }
+
+    const text = truncateText(
+        [
+            `${count === 1 ? "A monitoring worker has" : `${count} monitoring workers have`} been offline for an extended period:`,
+            "",
+            ...lines,
+            "",
+            "Monitors that rely solely on offline workers will no longer report as operational until a worker resumes reporting.",
+        ].join("\n"),
+        MAX_ALERT_DESCRIPTION_LENGTH,
+    );
 
     return { subject, text };
 }

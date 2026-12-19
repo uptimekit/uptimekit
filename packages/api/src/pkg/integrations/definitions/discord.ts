@@ -75,8 +75,11 @@ export const discordIntegration: IntegrationDefinition<
                     embeds: [
                         {
                             color: 16098851,
-                            title: workerPayload.title,
-                            description: workerPayload.description,
+                            title: workerPayload.title.slice(0, 256),
+                            description: workerPayload.description.slice(
+                                0,
+                                4000,
+                            ),
                             url: `${baseUrl}/admin/workers`,
                             timestamp: workerPayload.detectedAt,
                         },

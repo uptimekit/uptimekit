@@ -232,6 +232,7 @@ export function ConfigurationSettingsForm() {
                         </Label>
                         <Select
                             aria-label="Worker Offline Notification Channel"
+                            items={channelItems}
                             value={selectedChannelId}
                             onValueChange={(value) => {
                                 const nextValue = value ?? NO_CHANNEL_VALUE;
