@@ -1,6 +1,7 @@
 import { db } from "@uptimekit/db";
 import type { z } from "zod";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { fetchIntegrationWebhook } from "../http";
 import type { IntegrationDefinition } from "../registry";
 import {
@@ -54,6 +55,32 @@ export const discordIntegration: IntegrationDefinition<
                 body: JSON.stringify({
                     content: config.message?.trim(),
                     embeds: [embed],
+                }),
+            });
+            return;
+        }
+
+        if (event === "worker.offline") {
+            const workerPayload = payload as WorkerOfflineEventPayload;
+            const baseUrl =
+                process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+
+            await fetchIntegrationWebhook(config.webhookUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    content: config.message?.trim(),
+                    embeds: [
+                        {
+                            color: 16098851,
+                            title: workerPayload.title,
+                            description: workerPayload.description,
+                            url: `${baseUrl}/admin/workers`,
+                            timestamp: workerPayload.detectedAt,
+                        },
+                    ],
                 }),
             });
             return;

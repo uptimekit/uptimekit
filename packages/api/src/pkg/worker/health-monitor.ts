@@ -1,9 +1,13 @@
 import { db } from "@uptimekit/db";
 import { user } from "@uptimekit/db/schema/auth";
+import { configuration } from "@uptimekit/db/schema/configuration";
+import { integrationConfig } from "@uptimekit/db/schema/integrations";
 import { worker } from "@uptimekit/db/schema/workers";
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import type { WorkerOfflineEventPayload } from "../../lib/events";
 import { createLogger } from "../../lib/logger";
 import { getWorkerOfflineNotificationThreshold } from "../../lib/worker-status";
+import { integrationRegistry } from "../integrations/registry";
 import { sendSubscriberEmail } from "../subscribers/email";
 
 const logger = createLogger("WORKER_HEALTH");
@@ -22,11 +26,19 @@ export interface OfflineWorkerRecord {
     lastHeartbeat: Date;
 }
 
+export interface NotificationChannelRecord {
+    id: string;
+    name: string;
+    type: string;
+    config: unknown;
+}
+
 interface WorkerHealthDependencies {
     findUnnotifiedOfflineWorkers?: (
         threshold: Date,
     ) => Promise<OfflineWorkerRecord[]>;
     findAdminEmails?: () => Promise<string[]>;
+    findConfiguredChannel?: () => Promise<NotificationChannelRecord | null>;
     markWorkersNotified?: (
         workers: OfflineWorkerRecord[],
         at: Date,
@@ -36,6 +48,10 @@ interface WorkerHealthDependencies {
         subject: string;
         text: string;
     }) => Promise<void>;
+    sendChannelAlert?: (
+        channel: NotificationChannelRecord,
+        payload: WorkerOfflineEventPayload,
+    ) => Promise<void>;
     withExclusiveLock?: (fn: () => Promise<void>) => Promise<boolean>;
     isEmailConfigured?: () => boolean;
     emailTimeoutMs?: number;
@@ -98,6 +114,47 @@ async function defaultFindAdminEmails(): Promise<string[]> {
         .where(eq(user.role, "admin"));
 
     return admins.map((admin) => admin.email).filter(Boolean);
+}
+
+async function defaultFindConfiguredChannel(): Promise<NotificationChannelRecord | null> {
+    const setting = await db.query.configuration.findFirst({
+        where: eq(configuration.key, "worker_offline_notification_channel_id"),
+        columns: { value: true },
+    });
+
+    const channelId = setting?.value.trim();
+    if (!channelId) {
+        return null;
+    }
+
+    const channel = await db.query.integrationConfig.findFirst({
+        where: and(
+            eq(integrationConfig.id, channelId),
+            eq(integrationConfig.active, true),
+        ),
+        columns: {
+            id: true,
+            name: true,
+            type: true,
+            config: true,
+        },
+    });
+
+    return channel ?? null;
+}
+
+async function defaultSendChannelAlert(
+    channel: NotificationChannelRecord,
+    payload: WorkerOfflineEventPayload,
+) {
+    const integration = integrationRegistry.get(channel.type);
+    if (!integration || integration.type !== "export") {
+        throw new Error(
+            `Unsupported or inactive notification channel type: ${channel.type}`,
+        );
+    }
+
+    await integration.handler(channel.config, "worker.offline", payload);
 }
 
 async function defaultMarkWorkersNotified(
@@ -197,9 +254,13 @@ export async function checkOfflineWorkers(
         defaultFindUnnotifiedOfflineWorkers;
     const findAdminEmails =
         dependencies.findAdminEmails ?? defaultFindAdminEmails;
+    const findConfiguredChannel =
+        dependencies.findConfiguredChannel ?? defaultFindConfiguredChannel;
     const markWorkersNotified =
         dependencies.markWorkersNotified ?? defaultMarkWorkersNotified;
     const sendEmail = dependencies.sendEmail ?? sendSubscriberEmail;
+    const sendChannelAlert =
+        dependencies.sendChannelAlert ?? defaultSendChannelAlert;
     const withExclusiveLock =
         dependencies.withExclusiveLock ?? withWorkerHealthLock;
     const isEmailConfigured =
@@ -215,49 +276,79 @@ export async function checkOfflineWorkers(
             return;
         }
 
-        if (!isEmailConfigured()) {
-            if (
-                now.getTime() - lastMissingConfigWarningAt >=
-                CONFIG_WARNING_COOLDOWN_MS
-            ) {
-                lastMissingConfigWarningAt = now.getTime();
-                logger.warn(
-                    `${offlineWorkers.length} worker(s) offline for >15m, but EMAIL_PROVIDER is not configured; skipping email notification`,
-                );
-            }
-            return;
-        }
+        const [emailEnabled, configuredChannel] = await Promise.all([
+            Promise.resolve(isEmailConfigured()),
+            findConfiguredChannel(),
+        ]);
+        const adminEmails = emailEnabled ? await findAdminEmails() : [];
 
-        const adminEmails = await findAdminEmails();
-        if (adminEmails.length === 0) {
-            if (
+        if (adminEmails.length === 0 && !configuredChannel) {
+            if (!emailEnabled) {
+                if (
+                    now.getTime() - lastMissingConfigWarningAt >=
+                    CONFIG_WARNING_COOLDOWN_MS
+                ) {
+                    lastMissingConfigWarningAt = now.getTime();
+                    logger.warn(
+                        `${offlineWorkers.length} worker(s) offline for >15m, but neither EMAIL_PROVIDER nor a notification channel is configured; skipping notification`,
+                    );
+                }
+            } else if (
                 now.getTime() - lastNoAdminsWarningAt >=
                 CONFIG_WARNING_COOLDOWN_MS
             ) {
                 lastNoAdminsWarningAt = now.getTime();
                 logger.warn(
-                    `${offlineWorkers.length} worker(s) offline for >15m, but no admin email addresses were found`,
+                    `${offlineWorkers.length} worker(s) offline for >15m, but no admin email addresses or notification channel were found`,
                 );
             }
             return;
         }
 
         const { subject, text } = buildOfflineWorkerEmail(offlineWorkers, now);
-        const results = await Promise.allSettled(
-            adminEmails.map((email) =>
+        const deliveries: Array<Promise<void>> = adminEmails.map((email) =>
+            withTimeout(
+                sendEmail({ to: email, subject, text }),
+                emailTimeoutMs,
+                `Offline worker email to ${email}`,
+            ).catch((error) => {
+                logger.error(
+                    `Failed to send offline worker alert to ${email}`,
+                    error,
+                );
+                throw error;
+            }),
+        );
+
+        if (configuredChannel) {
+            const channelPayload: WorkerOfflineEventPayload = {
+                title: subject,
+                description: text,
+                workers: offlineWorkers.map((w) => ({
+                    id: w.id,
+                    name: w.name,
+                    location: w.location,
+                    lastHeartbeat: w.lastHeartbeat.toISOString(),
+                })),
+                detectedAt: now.toISOString(),
+            };
+
+            deliveries.push(
                 withTimeout(
-                    sendEmail({ to: email, subject, text }),
+                    sendChannelAlert(configuredChannel, channelPayload),
                     emailTimeoutMs,
-                    `Offline worker email to ${email}`,
+                    `Offline worker channel alert (${configuredChannel.name})`,
                 ).catch((error) => {
                     logger.error(
-                        `Failed to send offline worker alert to ${email}`,
+                        `Failed to send offline worker alert to channel ${configuredChannel.name}`,
                         error,
                     );
                     throw error;
                 }),
-            ),
-        );
+            );
+        }
+
+        const results = await Promise.allSettled(deliveries);
         const deliveredCount = results.filter(
             (result) => result.status === "fulfilled",
         ).length;
@@ -266,7 +357,7 @@ export async function checkOfflineWorkers(
             await markWorkersNotified(offlineWorkers, now);
             notifiedWorkers = offlineWorkers;
             logger.info(
-                `Sent offline worker alert for ${offlineWorkers.length} worker(s) to ${deliveredCount} admin(s)`,
+                `Sent offline worker alert for ${offlineWorkers.length} worker(s) via ${deliveredCount} delivery target(s)`,
             );
         }
     });

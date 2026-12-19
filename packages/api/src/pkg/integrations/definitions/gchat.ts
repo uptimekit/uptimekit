@@ -1,6 +1,7 @@
 import { db } from "@uptimekit/db";
 import type { z } from "zod";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { createLogger } from "../../../lib/logger";
 import { fetchIntegrationWebhook } from "../http";
 import type { IntegrationDefinition } from "../registry";
@@ -91,6 +92,43 @@ export const gchatIntegration: IntegrationDefinition<
                                                 payload.description ||
                                                     "No details provided",
                                                 true,
+                                            ),
+                                        ],
+                                    },
+                                ],
+                            },
+                        },
+                    ],
+                });
+
+                await sendGchatMessage(config.webhookUrl, message);
+                return;
+            }
+
+            if (event === "worker.offline") {
+                const workerPayload = payload as WorkerOfflineEventPayload;
+                const baseUrl =
+                    process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+
+                const message = withCustomMessage(config.message, {
+                    cardsV2: [
+                        {
+                            cardId: `uptimekit-worker-offline-${Date.now()}`,
+                            card: {
+                                header: {
+                                    title: `⚠️ ${workerPayload.title}`,
+                                    subtitle: `${workerPayload.workers.length} worker${workerPayload.workers.length === 1 ? "" : "s"} offline`,
+                                },
+                                sections: [
+                                    {
+                                        widgets: [
+                                            decoratedText(
+                                                "Details",
+                                                workerPayload.description,
+                                            ),
+                                            linkButton(
+                                                "View Workers",
+                                                `${baseUrl}/admin/workers`,
                                             ),
                                         ],
                                     },

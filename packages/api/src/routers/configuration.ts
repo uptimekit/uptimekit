@@ -1,12 +1,15 @@
 import { ORPCError } from "@orpc/server";
 import { db } from "@uptimekit/db";
+import { organization } from "@uptimekit/db/schema/auth";
 import {
     CONFIG_DEFAULTS,
     configuration,
 } from "@uptimekit/db/schema/configuration";
-import { eq } from "drizzle-orm";
+import { integrationConfig } from "@uptimekit/db/schema/integrations";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { adminProcedure } from "../index";
+import { integrationRegistry } from "../pkg/integrations/registry";
 
 export const configurationRouter = {
     list: adminProcedure
@@ -133,5 +136,38 @@ export const configurationRouter = {
                 .delete(configuration)
                 .where(eq(configuration.key, input.key));
             return { success: true };
+        }),
+
+    listNotificationChannels: adminProcedure
+        .route({
+            method: "GET",
+            path: "/configuration/notification-channels",
+            tags: ["Configuration"],
+            summary: "List notification channels for instance alerts",
+            description:
+                "Retrieve active export notification channels across organizations. Admin only.",
+        })
+        .handler(async () => {
+            const rows = await db
+                .select({
+                    id: integrationConfig.id,
+                    name: integrationConfig.name,
+                    type: integrationConfig.type,
+                    organizationName: organization.name,
+                })
+                .from(integrationConfig)
+                .innerJoin(
+                    organization,
+                    eq(integrationConfig.organizationId, organization.id),
+                )
+                .where(eq(integrationConfig.active, true))
+                .orderBy(asc(organization.name), asc(integrationConfig.name));
+
+            return {
+                items: rows.filter(
+                    (row) =>
+                        integrationRegistry.get(row.type)?.type === "export",
+                ),
+            };
         }),
 };

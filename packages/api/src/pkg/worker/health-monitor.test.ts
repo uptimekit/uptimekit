@@ -28,6 +28,7 @@ describe("worker health monitor", () => {
                 ];
             },
             findAdminEmails: async () => ["admin@example.com"],
+            findConfiguredChannel: async () => null,
             isEmailConfigured: () => true,
             sendEmail,
             markWorkersNotified,
@@ -70,6 +71,7 @@ describe("worker health monitor", () => {
                 },
             ],
             isEmailConfigured: () => false,
+            findConfiguredChannel: async () => null,
             markWorkersNotified,
         });
 
@@ -96,6 +98,7 @@ describe("worker health monitor", () => {
                 },
             ],
             findAdminEmails: async () => ["admin@example.com"],
+            findConfiguredChannel: async () => null,
             isEmailConfigured: () => true,
             sendEmail: () => new Promise(() => {}),
             markWorkersNotified,
@@ -124,6 +127,7 @@ describe("worker health monitor", () => {
                 },
             ],
             findAdminEmails: async () => ["admin@example.com"],
+            findConfiguredChannel: async () => null,
             isEmailConfigured: () => true,
             sendEmail,
             markWorkersNotified,
@@ -144,5 +148,43 @@ describe("worker health monitor", () => {
 
         expect(notified).toEqual([]);
         expect(findUnnotifiedOfflineWorkers).not.toHaveBeenCalled();
+    });
+
+    it("delivers alert to configured notification channel even when email is disabled", async () => {
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+        const sendChannelAlert = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            isEmailConfigured: () => false,
+            findConfiguredChannel: async () => ({
+                id: "ch-1",
+                name: "Ops Discord",
+                type: "discord",
+                config: { webhookUrl: "https://discord.com/api/webhooks/1/2" },
+            }),
+            sendChannelAlert,
+            markWorkersNotified,
+        });
+
+        expect(notified).toHaveLength(1);
+        expect(sendChannelAlert).toHaveBeenCalledTimes(1);
+        expect(sendChannelAlert.mock.calls[0]?.[1]).toMatchObject({
+            title: "[UptimeKit] Worker offline: EU Worker",
+            detectedAt: now.toISOString(),
+        });
+        expect(markWorkersNotified).toHaveBeenCalledTimes(1);
     });
 });
