@@ -1,3 +1,4 @@
+import { OfflineWorkersBanner } from "@/components/admin/offline-workers-banner";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { DashboardBreadcrumbs } from "@/components/layout/dashboard-breadcrumbs";
 import { Separator } from "@/components/ui/separator";
@@ -31,6 +32,7 @@ export default function DashboardLayout({
                             className="ml-auto flex shrink-0 items-center gap-3 px-4"
                         />
                     </header>
+                    <OfflineWorkersBanner />
                     {children}
                 </main>
             </SidebarInset>

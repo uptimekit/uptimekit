@@ -192,7 +192,7 @@ export async function authenticateWorker(
         shouldUpdateHeartbeat
             ? db
                   .update(worker)
-                  .set({ lastHeartbeat: new Date() })
+                  .set({ lastHeartbeat: new Date(), offlineNotifiedAt: null })
                   .where(eq(worker.id, workerRecord.id))
             : Promise.resolve(),
         db
@@ -213,7 +213,7 @@ export async function authenticateWorker(
  */
 function updateHeartbeatAsync(workerId: string) {
     db.update(worker)
-        .set({ lastHeartbeat: new Date() })
+        .set({ lastHeartbeat: new Date(), offlineNotifiedAt: null })
         .where(eq(worker.id, workerId))
         .catch((err) => logger.error("Failed to update heartbeat:", err));
 }

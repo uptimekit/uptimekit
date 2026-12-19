@@ -485,11 +485,20 @@ function useMonitorsTableModel() {
                                     Used on {monitor.usedOn} status page
                                     {monitor.usedOn !== 1 ? "s" : ""}
                                 </span>
-                                {monitor.status === "degraded" &&
+                                {(monitor.status === "degraded" ||
+                                    monitor.status === "pending") &&
                                     monitor.statusReason && (
                                         <>
                                             <span>·</span>
-                                            <span className="max-w-[320px] truncate text-amber-500">
+                                            <span
+                                                className={cn(
+                                                    "max-w-[320px] truncate",
+                                                    monitor.status ===
+                                                        "degraded"
+                                                        ? "text-amber-500"
+                                                        : "text-muted-foreground",
+                                                )}
+                                            >
                                                 {monitor.statusReason}
                                             </span>
                                         </>

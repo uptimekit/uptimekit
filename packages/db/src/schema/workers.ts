@@ -9,6 +9,7 @@ export const worker = pgTable(
         location: text("location").notNull(), // e.g., 'ro', 'dk'
         active: boolean("active").default(true).notNull(),
         lastHeartbeat: timestamp("last_heartbeat"),
+        offlineNotifiedAt: timestamp("offline_notified_at"),
         version: text("version"), // worker version
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")

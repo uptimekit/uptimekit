@@ -813,40 +813,124 @@ export async function getAggregateMonitorStatusesForMonitors(
     for (const monitorRecord of monitors) {
         const workerStatusById =
             latestStatusesByMonitorId.get(monitorRecord.id) ?? new Map();
-        const reportingWorkerIds = new Set(
-            getReportingWorkerIds({
-                workerIds: (workersByMonitorId.get(monitorRecord.id) ?? []).map(
-                    (workerRecord) => workerRecord.id,
-                ),
-                workerStatusById,
-                at: now,
-                timing: monitorRecord,
-            }),
-        );
-        const effectiveWorkers = (
-            workersByMonitorId.get(monitorRecord.id) ?? []
-        ).filter((workerRecord) => reportingWorkerIds.has(workerRecord.id));
+        const assignedWorkers = workersByMonitorId.get(monitorRecord.id) ?? [];
+
         statusesByMonitorId.set(
             monitorRecord.id,
-            getAggregateMonitorStatus({
-                configuredWorkerIds: effectiveWorkers.map(
-                    (workerRecord) => workerRecord.id,
-                ),
+            resolveMonitorAggregateStatus({
+                assignedWorkers,
                 workerStatusById,
                 isUnderMaintenance: activeMaintenanceMonitorIds.has(
                     monitorRecord.id,
                 ),
-                workerLabels: new Map(
-                    effectiveWorkers.map((workerRecord) => [
-                        workerRecord.id,
-                        `${workerRecord.name} (${workerRecord.location.toUpperCase()})`,
-                    ]),
-                ),
+                now,
+                timing: monitorRecord,
             }),
         );
     }
 
     return statusesByMonitorId;
+}
+
+export function resolveMonitorAggregateStatus(input: {
+    assignedWorkers: EffectiveMonitorWorker[];
+    workerStatusById: Map<string, WorkerStatusSnapshot>;
+    isUnderMaintenance?: boolean;
+    now?: Date;
+    timing?: MonitorCheckTiming;
+}): AggregateMonitorStatusResult {
+    const now = input.now ?? new Date();
+    const workerLabels = new Map(
+        input.assignedWorkers.map((workerRecord) => [
+            workerRecord.id,
+            `${workerRecord.name} (${workerRecord.location.toUpperCase()})`,
+        ]),
+    );
+
+    if (input.isUnderMaintenance || input.assignedWorkers.length === 0) {
+        return getAggregateMonitorStatus({
+            configuredWorkerIds: input.assignedWorkers.map(
+                (workerRecord) => workerRecord.id,
+            ),
+            workerStatusById: input.workerStatusById,
+            isUnderMaintenance: input.isUnderMaintenance,
+            workerLabels,
+        });
+    }
+
+    const oldestAcceptedMs =
+        now.getTime() - getWorkerReportWindowMs(input.timing);
+    const hasFreshReport = input.assignedWorkers.some((workerRecord) => {
+        const snapshot = input.workerStatusById.get(workerRecord.id);
+        return (
+            snapshot !== undefined &&
+            snapshot.timestamp.getTime() >= oldestAcceptedMs
+        );
+    });
+    const hasStaleReport = input.assignedWorkers.some((workerRecord) =>
+        input.workerStatusById.has(workerRecord.id),
+    );
+
+    // If every assigned worker has stopped reporting within the expected check
+    // window, do not keep showing green "up" from stale snapshots.
+    if (!hasFreshReport && hasStaleReport) {
+        const assignedWorkerIds = input.assignedWorkers.map(
+            (workerRecord) => workerRecord.id,
+        );
+        const staleWorkers = formatWorkerSubject(
+            assignedWorkerIds,
+            workerLabels,
+        );
+        const lastCheckTimestamps = assignedWorkerIds
+            .map((workerId) =>
+                input.workerStatusById.get(workerId)?.timestamp.getTime(),
+            )
+            .filter((ts): ts is number => ts !== undefined);
+
+        return {
+            allWorkersReporting: false,
+            states: [],
+            status: "pending",
+            lastCheck:
+                lastCheckTimestamps.length > 0
+                    ? new Date(Math.max(...lastCheckTimestamps))
+                    : null,
+            allWorkersDownSince: null,
+            statusReason: `${staleWorkers.text} ${staleWorkers.verb === "is" ? "has" : "have"} not reported recently.`,
+            affectedWorkerIds: assignedWorkerIds,
+            downWorkerIds: [],
+            upWorkerIds: [],
+            pendingWorkerIds: assignedWorkerIds,
+        };
+    }
+
+    const reportingWorkerIds = new Set(
+        getReportingWorkerIds({
+            workerIds: input.assignedWorkers.map(
+                (workerRecord) => workerRecord.id,
+            ),
+            workerStatusById: input.workerStatusById,
+            at: now,
+            timing: input.timing,
+        }),
+    );
+    const effectiveWorkers = input.assignedWorkers.filter((workerRecord) =>
+        reportingWorkerIds.has(workerRecord.id),
+    );
+
+    return getAggregateMonitorStatus({
+        configuredWorkerIds: effectiveWorkers.map(
+            (workerRecord) => workerRecord.id,
+        ),
+        workerStatusById: input.workerStatusById,
+        isUnderMaintenance: input.isUnderMaintenance,
+        workerLabels: new Map(
+            effectiveWorkers.map((workerRecord) => [
+                workerRecord.id,
+                `${workerRecord.name} (${workerRecord.location.toUpperCase()})`,
+            ]),
+        ),
+    });
 }
 
 export async function getAggregateMonitorStatusForMonitor(

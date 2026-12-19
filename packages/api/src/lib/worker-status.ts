@@ -1,4 +1,5 @@
 export const WORKER_HEARTBEAT_TIMEOUT_MS = 5 * 60 * 1000;
+export const WORKER_OFFLINE_NOTIFICATION_TIMEOUT_MS = 15 * 60 * 1000;
 
 export type WorkerAvailabilityStatus = "online" | "offline" | "unknown";
 
@@ -19,6 +20,10 @@ function getHeartbeatTime(lastHeartbeat: HeartbeatInput) {
 
 export function getWorkerHeartbeatThreshold(now: Date = new Date()) {
     return new Date(now.getTime() - WORKER_HEARTBEAT_TIMEOUT_MS);
+}
+
+export function getWorkerOfflineNotificationThreshold(now: Date = new Date()) {
+    return new Date(now.getTime() - WORKER_OFFLINE_NOTIFICATION_TIMEOUT_MS);
 }
 
 export function isWorkerHeartbeatFresh(

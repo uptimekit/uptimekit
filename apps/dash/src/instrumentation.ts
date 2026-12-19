@@ -22,6 +22,12 @@ export async function register() {
     );
 
     startRetentionScheduler();
+
+    const { startWorkerHealthMonitor } = await import(
+        "@uptimekit/api/pkg/worker"
+    );
+
+    startWorkerHealthMonitor();
 }
 
 export const onRequestError = evlogInstrumentation.onRequestError;

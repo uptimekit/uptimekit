@@ -28,6 +28,7 @@ export function MonitorCards({
 }: MonitorCardsProps) {
     const isUp = status === "up";
     const isMaintenance = status === "maintenance";
+    const isPending = status === "pending";
 
     return (
         <div className="grid gap-4 md:grid-cols-3">
@@ -39,7 +40,9 @@ export function MonitorCards({
                             ? "up"
                             : isMaintenance
                               ? "under maintenance"
-                              : "down"}{" "}
+                              : isPending
+                                ? "pending"
+                                : "down"}{" "}
                         for
                     </CardTitle>
                     <FontAwesomeIcon
@@ -49,7 +52,9 @@ export function MonitorCards({
                                 ? "text-green-500"
                                 : isMaintenance
                                   ? "text-blue-500"
-                                  : "text-red-500"
+                                  : isPending
+                                    ? "text-zinc-500"
+                                    : "text-red-500"
                         }`}
                     />
                 </CardHeader>
@@ -62,7 +67,9 @@ export function MonitorCards({
                             ? "Monitor is operational"
                             : isMaintenance
                               ? "Maintenance in progress"
-                              : "Monitor is facing issues"}
+                              : isPending
+                                ? "Waiting for worker status update"
+                                : "Monitor is facing issues"}
                     </p>
                 </CardContent>
             </Card>
