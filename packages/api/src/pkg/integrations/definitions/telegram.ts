@@ -1,6 +1,7 @@
 import { db } from "@uptimekit/db";
 import type { z } from "zod";
 import { getResolvedIncidentDuration } from "../../../lib/duration";
+import type { WorkerOfflineEventPayload } from "../../../lib/events";
 import { createLogger } from "../../../lib/logger";
 import { fetchIntegrationWebhook } from "../http";
 import type { IntegrationDefinition } from "../registry";
@@ -28,6 +29,40 @@ export const telegramIntegration: IntegrationDefinition<
                     `<pre>${payload.description || "No details provided"}</pre>`,
                     "",
                     `<b>Timestamp:</b> ${new Date().toLocaleString()}`,
+                ].join("\n");
+
+                await fetchIntegrationWebhook(
+                    `https://api.telegram.org/bot${config.botToken}/sendMessage`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            chat_id: config.chatId,
+                            text: message,
+                            parse_mode: "HTML",
+                        }),
+                    },
+                );
+                return;
+            }
+
+            if (event === "worker.offline") {
+                const workerPayload = payload as WorkerOfflineEventPayload;
+                const baseUrl =
+                    process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+                const escapeHtml = (s: string) =>
+                    s
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;");
+                const message = [
+                    `<b>⚠️ ${escapeHtml(workerPayload.title)}</b>`,
+                    "",
+                    escapeHtml(workerPayload.description),
+                    "",
+                    `<a href="${baseUrl}/admin/workers">View Workers</a>`,
                 ].join("\n");
 
                 await fetchIntegrationWebhook(

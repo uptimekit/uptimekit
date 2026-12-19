@@ -13,13 +13,23 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SaveBar } from "@/components/ui/save-bar";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { client, orpc } from "@/utils/orpc";
 
 interface ConfigFormData {
     instanceName: string;
     dataRetentionDays: string;
+    workerOfflineNotificationChannelId: string;
 }
+
+const NO_CHANNEL_VALUE = "none";
 
 const DATA_RETENTION_MIN_DAYS = 1;
 const DATA_RETENTION_MAX_DAYS = 365;
@@ -46,6 +56,10 @@ function normalizeConfigFormData(values: ConfigFormData): ConfigFormData {
     return {
         instanceName,
         dataRetentionDays: String(dataRetentionDays),
+        workerOfflineNotificationChannelId:
+            values.workerOfflineNotificationChannelId === NO_CHANNEL_VALUE
+                ? ""
+                : values.workerOfflineNotificationChannelId,
     };
 }
 
@@ -61,15 +75,32 @@ export function ConfigurationSettingsForm() {
     const { data, isLoading } = useQuery(
         orpc.configuration.list.queryOptions(),
     );
+    const { data: channelsData } = useQuery(
+        orpc.configuration.listNotificationChannels.queryOptions(),
+    );
 
     const instanceName =
         data?.items.find((item) => item.key === "instance_name")?.value || "";
     const dataRetentionDays =
         data?.items.find((item) => item.key === "data_retention_days")?.value ||
         "30";
+    const savedChannelId =
+        data?.items.find(
+            (item) => item.key === "worker_offline_notification_channel_id",
+        )?.value || NO_CHANNEL_VALUE;
 
     const formRef = useRef<HTMLFormElement>(null);
     const [isDirty, setIsDirty] = useState(false);
+    const [channelOverride, setChannelOverride] = useState<string | null>(null);
+    const selectedChannelId = channelOverride ?? savedChannelId;
+
+    const channelItems = [
+        { label: "None (Admin email only)", value: NO_CHANNEL_VALUE },
+        ...(channelsData?.items.map((channel) => ({
+            label: `${channel.name} (${channel.type}) — ${channel.organizationName}`,
+            value: channel.id,
+        })) ?? []),
+    ];
 
     // Save mutation
     const saveMutation = useMutation({
@@ -85,6 +116,10 @@ export function ConfigurationSettingsForm() {
                     key: "data_retention_days",
                     value: nextValues.dataRetentionDays,
                 }),
+                client.configuration.set({
+                    key: "worker_offline_notification_channel_id",
+                    value: nextValues.workerOfflineNotificationChannelId,
+                }),
             ]);
 
             return nextValues;
@@ -93,6 +128,7 @@ export function ConfigurationSettingsForm() {
             await queryClient.invalidateQueries({
                 queryKey: orpc.configuration.list.key(),
             });
+            setChannelOverride(null);
             setIsDirty(false);
             sileo.success({ title: "Settings saved successfully" });
         },
@@ -106,7 +142,8 @@ export function ConfigurationSettingsForm() {
         setIsDirty(
             getFormString(formData, "instanceName") !== instanceName ||
                 getFormString(formData, "dataRetentionDays") !==
-                    dataRetentionDays,
+                    dataRetentionDays ||
+                selectedChannelId !== savedChannelId,
         );
     };
 
@@ -117,6 +154,7 @@ export function ConfigurationSettingsForm() {
         saveMutation.mutate({
             instanceName: getFormString(formData, "instanceName"),
             dataRetentionDays: getFormString(formData, "dataRetentionDays"),
+            workerOfflineNotificationChannelId: selectedChannelId,
         });
     };
 
@@ -188,12 +226,56 @@ export function ConfigurationSettingsForm() {
                             cleanup.
                         </p>
                     </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="worker-offline-channel">
+                            Worker Offline Notification Channel
+                        </Label>
+                        <Select
+                            aria-label="Worker Offline Notification Channel"
+                            value={selectedChannelId}
+                            onValueChange={(value) => {
+                                const nextValue = value ?? NO_CHANNEL_VALUE;
+                                setChannelOverride(nextValue);
+                                const formData = formRef.current
+                                    ? new FormData(formRef.current)
+                                    : null;
+                                setIsDirty(
+                                    nextValue !== savedChannelId ||
+                                        (formData !== null &&
+                                            (getFormString(
+                                                formData,
+                                                "instanceName",
+                                            ) !== instanceName ||
+                                                getFormString(
+                                                    formData,
+                                                    "dataRetentionDays",
+                                                ) !== dataRetentionDays)),
+                                );
+                            }}
+                        >
+                            <SelectTrigger id="worker-offline-channel">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {channelItems.map(({ label, value }) => (
+                                    <SelectItem key={value} value={value}>
+                                        {label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-muted-foreground text-sm">
+                            Optional notification channel to alert when a worker
+                            stays offline for more than 15 minutes.
+                        </p>
+                    </div>
                     <SaveBar
                         visible={isDirty}
                         isPending={saveMutation.isPending}
                         onSave={() => formRef.current?.requestSubmit()}
                         onDiscard={() => {
                             formRef.current?.reset();
+                            setChannelOverride(null);
                             setIsDirty(false);
                         }}
                     />
