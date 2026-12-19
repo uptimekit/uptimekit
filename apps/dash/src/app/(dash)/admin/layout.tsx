@@ -1,6 +1,7 @@
 import { auth } from "@uptimekit/auth";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { OfflineWorkersBanner } from "@/components/admin/offline-workers-banner";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { DashboardBreadcrumbs } from "@/components/layout/dashboard-breadcrumbs";
 import { Separator } from "@/components/ui/separator";
@@ -41,6 +42,7 @@ export default async function AdminLayout({
                             <DashboardBreadcrumbs />
                         </div>
                     </header>
+                    <OfflineWorkersBanner />
                     {children}
                 </main>
             </SidebarInset>

@@ -5,6 +5,7 @@ import {
     getWorkerStatusSince,
     isAutomaticIncidentOpenEligible,
     type MonitorRuntimeStatus,
+    resolveMonitorAggregateStatus,
     type WorkerStatusSnapshot,
 } from "./monitor-status";
 
@@ -390,5 +391,89 @@ describe("worker status since", () => {
         });
 
         expect(result.eligible).toBe(false);
+    });
+});
+
+describe("stale worker monitor status", () => {
+    const now = new Date("2026-04-26T10:10:00Z");
+    const timing = { interval: 60, timeout: 30, retries: 2, retryInterval: 20 };
+
+    it("stops showing green when all assigned workers have stale reports", () => {
+        const result = resolveMonitorAggregateStatus({
+            assignedWorkers: [
+                { id: "worker-a", name: "EU West", location: "eu" },
+            ],
+            workerStatusById: new Map([
+                [
+                    "worker-a",
+                    {
+                        status: "up",
+                        timestamp: new Date("2026-04-26T09:50:00Z"),
+                    },
+                ],
+            ]),
+            now,
+            timing,
+        });
+
+        expect(result.status).toBe("pending");
+        expect(result.statusReason).toBe(
+            "EU West (EU) has not reported recently.",
+        );
+        expect(result.lastCheck?.toISOString()).toBe(
+            "2026-04-26T09:50:00.000Z",
+        );
+        expect(result.affectedWorkerIds).toEqual(["worker-a"]);
+    });
+
+    it("stays up when at least one assigned worker has a fresh up report", () => {
+        const result = resolveMonitorAggregateStatus({
+            assignedWorkers: [
+                { id: "worker-a", name: "EU West", location: "eu" },
+                { id: "worker-b", name: "US East", location: "us" },
+            ],
+            workerStatusById: new Map([
+                [
+                    "worker-a",
+                    {
+                        status: "up",
+                        timestamp: new Date("2026-04-26T09:50:00Z"),
+                    },
+                ],
+                [
+                    "worker-b",
+                    {
+                        status: "up",
+                        timestamp: new Date("2026-04-26T10:09:30Z"),
+                    },
+                ],
+            ]),
+            now,
+            timing,
+        });
+
+        expect(result.status).toBe("up");
+    });
+
+    it("keeps maintenance status even when assigned workers are stale", () => {
+        const result = resolveMonitorAggregateStatus({
+            assignedWorkers: [
+                { id: "worker-a", name: "EU West", location: "eu" },
+            ],
+            workerStatusById: new Map([
+                [
+                    "worker-a",
+                    {
+                        status: "up",
+                        timestamp: new Date("2026-04-26T09:50:00Z"),
+                    },
+                ],
+            ]),
+            isUnderMaintenance: true,
+            now,
+            timing,
+        });
+
+        expect(result.status).toBe("maintenance");
     });
 });

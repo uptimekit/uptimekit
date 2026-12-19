@@ -1,0 +1,1 @@
+ALTER TABLE "worker" ADD COLUMN "offline_notified_at" timestamp;

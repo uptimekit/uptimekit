@@ -1,0 +1,148 @@
+import { describe, expect, it, vi } from "vitest";
+import { checkOfflineWorkers } from "./health-monitor";
+
+describe("worker health monitor", () => {
+    const now = new Date("2026-05-23T12:00:00.000Z");
+
+    it("notifies admins and marks workers notified when offline past threshold", async () => {
+        const sendEmail = vi.fn().mockResolvedValue(undefined);
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async (threshold) => {
+                expect(threshold.toISOString()).toBe(
+                    "2026-05-23T11:45:00.000Z",
+                );
+                return [
+                    {
+                        id: "w-1",
+                        name: "EU Worker",
+                        location: "eu",
+                        lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                    },
+                ];
+            },
+            findAdminEmails: async () => ["admin@example.com"],
+            isEmailConfigured: () => true,
+            sendEmail,
+            markWorkersNotified,
+        });
+
+        expect(notified).toHaveLength(1);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+        expect(sendEmail.mock.calls[0]?.[0]).toMatchObject({
+            to: "admin@example.com",
+            subject: "[UptimeKit] Worker offline: EU Worker",
+        });
+        expect(markWorkersNotified).toHaveBeenCalledWith(
+            [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            now,
+        );
+    });
+
+    it("leaves workers unmarked when email provider is not configured", async () => {
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            isEmailConfigured: () => false,
+            markWorkersNotified,
+        });
+
+        expect(notified).toEqual([]);
+        expect(markWorkersNotified).not.toHaveBeenCalled();
+    });
+
+    it("times out stalled email deliveries so the lock is released", async () => {
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            emailTimeoutMs: 20,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            findAdminEmails: async () => ["admin@example.com"],
+            isEmailConfigured: () => true,
+            sendEmail: () => new Promise(() => {}),
+            markWorkersNotified,
+        });
+
+        expect(notified).toEqual([]);
+        expect(markWorkersNotified).not.toHaveBeenCalled();
+    });
+
+    it("does not mark workers notified if all email deliveries fail", async () => {
+        const sendEmail = vi.fn().mockRejectedValue(new Error("SMTP down"));
+        const markWorkersNotified = vi.fn().mockResolvedValue(undefined);
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async (fn) => {
+                await fn();
+                return true;
+            },
+            findUnnotifiedOfflineWorkers: async () => [
+                {
+                    id: "w-1",
+                    name: "EU Worker",
+                    location: "eu",
+                    lastHeartbeat: new Date("2026-05-23T11:30:00.000Z"),
+                },
+            ],
+            findAdminEmails: async () => ["admin@example.com"],
+            isEmailConfigured: () => true,
+            sendEmail,
+            markWorkersNotified,
+        });
+
+        expect(notified).toEqual([]);
+        expect(markWorkersNotified).not.toHaveBeenCalled();
+    });
+
+    it("returns empty when advisory lock is held by another replica", async () => {
+        const findUnnotifiedOfflineWorkers = vi.fn();
+
+        const notified = await checkOfflineWorkers({
+            now,
+            withExclusiveLock: async () => false,
+            findUnnotifiedOfflineWorkers,
+        });
+
+        expect(notified).toEqual([]);
+        expect(findUnnotifiedOfflineWorkers).not.toHaveBeenCalled();
+    });
+});

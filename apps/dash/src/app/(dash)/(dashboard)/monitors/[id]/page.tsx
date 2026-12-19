@@ -349,11 +349,20 @@ export default function MonitorDetailsPage() {
                             {getPauseDescription(monitor.pauseReason)}
                         </p>
                     )}
-                    {monitor.status === "degraded" && statusReason && (
-                        <p className="max-w-3xl text-amber-600 text-sm dark:text-amber-400">
-                            {statusReason}
-                        </p>
-                    )}
+                    {(monitor.status === "degraded" ||
+                        monitor.status === "pending") &&
+                        statusReason && (
+                            <p
+                                className={cn(
+                                    "max-w-3xl text-sm",
+                                    monitor.status === "degraded"
+                                        ? "text-amber-600 dark:text-amber-400"
+                                        : "text-muted-foreground",
+                                )}
+                            >
+                                {statusReason}
+                            </p>
+                        )}
                 </div>
                 <div className="ml-auto flex items-center gap-2">
                     <Button

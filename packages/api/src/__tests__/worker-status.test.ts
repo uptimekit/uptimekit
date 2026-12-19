@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     getWorkerAvailabilityStatus,
     getWorkerHeartbeatThreshold,
+    getWorkerOfflineNotificationThreshold,
     isWorkerHeartbeatFresh,
     WORKER_HEARTBEAT_TIMEOUT_MS,
 } from "../lib/worker-status";
@@ -60,6 +61,9 @@ describe("worker status", () => {
     it("builds the database heartbeat threshold from the timeout", () => {
         expect(getWorkerHeartbeatThreshold(now).toISOString()).toBe(
             "2026-05-23T11:55:00.000Z",
+        );
+        expect(getWorkerOfflineNotificationThreshold(now).toISOString()).toBe(
+            "2026-05-23T11:45:00.000Z",
         );
     });
 

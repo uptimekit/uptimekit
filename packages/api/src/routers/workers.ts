@@ -64,6 +64,7 @@ export const workersRouter = {
                     status: z
                         .enum(["online", "offline", "unknown", "all"])
                         .default("all"),
+                    activeOnly: z.boolean().optional(),
                     limit: z.number().default(50),
                     offset: z.number().default(0),
                 })
@@ -81,6 +82,10 @@ export const workersRouter = {
                         ilike(worker.id, `%${input.q}%`),
                     ),
                 );
+            }
+
+            if (input?.activeOnly) {
+                filters.push(eq(worker.active, true));
             }
 
             if (input?.status) {
