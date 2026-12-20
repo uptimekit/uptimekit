@@ -95,6 +95,7 @@ export function MonitorListItem({
     // History mode: show full uptime bar with history
     return (
         <div
+            data-uptime-surface={isCard ? "" : undefined}
             className={cn(
                 "group",
                 isCard ? "h-full" : "py-6 first:pt-0 last:pb-0",
@@ -141,7 +142,7 @@ export function MonitorListItem({
                 </div>
             </div>
 
-            <UptimeBar days={history} style={barStyle} toFixed={toFixed} />
+            <UptimeBar label={name} days={history} style={barStyle} />
         </div>
     );
 }

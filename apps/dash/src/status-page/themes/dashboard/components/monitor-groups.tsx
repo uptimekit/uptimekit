@@ -67,7 +67,10 @@ function MonitorGroupSection({
     );
 
     return (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div
+            data-uptime-surface=""
+            className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+        >
             {group.group ? (
                 isCollapsible ? (
                     <button
@@ -121,6 +124,7 @@ function MonitorGroupSection({
                 )
             ) : null}
             <div
+                inert={!isExpanded}
                 className={cn(
                     "grid transition-[grid-template-rows,opacity] duration-300 ease-in-out",
                     isExpanded

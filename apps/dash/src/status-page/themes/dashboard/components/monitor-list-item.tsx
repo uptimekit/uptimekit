@@ -96,6 +96,7 @@ export function MonitorListItem({
 
     return (
         <div
+            data-uptime-surface={isCard ? "" : undefined}
             className={cn(
                 "group transition-colors",
                 isCard
@@ -144,7 +145,7 @@ export function MonitorListItem({
                 </div>
             </div>
 
-            <UptimeBar days={history} style={barStyle} toFixed={toFixed} />
+            <UptimeBar label={name} days={history} style={barStyle} />
         </div>
     );
 }

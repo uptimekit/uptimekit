@@ -1,28 +1,19 @@
 "use client";
 
-import { type MouseEvent, useState } from "react";
-import { ViewportTooltip } from "@/status-page/components/viewport-tooltip";
-import {
-    getViewportTooltipPosition,
-    type ViewportTooltipPosition,
-} from "@/status-page/components/viewport-tooltip-position";
+import { UptimeDayTrigger } from "@/status-page/components/uptime-day-trigger";
 import {
     type BarSegments,
     buildUptimeSegments,
     calculateBarSegments,
-    formatDowntime,
-    formatMaintenanceDuration,
-    isMaintenanceStatus,
 } from "@/status-page/lib/uptime";
 import { cn } from "@/status-page/lib/utils";
-import { statusConfig } from "../../status-config";
 import type { StatusType, UptimeDay } from "../../types";
 
 interface UptimeBarProps {
+    label: string;
     days: UptimeDay[];
     className?: string;
     style?: "normal" | "length" | "signal";
-    toFixed?: number;
 }
 
 const statusColors: Record<StatusType, string> = {
@@ -45,63 +36,6 @@ const segmentColors = {
     maintenance: "bg-blue-500",
     unknown: "bg-status-unknown",
 };
-
-function SegmentTooltip({ day, toFixed }: { day: UptimeDay; toFixed: number }) {
-    const segs = calculateBarSegments(day);
-    const showUptimeSegment =
-        !isMaintenanceStatus(day.status) &&
-        segs.uptime > 0 &&
-        segs.uptime < 100;
-
-    return (
-        <div className="mt-1 space-y-0.5 border-t pt-1">
-            {showUptimeSegment && (
-                <div className="flex items-center gap-1.5 text-[10px]">
-                    <div className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                    <span className="text-muted-foreground">
-                        {segs.uptime.toFixed(toFixed)}% uptime
-                    </span>
-                </div>
-            )}
-            {segs.minor > 0 && (
-                <div className="flex items-center gap-1.5 text-[10px]">
-                    <div className="h-1.5 w-1.5 rounded-full bg-yellow-500" />
-                    <span className="text-muted-foreground">
-                        {segs.minor.toFixed(toFixed)}% minor issues
-                    </span>
-                </div>
-            )}
-            {segs.major > 0 && (
-                <div className="flex items-center gap-1.5 text-[10px]">
-                    <div className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-                    <span className="text-muted-foreground">
-                        {segs.major.toFixed(toFixed)}% major outage
-                    </span>
-                </div>
-            )}
-            {segs.critical > 0 && (
-                <div className="flex items-center gap-1.5 text-[10px]">
-                    <div className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                    <span className="text-muted-foreground">
-                        {segs.critical.toFixed(toFixed)}% critical outage
-                    </span>
-                </div>
-            )}
-            {segs.maintenance > 0 && (
-                <div className="flex items-center gap-1.5 text-[10px]">
-                    <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                    <span className="text-muted-foreground">Maintenance</span>
-                </div>
-            )}
-            {segs.unknown > 0 && (
-                <div className="flex items-center gap-1.5 text-[10px]">
-                    <div className="h-1.5 w-1.5 rounded-full bg-status-unknown" />
-                    <span className="text-muted-foreground">Unknown</span>
-                </div>
-            )}
-        </div>
-    );
-}
 
 function StackedBar({ segments }: { segments: BarSegments }) {
     const { uptime, minor, major, critical, maintenance, unknown } = segments;
@@ -167,28 +101,12 @@ function StackedBar({ segments }: { segments: BarSegments }) {
 }
 
 export function UptimeBar({
+    label,
     days,
     className,
     style = "normal",
-    toFixed = 2,
 }: UptimeBarProps) {
-    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-    const [tooltipPosition, setTooltipPosition] =
-        useState<ViewportTooltipPosition | null>(null);
     const segments = buildUptimeSegments(days);
-
-    const handleDayMouseEnter = (
-        index: number,
-        event: MouseEvent<HTMLDivElement>,
-    ) => {
-        setHoveredIndex(index);
-        setTooltipPosition(getViewportTooltipPosition(event.currentTarget));
-    };
-
-    const handleDayMouseLeave = () => {
-        setHoveredIndex(null);
-        setTooltipPosition(null);
-    };
 
     return (
         <div className={cn("relative w-full", className)}>
@@ -210,7 +128,7 @@ export function UptimeBar({
                                 <div
                                     key={`${segment.start}-${segment.status}`}
                                     className={cn(
-                                        "relative h-1.5 rounded-full transition-opacity",
+                                        "relative h-1.5 rounded-full",
                                         statusColors[segment.status],
                                     )}
                                     style={{
@@ -219,177 +137,54 @@ export function UptimeBar({
                                 />
                             ))}
                         </div>
-                        <div
-                            className="absolute inset-x-0 -top-3 grid h-8 gap-x-[2px]"
-                            style={{
-                                gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
-                            }}
+                        <UptimeDayTrigger
+                            label={label}
+                            days={days}
+                            className="absolute inset-x-0 -top-3 h-8"
                         >
-                            {days.map((day, index) => (
-                                // biome-ignore lint/a11y/noStaticElementInteractions: hover-only tooltip target
-                                <div
-                                    key={day.date}
-                                    className="relative h-full"
-                                    onMouseEnter={(event) =>
-                                        handleDayMouseEnter(index, event)
-                                    }
-                                    onMouseLeave={handleDayMouseLeave}
-                                >
-                                    {hoveredIndex === index ? (
-                                        <div className="pointer-events-none absolute inset-x-0 top-3 bottom-0">
-                                            <div className="h-1.5 w-full rounded-full bg-black/16 dark:bg-card/18" />
-                                        </div>
-                                    ) : null}
-
-                                    {hoveredIndex === index &&
-                                    tooltipPosition ? (
-                                        <ViewportTooltip
-                                            position={tooltipPosition}
-                                        >
-                                            <div className="fade-in zoom-in-95 relative max-w-64 animate-in rounded-lg border border-border bg-popover px-2.5 py-1.5 shadow-lg transition-[opacity,transform] duration-200">
-                                                <div className="font-semibold text-popover-foreground text-xs">
-                                                    {day.annotation ||
-                                                        statusConfig[day.status]
-                                                            .label}
-                                                </div>
-                                                <div className="text-[10px] text-muted-foreground">
-                                                    {new Date(
-                                                        day.date,
-                                                    ).toLocaleDateString(
-                                                        "en-US",
-                                                        {
-                                                            month: "short",
-                                                            day: "numeric",
-                                                            timeZone: "UTC",
-                                                            hour12: false,
-                                                        },
-                                                    )}{" "}
-                                                    UTC
-                                                </div>
-                                                {isMaintenanceStatus(
-                                                    day.status,
-                                                ) ? (
-                                                    <div className="text-[10px] text-muted-foreground">
-                                                        {formatMaintenanceDuration(
-                                                            day,
-                                                        )}
-                                                    </div>
-                                                ) : day.duration ? (
-                                                    <div className="text-[10px] text-muted-foreground">
-                                                        {day.duration}
-                                                    </div>
-                                                ) : (
-                                                    day.status !== "unknown" &&
-                                                    day.downtimeMs !==
-                                                        undefined &&
-                                                    day.downtimeMs > 0 && (
-                                                        <div className="text-[10px] text-muted-foreground">
-                                                            {formatDowntime(
-                                                                day.downtimeMs,
-                                                            )}
-                                                        </div>
-                                                    )
-                                                )}
-
-                                                <div className="absolute top-full left-1/2 -ml-2 h-0 w-0 border-8 border-transparent border-t-popover" />
-                                            </div>
-                                        </ViewportTooltip>
-                                    ) : null}
-                                </div>
-                            ))}
-                        </div>
+                            {(activeIndex) =>
+                                activeIndex === null ? null : (
+                                    <div
+                                        className="pointer-events-none absolute top-3 h-1.5 rounded-full bg-black/16 dark:bg-card/18"
+                                        style={{
+                                            left: `${(activeIndex / days.length) * 100}%`,
+                                            width: `${100 / days.length}%`,
+                                        }}
+                                    />
+                                )
+                            }
+                        </UptimeDayTrigger>
                     </div>
                 </>
             ) : (
-                <div className="flex h-9 w-full gap-px">
-                    {days.map((day, index) => (
-                        // biome-ignore lint/a11y/noStaticElementInteractions: hover-only tooltip target
-                        <div
-                            key={day.date}
-                            className="group relative flex-1"
-                            onMouseEnter={(event) =>
-                                handleDayMouseEnter(index, event)
-                            }
-                            onMouseLeave={handleDayMouseLeave}
-                        >
-                            {style === "length" ? (
-                                <div
-                                    className={cn(
-                                        "h-full w-full transition-opacity hover:opacity-80",
-                                        index === 0 && "rounded-l-md",
-                                        index === days.length - 1 &&
-                                            "rounded-r-md",
-                                    )}
-                                >
+                <UptimeDayTrigger
+                    label={label}
+                    days={days}
+                    className="flex h-9 w-full gap-px"
+                >
+                    {(activeIndex) =>
+                        days.map((day, index) => (
+                            <div
+                                key={day.date}
+                                className={cn(
+                                    "h-full flex-1 overflow-hidden transition-opacity first:rounded-l-md last:rounded-r-md",
+                                    style === "normal" &&
+                                        statusColors[day.status],
+                                    activeIndex !== null &&
+                                        activeIndex !== index &&
+                                        "opacity-60",
+                                )}
+                            >
+                                {style === "length" ? (
                                     <StackedBar
                                         segments={calculateBarSegments(day)}
                                     />
-                                </div>
-                            ) : (
-                                <div
-                                    className={cn(
-                                        "h-full w-full transition-opacity hover:opacity-80",
-                                        statusColors[day.status],
-                                        index === 0 && "rounded-l-md",
-                                        index === days.length - 1 &&
-                                            "rounded-r-md",
-                                    )}
-                                />
-                            )}
-
-                            {hoveredIndex === index && tooltipPosition && (
-                                <ViewportTooltip position={tooltipPosition}>
-                                    <div className="fade-in zoom-in-95 relative max-w-64 animate-in rounded-lg border border-border bg-popover px-2.5 py-1.5 shadow-lg transition-[opacity,transform] duration-200">
-                                        <div className="font-semibold text-popover-foreground text-xs">
-                                            {day.annotation ||
-                                                statusConfig[day.status].label}
-                                        </div>
-                                        <div className="text-[10px] text-muted-foreground">
-                                            {new Date(
-                                                day.date,
-                                            ).toLocaleDateString("en-US", {
-                                                month: "short",
-                                                day: "numeric",
-                                                timeZone: "UTC",
-                                                hour12: false,
-                                            })}{" "}
-                                            UTC
-                                        </div>
-                                        {style === "length" && (
-                                            <SegmentTooltip
-                                                day={day}
-                                                toFixed={toFixed}
-                                            />
-                                        )}
-                                        {isMaintenanceStatus(day.status) ? (
-                                            <div className="text-[10px] text-muted-foreground">
-                                                {formatMaintenanceDuration(day)}
-                                            </div>
-                                        ) : day.duration ? (
-                                            <div className="text-[10px] text-muted-foreground">
-                                                {day.duration}
-                                            </div>
-                                        ) : (
-                                            day.status !== "unknown" &&
-                                            day.downtimeMs !== undefined &&
-                                            day.downtimeMs > 0 && (
-                                                <div className="text-[10px] text-muted-foreground">
-                                                    {formatDowntime(
-                                                        day.downtimeMs,
-                                                    )}
-                                                </div>
-                                            )
-                                        )}
-
-                                        <div className="absolute top-full left-1/2 -ml-2 h-0 w-0 border-8 border-transparent border-t-popover" />
-                                    </div>
-                                </ViewportTooltip>
-                            )}
-                        </div>
-                    ))}
-                </div>
+                                ) : null}
+                            </div>
+                        ))
+                    }
+                </UptimeDayTrigger>
             )}
-
             {style !== "signal" ? (
                 <div className="mt-2 flex select-none justify-between text-muted-foreground text-xs">
                     <span>{days.length} days ago</span>
