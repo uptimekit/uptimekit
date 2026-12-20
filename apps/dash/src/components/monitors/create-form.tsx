@@ -110,7 +110,7 @@ const baseSchema = withMonitorTimingRelations(
         notificationIds: z.array(z.string()).default([]),
         incidentPendingDuration: z.coerce.number().default(0),
         incidentRecoveryDuration: z.coerce.number().default(0),
-        publishIncidentToStatusPage: z.boolean().default(false),
+        publishIncidentToStatusPage: z.boolean().default(true),
         workerIds: z.array(z.string()),
     }),
 );
@@ -1238,7 +1238,7 @@ function useCreateMonitorFormModel({
             incidentPendingDuration: defaults.incidentPendingDuration || 0,
             incidentRecoveryDuration: defaults.incidentRecoveryDuration || 0,
             publishIncidentToStatusPage:
-                defaults.publishIncidentToStatusPage ?? false,
+                defaults.publishIncidentToStatusPage ?? true,
             workerIds: defaults.workerIds || [],
             method: defaults.method || "GET",
             url: defaults.url || "",
