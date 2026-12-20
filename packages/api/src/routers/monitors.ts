@@ -1014,7 +1014,7 @@ export const monitorsRouter = {
                     notificationIds: z.array(z.string()).optional(),
                     incidentPendingDuration: z.number().min(0).default(0),
                     incidentRecoveryDuration: z.number().min(0).default(0),
-                    publishIncidentToStatusPage: z.boolean().default(false),
+                    publishIncidentToStatusPage: z.boolean().default(true),
                 }),
             ).refine(hasRequiredWorkers, {
                 message: "At least one worker must be selected.",
