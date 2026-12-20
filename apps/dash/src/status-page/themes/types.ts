@@ -1,3 +1,4 @@
+import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
 import type {
     StatusPageBarStyle,
     StatusPageThemeId,
@@ -18,6 +19,19 @@ export type StatusType =
     | "maintenance_completed"
     | "unknown";
 
+export interface UptimeDayEvent {
+    id: string;
+    title: string;
+    status: StatusType;
+    link: string;
+    // Clipped to the day.
+    startMs: number;
+    endMs: number;
+    ongoing: boolean;
+    // The parts to draw: an incident leaves out its monitor's maintenance.
+    impactRanges: TimeRange[];
+}
+
 // Uptime Day Definition
 export interface UptimeDay {
     date: string;
@@ -29,6 +43,9 @@ export interface UptimeDay {
     annotation?: string;
     duration?: string;
     incidentLink?: string;
+    events?: UptimeDayEvent[];
+    // Set on the current day, whose remaining hours have not happened yet.
+    observedUntilMs?: number;
 }
 
 export interface StatusPageDesign {

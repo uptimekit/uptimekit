@@ -1,3 +1,4 @@
+import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
 import type { StatusType, UptimeDay } from "@/status-page/themes/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,9 +18,7 @@ export interface BarSegments {
     unknown: number;
 }
 
-export function formatDowntime(ms: number): string {
-    if (ms <= 0) return "No downtime";
-
+export function formatDuration(ms: number): string {
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
     const hours = Math.floor(minutes / 60);
@@ -27,18 +26,35 @@ export function formatDowntime(ms: number): string {
     if (hours > 0) {
         const remainingMinutes = minutes % 60;
         return remainingMinutes > 0
-            ? `${hours}h ${remainingMinutes}m down`
-            : `${hours}h down`;
+            ? `${hours}h ${remainingMinutes}m`
+            : `${hours}h`;
     }
-
     if (minutes > 0) {
-        const remainingSeconds = seconds % 60;
-        return remainingSeconds > 0
-            ? `${minutes}m ${remainingSeconds}s down`
-            : `${minutes}m down`;
+        return `${minutes}m`;
     }
+    return `${seconds}s`;
+}
 
-    return `${seconds}s down`;
+export function getDayWindow(date: string): TimeRange {
+    const startMs = new Date(date).setUTCHours(0, 0, 0, 0);
+    return { startMs, endMs: startMs + DAY_MS };
+}
+
+export function formatClockTime(ms: number): string {
+    return new Date(ms).toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "UTC",
+    });
+}
+
+export function formatLongDate(date: string): string {
+    return new Date(date).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+    });
 }
 
 export function formatTooltipDate(dateString: string): string {
@@ -74,12 +90,6 @@ export function parseDuration(duration: string | undefined): number {
 
 export function isMaintenanceStatus(status: StatusType): boolean {
     return status === "maintenance" || status === "maintenance_scheduled";
-}
-
-export function formatMaintenanceDuration(day: UptimeDay): string {
-    const maintenanceMs = day.maintenanceMs ?? parseDuration(day.duration);
-    if (maintenanceMs <= 0) return "Maintenance excluded from uptime";
-    return `${formatDowntime(maintenanceMs).replace(/ down$/, "")} maintenance`;
 }
 
 export function buildUptimeSegments(days: UptimeDay[]): UptimeSegment[] {
@@ -146,14 +156,14 @@ export function calculateBarSegments(day: UptimeDay): BarSegments {
     return segments;
 }
 
-export interface DayEvent {
+interface DayEvent {
     id: string;
     startedAt: Date | string;
 }
 
 // The event that started last, whether it is an outage or a maintenance.
-export function getNewestEvent(events: DayEvent[]): DayEvent | undefined {
-    let newest: DayEvent | undefined;
+export function getNewestEvent<T extends DayEvent>(events: T[]): T | undefined {
+    let newest: T | undefined;
     for (const event of events) {
         if (!newest || new Date(event.startedAt) > new Date(newest.startedAt)) {
             newest = event;

@@ -28,7 +28,10 @@ function MonitorCard({
     const [isExpanded, setIsExpanded] = useState(true);
 
     return (
-        <div className="signal-monitor-card overflow-hidden rounded-t-xl rounded-b-[20px]">
+        <div
+            data-uptime-surface=""
+            className="signal-monitor-card overflow-hidden rounded-t-xl rounded-b-[20px]"
+        >
             <button
                 type="button"
                 onClick={() =>
@@ -87,6 +90,7 @@ function MonitorCard({
             </button>
 
             <div
+                inert={!isExpanded}
                 className={cn(
                     "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
                     isExpanded
@@ -103,9 +107,9 @@ function MonitorCard({
                     <div className="px-6 pt-5 pb-6">
                         {monitor.displayStyle !== "status" && (
                             <UptimeBar
+                                label={monitor.name}
                                 days={monitor.history}
                                 style="signal"
-                                toFixed={toFixed}
                             />
                         )}
                     </div>
@@ -213,8 +217,15 @@ function MonitorGroupSection({
                     )}
                 >
                     {group.group && groupHistory.length > 0 ? (
-                        <div className="pt-5 pr-4 pb-6 pl-[52px] min-[600px]:pr-6 min-[600px]:pl-[68px]">
-                            <UptimeBar days={groupHistory} style="signal" />
+                        <div
+                            data-uptime-surface=""
+                            className="pt-5 pr-4 pb-6 pl-[52px] min-[600px]:pr-6 min-[600px]:pl-[68px]"
+                        >
+                            <UptimeBar
+                                label={group.group.name}
+                                days={groupHistory}
+                                style="signal"
+                            />
                         </div>
                     ) : null}
                     <div

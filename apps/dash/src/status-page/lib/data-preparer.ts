@@ -1,4 +1,5 @@
 import {
+    clampRange,
     mergeRanges,
     subtractRanges,
     sumRanges,
@@ -10,6 +11,7 @@ import type {
     StatusPageData,
     StatusType,
     UptimeDay,
+    UptimeDayEvent,
 } from "@/status-page/themes/types";
 
 import {
@@ -29,7 +31,7 @@ import {
 } from "./status-page-config";
 import { calculateAggregateStatus } from "./status-utils";
 import { createTtlCache } from "./ttl-cache";
-import { type DayEvent, getNewestEvent } from "./uptime";
+import { formatDuration, getDayWindow, getNewestEvent } from "./uptime";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -83,39 +85,19 @@ function buildOperationalHistory(days = 90, endDate?: string): UptimeDay[] {
     return result;
 }
 
-function formatDuration(ms: number): string {
-    const seconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-
-    if (hours > 0) {
-        return `${hours}h ${minutes % 60}m`;
-    }
-    if (minutes > 0) {
-        return `${minutes}m`;
-    }
-    return `${seconds}s`;
-}
-
 function getOverlapRange(
     startAt: Date | string,
     endAt: Date | string | null | undefined,
-    dayStart: Date,
-    dayEnd: Date,
+    dayWindow: TimeRange,
+    nowMs: number,
 ): TimeRange | null {
-    const startMs = new Date(startAt).getTime();
-    const endMs = endAt ? new Date(endAt).getTime() : Date.now();
-    const overlapStartMs = Math.max(startMs, dayStart.getTime());
-    const overlapEndMs = Math.min(endMs, dayEnd.getTime());
-
-    if (overlapEndMs <= overlapStartMs) {
-        return null;
-    }
-
-    return {
-        startMs: overlapStartMs,
-        endMs: overlapEndMs,
-    };
+    return clampRange(
+        {
+            startMs: new Date(startAt).getTime(),
+            endMs: endAt ? new Date(endAt).getTime() : nowMs,
+        },
+        dayWindow,
+    );
 }
 
 function getIncidentStatus(severity: string): StatusType {
@@ -259,6 +241,7 @@ export async function prepareStatusPageData(
             new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
     );
 
+    const nowMs = Date.now();
     const monitorsData = await Promise.all(
         pageConfig.monitors.map(async (pm) => {
             let currentStatus: StatusType = "operational";
@@ -304,10 +287,8 @@ export async function prepareStatusPageData(
             let history = buildOperationalHistory(barDays);
 
             history = history.map((day) => {
-                const dayStart = new Date(day.date);
-                dayStart.setUTCHours(0, 0, 0, 0);
-                const dayEnd = new Date(day.date);
-                dayEnd.setUTCHours(23, 59, 59, 999);
+                const dayWindow = getDayWindow(day.date);
+                const isToday = nowMs < dayWindow.endMs;
 
                 const maintenanceItems = events.maintenances.flatMap((m) => {
                     const affectsMonitor = m.monitors.some(
@@ -318,8 +299,8 @@ export async function prepareStatusPageData(
                     const range = getOverlapRange(
                         m.startAt,
                         m.endAt,
-                        dayStart,
-                        dayEnd,
+                        dayWindow,
+                        nowMs,
                     );
 
                     return range
@@ -329,6 +310,7 @@ export async function prepareStatusPageData(
                                   title: m.title,
                                   id: m.id,
                                   startedAt: m.startAt,
+                                  endAt: m.endAt,
                               },
                           ]
                         : [];
@@ -341,7 +323,18 @@ export async function prepareStatusPageData(
                 const monitoredMs = Math.max(0, DAY_MS - maintenanceMs);
                 const reportRanges: TimeRange[] = [];
                 const reportsOutsideMaintenance: typeof events.reports = [];
-                const dayEvents: DayEvent[] = [...maintenanceItems];
+                const dayEvents: (UptimeDayEvent & {
+                    startedAt: Date | string;
+                })[] = maintenanceItems.map((item) => ({
+                    ...item.range,
+                    id: item.id,
+                    title: item.title,
+                    status: "maintenance",
+                    link: buildPath(`/incidents/${item.id}`, routeSlug),
+                    ongoing: isToday && !item.endAt,
+                    impactRanges: [item.range],
+                    startedAt: item.startedAt,
+                }));
 
                 for (const r of events.reports) {
                     const affectsMonitor = r.affectedMonitors.some(
@@ -352,16 +345,25 @@ export async function prepareStatusPageData(
                     const range = getOverlapRange(
                         r.startedAt,
                         r.endedAt,
-                        dayStart,
-                        dayEnd,
+                        dayWindow,
+                        nowMs,
                     );
                     if (!range) continue;
-                    dayEvents.push(r);
 
                     const rangesOutsideMaintenance = subtractRanges(
                         [range],
                         mergedMaintenanceRanges,
                     );
+                    dayEvents.push({
+                        ...range,
+                        id: r.id,
+                        title: r.title,
+                        status: getIncidentStatus(r.severity),
+                        link: buildPath(`/incidents/${r.id}`, routeSlug),
+                        ongoing: isToday && !r.endedAt,
+                        impactRanges: rangesOutsideMaintenance,
+                        startedAt: r.startedAt,
+                    });
                     if (rangesOutsideMaintenance.length === 0) continue;
 
                     reportRanges.push(...rangesOutsideMaintenance);
@@ -381,9 +383,14 @@ export async function prepareStatusPageData(
                           )
                         : 100;
                 const newestEvent = getNewestEvent(dayEvents);
-                const incidentLink = newestEvent
-                    ? buildPath(`/incidents/${newestEvent.id}`, routeSlug)
-                    : undefined;
+                const incidentLink = newestEvent?.link;
+                const details = {
+                    ...day,
+                    observedUntilMs: isToday ? nowMs : undefined,
+                    events: dayEvents
+                        .map(({ startedAt: _, ...event }) => event)
+                        .sort((a, b) => a.startMs - b.startMs),
+                };
 
                 if (totalIncidentMs > 0) {
                     const annotation = Array.from(
@@ -395,7 +402,7 @@ export async function prepareStatusPageData(
                     ).join("\n");
 
                     return {
-                        ...day,
+                        ...details,
                         status: getWorstIncidentStatus(
                             reportsOutsideMaintenance,
                         ),
@@ -419,7 +426,7 @@ export async function prepareStatusPageData(
                     ).join("\n");
 
                     return {
-                        ...day,
+                        ...details,
                         status: "maintenance" as const,
                         uptime: 100,
                         annotation,
@@ -430,7 +437,7 @@ export async function prepareStatusPageData(
                     };
                 }
 
-                return day;
+                return details;
             });
 
             const totalMonitoredMs = history.reduce(

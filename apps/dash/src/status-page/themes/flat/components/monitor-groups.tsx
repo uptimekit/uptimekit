@@ -42,7 +42,10 @@ const MonitorGroupItem = ({
     const statusText = getSectionStatusText(groupStatus, group.monitors.length);
 
     return (
-        <div className="rounded-xl border border-border bg-card">
+        <div
+            data-uptime-surface=""
+            className="rounded-xl border border-border bg-card"
+        >
             {group.group && isCollapsible ? (
                 <button
                     type="button"
@@ -86,6 +89,7 @@ const MonitorGroupItem = ({
                 </div>
             ) : null}
             <div
+                inert={!isExpanded}
                 className={cn(
                     "grid transition-[grid-template-rows,opacity] duration-300 ease-in-out",
                     isExpanded
