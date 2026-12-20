@@ -8,15 +8,19 @@ const HOUR_MS = 60 * 60 * 1000;
 const dayStart = Date.parse("2026-11-24T00:00:00Z");
 
 function event(overrides: Partial<UptimeDayEvent>): UptimeDayEvent {
-    return {
+    const item = {
         id: "incident",
         title: "Queue backlog",
-        status: "partial_outage",
+        status: "partial_outage" as const,
         link: "/incidents/incident",
         startMs: dayStart + 6 * HOUR_MS,
         endMs: dayStart + 12 * HOUR_MS,
         ongoing: false,
         ...overrides,
+    };
+    return {
+        impactRanges: [{ startMs: item.startMs, endMs: item.endMs }],
+        ...item,
     };
 }
 
@@ -54,6 +58,37 @@ describe("UptimeDayPanel", () => {
 
         expect(html).toContain("No downtime reported");
         expect(html).toContain("width:50%");
+    });
+
+    it("does not draw maintenance planned for later today", () => {
+        const planned = {
+            startMs: dayStart + 18 * HOUR_MS,
+            endMs: dayStart + 24 * HOUR_MS,
+        };
+        const html = render({
+            observedUntilMs: dayStart + 12 * HOUR_MS,
+            events: [event({ ...planned, status: "maintenance" })],
+        });
+
+        expect(html).toContain("6:00 PM – 12:00 AM UTC");
+        expect(html).not.toContain("left:75%");
+    });
+
+    it("draws an incident only where its monitor was not in maintenance", () => {
+        const html = render({
+            events: [
+                event({
+                    impactRanges: [
+                        {
+                            startMs: dayStart + 6 * HOUR_MS,
+                            endMs: dayStart + 9 * HOUR_MS,
+                        },
+                    ],
+                }),
+            ],
+        });
+
+        expect(html).toContain("left:25%;width:12.5%");
     });
 
     it("shows an open incident as ongoing", () => {

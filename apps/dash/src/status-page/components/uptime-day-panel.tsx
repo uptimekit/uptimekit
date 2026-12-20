@@ -1,6 +1,7 @@
 "use client";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { clampRange } from "@uptimekit/api/lib/time-ranges";
 import { type PointerEvent, useState } from "react";
 import {
     formatClockTime,
@@ -16,12 +17,13 @@ import type {
     UptimeDayEvent,
 } from "@/status-page/themes/types";
 
-// Later entries draw on top; maintenance wins because it excludes downtime.
+// Later entries draw on top. Incidents go over maintenance because their ranges
+// already leave out maintenance on the same monitor.
 const LAYER_ORDER: StatusType[] = [
+    "maintenance",
     "degraded",
     "partial_outage",
     "major_outage",
-    "maintenance",
 ];
 
 // Past this point the time label would run off the right edge.
@@ -107,16 +109,25 @@ export function UptimeDayPanel({
         ((ms - startMs) / (endMs - startMs)) * 100;
 
     const events = day.events ?? [];
-    const layers = [...events].sort(
-        (a, b) => LAYER_ORDER.indexOf(a.status) - LAYER_ORDER.indexOf(b.status),
-    );
+    const observed = { startMs, endMs: day.observedUntilMs ?? endMs };
+    const layers = [...events]
+        .sort(
+            (a, b) =>
+                LAYER_ORDER.indexOf(a.status) - LAYER_ORDER.indexOf(b.status),
+        )
+        .flatMap((event) =>
+            event.impactRanges.flatMap((range) => {
+                const visible = clampRange(range, observed);
+                return visible ? [{ event, ...visible }] : [];
+            }),
+        );
     const highlighted =
         cursorMs === null
             ? undefined
             : layers.findLast(
-                  (event) =>
-                      cursorMs >= event.startMs && cursorMs < event.endMs,
-              );
+                  (layer) =>
+                      cursorMs >= layer.startMs && cursorMs < layer.endMs,
+              )?.event;
     const baseStatus = events.length > 0 ? "operational" : day.status;
 
     const handleScrub = (event: PointerEvent<HTMLDivElement>) => {
@@ -183,19 +194,19 @@ export function UptimeDayPanel({
                             statusConfig[baseStatus].bgColor,
                         )}
                         style={{
-                            width: `${toPercent(day.observedUntilMs ?? endMs)}%`,
+                            width: `${toPercent(observed.endMs)}%`,
                         }}
                     />
-                    {layers.map((event) => (
+                    {layers.map(({ event, ...range }) => (
                         <div
-                            key={event.id}
+                            key={`${event.id}-${range.startMs}`}
                             className={cn(
                                 "absolute inset-y-0 min-w-[3px]",
                                 statusConfig[event.status].bgColor,
                             )}
                             style={{
-                                left: `${toPercent(event.startMs)}%`,
-                                width: `${toPercent(event.endMs) - toPercent(event.startMs)}%`,
+                                left: `${toPercent(range.startMs)}%`,
+                                width: `${toPercent(range.endMs) - toPercent(range.startMs)}%`,
                             }}
                         />
                     ))}

@@ -1,3 +1,4 @@
+import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
 import type {
     StatusPageBarStyle,
     StatusPageThemeId,
@@ -27,6 +28,8 @@ export interface UptimeDayEvent {
     startMs: number;
     endMs: number;
     ongoing: boolean;
+    // The parts to draw: an incident leaves out its monitor's maintenance.
+    impactRanges: TimeRange[];
 }
 
 // Uptime Day Definition

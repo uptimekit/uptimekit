@@ -332,6 +332,7 @@ export async function prepareStatusPageData(
                     status: "maintenance",
                     link: buildPath(`/incidents/${item.id}`, routeSlug),
                     ongoing: isToday && !item.endAt,
+                    impactRanges: [item.range],
                     startedAt: item.startedAt,
                 }));
 
@@ -348,6 +349,11 @@ export async function prepareStatusPageData(
                         nowMs,
                     );
                     if (!range) continue;
+
+                    const rangesOutsideMaintenance = subtractRanges(
+                        [range],
+                        mergedMaintenanceRanges,
+                    );
                     dayEvents.push({
                         ...range,
                         id: r.id,
@@ -355,13 +361,9 @@ export async function prepareStatusPageData(
                         status: getIncidentStatus(r.severity),
                         link: buildPath(`/incidents/${r.id}`, routeSlug),
                         ongoing: isToday && !r.endedAt,
+                        impactRanges: rangesOutsideMaintenance,
                         startedAt: r.startedAt,
                     });
-
-                    const rangesOutsideMaintenance = subtractRanges(
-                        [range],
-                        mergedMaintenanceRanges,
-                    );
                     if (rangesOutsideMaintenance.length === 0) continue;
 
                     reportRanges.push(...rangesOutsideMaintenance);

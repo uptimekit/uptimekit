@@ -1,9 +1,5 @@
-import { subtractRanges, type TimeRange } from "@uptimekit/api/lib/time-ranges";
-import type {
-    StatusType,
-    UptimeDay,
-    UptimeDayEvent,
-} from "@/status-page/themes/types";
+import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
+import type { StatusType, UptimeDay } from "@/status-page/themes/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -59,14 +55,6 @@ export function formatLongDate(date: string): string {
         year: "numeric",
         timeZone: "UTC",
     });
-}
-
-/** Incident time for one monitor's day, without the parts under maintenance. */
-export function getDowntimeRanges(events: UptimeDayEvent[]): TimeRange[] {
-    return subtractRanges(
-        events.filter((event) => !isMaintenanceStatus(event.status)),
-        events.filter((event) => isMaintenanceStatus(event.status)),
-    );
 }
 
 export function formatTooltipDate(dateString: string): string {

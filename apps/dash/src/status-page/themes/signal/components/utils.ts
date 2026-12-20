@@ -5,12 +5,28 @@ import {
     getEventStatus,
     getIncidentStatus,
 } from "@/status-page/lib/status-event";
-import {
-    getDowntimeRanges,
-    isMaintenanceStatus,
-} from "@/status-page/lib/uptime";
+import { isMaintenanceStatus } from "@/status-page/lib/uptime";
 import { calculateAggregateStatus } from "../../../lib/status-utils";
-import type { Monitor, UptimeDay } from "../../types";
+import type { Monitor, UptimeDay, UptimeDayEvent } from "../../types";
+
+/** One incident can hit several monitors; list it once with its whole impact. */
+function mergeSharedEvents(events: UptimeDayEvent[]): UptimeDayEvent[] {
+    const merged = new Map<string, UptimeDayEvent>();
+    for (const event of events) {
+        const impactRanges = merged.get(event.id)?.impactRanges ?? [];
+        merged.set(event.id, {
+            ...event,
+            impactRanges: mergeRanges([...impactRanges, ...event.impactRanges]),
+        });
+    }
+    return [...merged.values()].sort((a, b) => a.startMs - b.startMs);
+}
+
+function sumImpact(events: UptimeDayEvent[]): number {
+    return sumRanges(
+        mergeRanges(events.flatMap((event) => event.impactRanges)),
+    );
+}
 
 export function getGroupHistory(monitors: Monitor[]): UptimeDay[] {
     return (monitors[0]?.history ?? []).map((day, index) => {
@@ -18,29 +34,22 @@ export function getGroupHistory(monitors: Monitor[]): UptimeDay[] {
             .map((monitor) => monitor.history[index])
             .filter((item): item is UptimeDay => item?.date === day.date);
 
-        const events = days.flatMap((item) => item.events ?? []);
+        const events = mergeSharedEvents(
+            days.flatMap((item) => item.events ?? []),
+        );
 
         return {
             date: day.date,
             observedUntilMs: day.observedUntilMs,
             status: calculateAggregateStatus(days.map((item) => item.status)),
             uptime: Math.min(...days.map((item) => item.uptime)),
-            // One incident can hit several monitors; count its time once.
-            downtimeMs: sumRanges(
-                mergeRanges(
-                    days.flatMap((item) =>
-                        getDowntimeRanges(item.events ?? []),
-                    ),
-                ),
+            downtimeMs: sumImpact(
+                events.filter((event) => !isMaintenanceStatus(event.status)),
             ),
-            maintenanceMs: sumRanges(
-                mergeRanges(
-                    events.filter((event) => isMaintenanceStatus(event.status)),
-                ),
+            maintenanceMs: sumImpact(
+                events.filter((event) => isMaintenanceStatus(event.status)),
             ),
-            events: [
-                ...new Map(events.map((event) => [event.id, event])).values(),
-            ].sort((a, b) => a.startMs - b.startMs),
+            events,
         };
     });
 }
