@@ -48,6 +48,24 @@ To connect a worker instance to your UptimeKit dashboard, you need to first crea
   </Step>
 </Steps>
 
+## Offline Worker Alerts
+
+The dashboard tracks each worker's heartbeat. A worker that has not sent a heartbeat for 5 minutes is shown as offline:
+
+- Admins see a banner at the top of the dashboard and the admin panel listing the offline workers, with a **View workers** link.
+- Monitors whose assigned workers have all stopped reporting show as pending, with a note that those workers have not reported recently, instead of keeping their last status.
+
+When an active worker stays offline for more than 15 minutes, UptimeKit sends one alert for it. It alerts again only after the worker reconnects and goes offline again. The alert is sent to:
+
+- **Admin email**: every admin user, when `EMAIL_PROVIDER` is set to `resend` or `smtp` in the dashboard's environment.
+- **Notification channel**: one integration you choose, such as Slack, Discord, Telegram or a webhook.
+
+To choose the notification channel, open **System Settings** in the Admin Dashboard and select an integration under **Worker Offline Notification Channel**. The list shows every active notification integration across all organizations. Keep **None (Admin email only)** to rely on email alone.
+
+<Info>
+  If neither email nor a notification channel is configured, UptimeKit doesn't send offline worker alerts.
+</Info>
+
 ## Next Steps
 
 With the API Key generated, you are ready to launch your worker.
