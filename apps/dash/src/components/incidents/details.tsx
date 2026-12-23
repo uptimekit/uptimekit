@@ -172,14 +172,15 @@ function IncidentHeader({
                         Acknowledge
                     </Button>
                 )}
-                {!isResolved && (
+                {/* A window past its planned end is over, but closing it tells subscribers. */}
+                {!incident.endedAt && (
                     <Button
                         variant="outline"
                         onClick={() => resolve.mutate({ id })}
                         disabled={resolve.isPending}
                     >
                         <FontAwesomeIcon icon={faCircleCheck} />
-                        Resolve
+                        {isResolved ? "Close" : "Resolve"}
                     </Button>
                 )}
                 <Button variant="outline" onClick={() => setEditOpen(true)}>

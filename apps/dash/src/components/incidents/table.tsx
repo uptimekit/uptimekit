@@ -263,9 +263,9 @@ function useIncidentsTableModel() {
     const { selectedOpenIds, selectedUnacknowledgedOpenIds } =
         selectedIncidents.reduce(
             (result, incident) => {
-                if (!isIncidentOver(incident)) {
+                if (!incident.endedAt) {
                     result.selectedOpenIds.push(incident.id);
-                    if (!incident.acknowledgedAt) {
+                    if (!isIncidentOver(incident) && !incident.acknowledgedAt) {
                         result.selectedUnacknowledgedOpenIds.push(incident.id);
                     }
                 }
@@ -1234,7 +1234,7 @@ function IncidentTableRow({
                                     Acknowledge
                                 </DropdownMenuItem>
                             )}
-                        {!isIncidentOver(incident) && (
+                        {!incident.endedAt && (
                             <DropdownMenuItem
                                 disabled={bulkIncidentAction.isPending}
                                 onSelect={() => {
@@ -1245,7 +1245,7 @@ function IncidentTableRow({
                                     icon={faCircleCheck}
                                     className="h-4 w-4"
                                 />
-                                Resolve
+                                {isIncidentOver(incident) ? "Close" : "Resolve"}
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />

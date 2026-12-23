@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { getMaintenanceStatus } from "./maintenance-status";
+import { getClosingTime, getMaintenanceStatus } from "./maintenance-status";
 
 const now = new Date("2026-10-20T19:00:00Z");
+
+describe("getClosingTime", () => {
+    it("uses the planned end only for maintenance that is past it", () => {
+        const past = new Date("2026-10-20T18:00:00Z");
+        const future = new Date("2026-10-20T21:00:00Z");
+        const close = (severity: string, plannedEndAt: Date | null) =>
+            getClosingTime({ severity, plannedEndAt }, now);
+
+        expect(close("maintenance", past)).toBe(past);
+        expect(close("maintenance", future)).toBe(now);
+        expect(close("maintenance", null)).toBe(now);
+        expect(close("major", past)).toBe(now);
+    });
+});
 
 describe("getMaintenanceStatus", () => {
     it("is scheduled before the window starts", () => {

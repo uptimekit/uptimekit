@@ -13,6 +13,7 @@ import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
 import { getAuditUserId } from "../lib/audit-user";
 import { publishAppEvent } from "../lib/events";
+import { getClosingTime } from "../lib/maintenance-status";
 import { processPendingNotifications } from "../pkg/notifications";
 
 const incidentTimestampSchema = z.coerce.date();
@@ -871,12 +872,14 @@ export const incidentsRouter = {
                 return { success: true, message: "Already resolved" };
             }
 
+            const endedAt = getClosingTime(existing, now);
+
             await db.transaction(async (tx) => {
                 await tx
                     .update(incident)
                     .set({
                         status: "resolved",
-                        endedAt: now,
+                        endedAt,
                         resolvedAt: now,
                         updatedAt: now,
                     })
@@ -900,7 +903,7 @@ export const incidentsRouter = {
                         description: existing.description,
                         severity: existing.severity as any,
                         startedAt: existing.startedAt.toISOString(),
-                        resolvedAt: now.toISOString(),
+                        resolvedAt: endedAt.toISOString(),
                     },
                     { tx },
                 );
