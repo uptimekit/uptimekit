@@ -186,7 +186,7 @@ export function UptimeDayTrigger({
                         };
                     }}
                     side="bottom"
-                    // Clears the outline of the open day.
+                    // Clears the days that grow around the pointer.
                     sideOffset={6}
                     collisionPadding={0}
                     className="z-50 w-(--anchor-width)"
