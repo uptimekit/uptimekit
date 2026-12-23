@@ -1,4 +1,8 @@
-import { getDayWindow } from "@/status-page/lib/uptime";
+import {
+    getAverageUptime,
+    getDayWindow,
+    getMonitoredMs,
+} from "@/status-page/lib/uptime";
 import type {
     Incident,
     Maintenance,
@@ -29,7 +33,9 @@ function buildHistory(
         const date = new Date(now.getTime() - (days - 1 - index) * DAY_MS)
             .toISOString()
             .slice(0, 10);
-        const { startMs, endMs } = getDayWindow(date);
+        const dayWindow = getDayWindow(date);
+        const { startMs, endMs } = dayWindow;
+        const monitoredMs = getMonitoredMs(dayWindow, now.getTime());
         const incident = incidents.find(({ startedAt }) => {
             const time = startedAt.getTime();
             return time >= startMs && time < endMs;
@@ -41,6 +47,7 @@ function buildHistory(
                 date,
                 status: "operational",
                 uptime: 100,
+                monitoredMs,
                 observedUntilMs,
             };
         }
@@ -54,7 +61,8 @@ function buildHistory(
         return {
             date,
             status,
-            uptime: 100 - (downtimeMs / DAY_MS) * 100,
+            uptime: 100 - (downtimeMs / monitoredMs) * 100,
+            monitoredMs,
             downtimeMs,
             observedUntilMs,
             events: [
@@ -213,9 +221,7 @@ export function buildSampleData(
             currentStatus: current
                 ? severityStatus[current.severity]
                 : "operational",
-            avgUptime:
-                history.reduce((total, day) => total + day.uptime, 0) /
-                history.length,
+            avgUptime: getAverageUptime(history),
             history,
             displayStyle: "history",
         };

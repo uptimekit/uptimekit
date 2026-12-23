@@ -31,9 +31,13 @@ import {
 } from "./status-page-config";
 import { calculateAggregateStatus } from "./status-utils";
 import { createTtlCache } from "./ttl-cache";
-import { formatDuration, getDayWindow, getNewestEvent } from "./uptime";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import {
+    formatDuration,
+    getAverageUptime,
+    getDayWindow,
+    getMonitoredMs,
+    getNewestEvent,
+} from "./uptime";
 
 // Public status pages see their heaviest traffic during outages, exactly when
 // the database is under the most pressure. A short TTL bounds staleness while
@@ -320,7 +324,11 @@ export async function prepareStatusPageData(
                 );
                 const mergedMaintenanceRanges = mergeRanges(maintenanceRanges);
                 const maintenanceMs = sumRanges(mergedMaintenanceRanges);
-                const monitoredMs = Math.max(0, DAY_MS - maintenanceMs);
+                const monitoredMs = getMonitoredMs(
+                    dayWindow,
+                    nowMs,
+                    mergedMaintenanceRanges,
+                );
                 const reportRanges: TimeRange[] = [];
                 const reportsOutsideMaintenance: typeof events.reports = [];
                 const dayEvents: (UptimeDayEvent & {
@@ -386,6 +394,7 @@ export async function prepareStatusPageData(
                 const incidentLink = newestEvent?.link;
                 const details = {
                     ...day,
+                    monitoredMs,
                     observedUntilMs: isToday ? nowMs : undefined,
                     events: dayEvents
                         .map(({ startedAt: _, ...event }) => event)
@@ -411,7 +420,6 @@ export async function prepareStatusPageData(
                         incidentLink,
                         downtimeMs: totalIncidentMs,
                         maintenanceMs,
-                        monitoredMs,
                         duration: formatDuration(totalIncidentMs),
                     };
                 }
@@ -436,7 +444,6 @@ export async function prepareStatusPageData(
                         annotation,
                         incidentLink,
                         maintenanceMs,
-                        monitoredMs,
                         duration: formatDuration(maintenanceMs),
                     };
                 }
@@ -444,25 +451,11 @@ export async function prepareStatusPageData(
                 return details;
             });
 
-            const totalMonitoredMs = history.reduce(
-                (total, day) => total + (day.monitoredMs ?? DAY_MS),
-                0,
-            );
-            const totalUptimeMs = history.reduce(
-                (total, day) =>
-                    total + ((day.monitoredMs ?? DAY_MS) * day.uptime) / 100,
-                0,
-            );
-            const avgUptime =
-                totalMonitoredMs > 0
-                    ? (totalUptimeMs / totalMonitoredMs) * 100
-                    : 100;
-
             return {
                 id: pm.monitor.id,
                 name: pm.monitor.name,
                 history,
-                avgUptime,
+                avgUptime: getAverageUptime(history),
                 currentStatus,
                 group: pm.group,
                 displayStyle: isExternalMonitor(pm.monitor)

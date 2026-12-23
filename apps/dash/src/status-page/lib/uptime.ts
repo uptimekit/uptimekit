@@ -1,4 +1,9 @@
-import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
+import {
+    clampRange,
+    subtractRanges,
+    sumRanges,
+    type TimeRange,
+} from "@uptimekit/api/lib/time-ranges";
 import type { StatusType, UptimeDay } from "@/status-page/themes/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,6 +43,32 @@ export function formatDuration(ms: number): string {
 export function getDayWindow(date: string): TimeRange {
     const startMs = new Date(date).setUTCHours(0, 0, 0, 0);
     return { startMs, endMs: startMs + DAY_MS };
+}
+
+// Hours still to come are not uptime, so today only counts up to now.
+export function getMonitoredMs(
+    dayWindow: TimeRange,
+    nowMs: number,
+    maintenanceRanges: TimeRange[] = [],
+): number {
+    const observed = clampRange(
+        { startMs: dayWindow.startMs, endMs: nowMs },
+        dayWindow,
+    );
+    return observed
+        ? sumRanges(subtractRanges([observed], maintenanceRanges))
+        : 0;
+}
+
+export function getAverageUptime(days: UptimeDay[]): number {
+    let monitoredMs = 0;
+    let uptimeMs = 0;
+    for (const day of days) {
+        const dayMs = day.monitoredMs ?? DAY_MS;
+        monitoredMs += dayMs;
+        uptimeMs += (dayMs * day.uptime) / 100;
+    }
+    return monitoredMs > 0 ? (uptimeMs / monitoredMs) * 100 : 100;
 }
 
 export function formatClockTime(ms: number): string {

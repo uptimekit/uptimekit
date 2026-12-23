@@ -3,6 +3,9 @@ import {
     buildUptimeSegments,
     calculateBarSegments,
     formatTooltipDate,
+    getAverageUptime,
+    getDayWindow,
+    getMonitoredMs,
     getNewestEvent,
     parseDuration,
 } from "./uptime";
@@ -32,6 +35,36 @@ describe("shared uptime behavior", () => {
 
         expect(segments.uptime).toBe(50);
         expect(segments.critical).toBe(50);
+    });
+
+    it("counts today only up to now, without its maintenance", () => {
+        const hour = 60 * 60 * 1000;
+        const day = getDayWindow("2026-08-03");
+        const at = (hours: number) => day.startMs + hours * hour;
+        const maintenance = { startMs: at(1), endMs: at(5) };
+
+        expect(getMonitoredMs(day, at(30))).toBe(24 * hour);
+        expect(getMonitoredMs(day, at(30), [maintenance])).toBe(20 * hour);
+        expect(getMonitoredMs(day, at(2))).toBe(2 * hour);
+        // Only the hour of maintenance that already passed is left out.
+        expect(getMonitoredMs(day, at(2), [maintenance])).toBe(hour);
+        expect(getMonitoredMs(day, at(0))).toBe(0);
+    });
+
+    it("weighs each day by the hours it was watched", () => {
+        const hour = 60 * 60 * 1000;
+        const day = (uptime: number, hours: number) => ({
+            date: "2026-08-03",
+            status: "operational" as const,
+            uptime,
+            monitoredMs: hours * hour,
+        });
+
+        // One hour down out of 26 watched.
+        expect(getAverageUptime([day(100, 24), day(50, 2)])).toBeCloseTo(
+            (25 / 26) * 100,
+        );
+        expect(getAverageUptime([day(100, 0)])).toBe(100);
     });
 
     it("formats date-only values in UTC", () => {
