@@ -14,7 +14,6 @@ import { protectedProcedure, writeProcedure } from "../index";
 import { getAuditUserId } from "../lib/audit-user";
 import { publishAppEvent } from "../lib/events";
 import { getClosingTime } from "../lib/maintenance-status";
-import { processPendingNotifications } from "../pkg/notifications";
 
 const incidentTimestampSchema = z.coerce.date();
 const incidentPaginationNumberSchema = z.preprocess(
@@ -562,7 +561,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-created");
 
             return { id };
         }),
@@ -762,7 +760,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-updated");
 
             return { success: true };
         }),
@@ -833,7 +830,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-acknowledged");
 
             return { success: true };
         }),
@@ -908,7 +904,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-resolved");
 
             return { success: true };
         }),
@@ -1076,7 +1071,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-merged");
 
             return {
                 id: target.id,
@@ -1135,7 +1129,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-comment-added");
 
             return { success: true };
         }),
@@ -1298,7 +1291,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-deleted");
 
             return { success: true };
         }),

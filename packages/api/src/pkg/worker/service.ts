@@ -7,21 +7,27 @@ import {
     incidentStatusPage,
 } from "@uptimekit/db/schema/incidents";
 import { monitor } from "@uptimekit/db/schema/monitors";
-import { statusPageMonitor } from "@uptimekit/db/schema/status-pages";
+import {
+    statusPage,
+    statusPageMonitor,
+} from "@uptimekit/db/schema/status-pages";
 import { worker } from "@uptimekit/db/schema/workers";
-import { and, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { type AppEventPayload, publishAppEvent } from "../../lib/events";
+import { toWorkerMonitorConfig } from "../../lib/monitor-config";
 import {
     getLatestMonitorLocationStatuses,
     type MonitorLocationStatus,
     recordMonitorLocationStatuses,
 } from "../../lib/monitor-location-state";
+import { lockMonitor } from "../../lib/monitor-lock";
 import {
     type AutomaticIncidentOpenEvaluation,
     type ConfiguredWorkerStateResult,
     getAggregateMonitorStatus,
     getConfiguredWorkerStates,
     getEffectiveMonitorWorkers,
+    getEffectiveWorkersForMonitors,
     getReportingWorkerIds,
     getWorkerStatusSince,
     isAutomaticIncidentOpenEligible,
@@ -29,7 +35,7 @@ import {
     normalizeMonitorStatus,
     type WorkerStatusSnapshot,
 } from "../../lib/monitor-status";
-import { deleteAppEvent, processPendingNotifications } from "../notifications";
+import { deleteAppEvent } from "../notifications";
 import {
     getMonitorEventMetadata,
     invalidateMonitorEventMetadataCache,
@@ -307,9 +313,7 @@ async function withMonitorEventLock<T>(
 
     try {
         const result = await db.transaction(async (tx) => {
-            await tx.execute(
-                sql`select pg_advisory_xact_lock(hashtextextended(${monitorId}, 0))`,
-            );
+            await lockMonitor(tx, monitorId);
             return fn(tx);
         });
 
@@ -468,10 +472,6 @@ async function persistProcessedMonitorEventBatch(input: {
             .filter((id): id is string => id !== null)
             .map((id) => deleteAppEvent(id)),
     );
-
-    if (groups.some(({ processed }) => processed.eventsToDispatch.length > 0)) {
-        await processPendingNotifications("worker-events");
-    }
 }
 
 export {
@@ -483,31 +483,6 @@ export {
     isAutomaticIncidentResolveEligible,
     type WorkerStatusSnapshot,
 };
-
-type StoredMonitorHeaders =
-    | Record<string, string>
-    | Array<{ key: string; value: string }>;
-
-/** Dashboards store headers as [{key,value}] rows; workers expect a map. Invalid rows (null, non-string fields) are skipped — config is saved unvalidated, and one bad monitor must not break the whole heartbeat. */
-export function toWorkerHeaders(
-    headers: StoredMonitorHeaders | undefined,
-): Record<string, string> {
-    if (!Array.isArray(headers)) {
-        return headers ?? {};
-    }
-    const result: Record<string, string> = {};
-    for (const row of headers) {
-        if (
-            typeof row?.key !== "string" ||
-            typeof row?.value !== "string" ||
-            !row.key
-        ) {
-            continue;
-        }
-        result[row.key] = row.value;
-    }
-    return result;
-}
 
 /**
  * Retrieve active monitors assigned to the given worker location and return their runtime configuration.
@@ -549,49 +524,15 @@ export async function getMonitorsForWorker(workerId: string) {
         },
     });
 
-    return assignedActiveMonitors.map((m) => {
-        const config = m.config as {
-            url?: string;
-            hostname?: string;
-            port?: number;
-            resolverServers?: string;
-            recordType?: string;
-            method?: string;
-            headers?:
-                | Record<string, string>
-                | Array<{ key: string; value: string }>;
-            body?: string;
-            acceptedStatusCodes?: string;
-            keyword?: string;
-            jsonPath?: string;
-            expectedValue?: string;
-            checkSsl?: boolean;
-            sslCertExpiryNotificationDays?: number;
-        };
-        return {
-            id: m.id,
-            type: m.type,
-            url: config.url || "",
-            hostname: config.hostname || "",
-            port: config.port || 0,
-            resolverServers: config.resolverServers || "",
-            recordType: config.recordType || "",
-            interval: m.interval,
-            timeout: m.timeout,
-            retries: m.retries,
-            retryInterval: m.retryInterval,
-            method: config.method || "GET",
-            headers: toWorkerHeaders(config.headers),
-            body: config.body,
-            acceptedStatusCodes: config.acceptedStatusCodes,
-            keyword: config.keyword,
-            jsonPath: config.jsonPath,
-            expectedValue: config.expectedValue,
-            checkSsl: config.checkSsl ?? true,
-            sslCertExpiryNotificationDays:
-                config.sslCertExpiryNotificationDays ?? 30,
-        };
-    });
+    return assignedActiveMonitors.map((m) => ({
+        id: m.id,
+        type: m.type,
+        interval: m.interval,
+        timeout: m.timeout,
+        retries: m.retries,
+        retryInterval: m.retryInterval,
+        ...toWorkerMonitorConfig(m.config),
+    }));
 }
 
 /**
@@ -678,6 +619,108 @@ function getLatestReportTime(statuses: MonitorLocationStatus[]) {
     return new Date(
         Math.max(...statuses.map((status) => status.timestamp.getTime())),
     );
+}
+
+/**
+ * An incident merged from several monitors ends when the last of them recovers,
+ * each by the same rules as on its own. Monitors that cannot recover because
+ * nothing checks them are left out.
+ *
+ * Reports of the linked monitors are processed side by side, so the incident is
+ * locked: only one of them resolves it, and each sees what the other stored.
+ */
+async function getSharedIncidentState(input: {
+    activeIncident: { id: string };
+    monitorId: string;
+    eventTime: Date;
+    tx: TransactionLike;
+}): Promise<"recovered" | "ongoing" | "closed"> {
+    const { activeIncident, monitorId, eventTime, tx } = input;
+
+    // Opened earlier in this batch, so it is not stored yet and has one monitor.
+    const [stored] = await tx
+        .select({ endedAt: incident.endedAt })
+        .from(incident)
+        .where(eq(incident.id, activeIncident.id))
+        .for("update");
+    if (!stored) {
+        return "recovered";
+    }
+    if (stored.endedAt) {
+        return "closed";
+    }
+
+    const otherMonitors = await tx
+        .select({
+            id: monitor.id,
+            workerIds: monitor.workerIds,
+            locations: monitor.locations,
+            interval: monitor.interval,
+            timeout: monitor.timeout,
+            retries: monitor.retries,
+            retryInterval: monitor.retryInterval,
+            incidentRecoveryDuration: monitor.incidentRecoveryDuration,
+        })
+        .from(incidentMonitor)
+        .innerJoin(monitor, eq(incidentMonitor.monitorId, monitor.id))
+        .where(
+            and(
+                eq(incidentMonitor.incidentId, activeIncident.id),
+                ne(incidentMonitor.monitorId, monitorId),
+                eq(monitor.active, true),
+            ),
+        );
+    if (otherMonitors.length === 0) {
+        return "recovered";
+    }
+
+    const workersByMonitorId = await getEffectiveWorkersForMonitors(
+        otherMonitors,
+        { database: tx },
+    );
+    // Read only: storing rows of a monitor whose lock is not held can deadlock.
+    const latestStatuses = await getLatestMonitorLocationStatuses(
+        otherMonitors.map(({ id }) => id),
+        { database: tx, seed: false },
+    );
+
+    const hasFailingMonitor = otherMonitors.some((other) => {
+        const statuses = latestStatuses.filter(
+            (status) => status.monitorId === other.id,
+        );
+        const workerIds = (workersByMonitorId.get(other.id) ?? []).map(
+            ({ id }) => id,
+        );
+        if (statuses.length === 0 || workerIds.length === 0) {
+            return false;
+        }
+
+        const workerStatusById = new Map<string, WorkerStatusSnapshot>(
+            statuses.map((status) => [
+                status.location,
+                {
+                    status: normalizeMonitorStatus(status.status),
+                    timestamp: status.timestamp,
+                    since: status.statusSince ?? status.timestamp,
+                },
+            ]),
+        );
+
+        return !isAutomaticIncidentResolveEligible({
+            configuredWorkerIds: getReportingWorkerIds({
+                workerIds,
+                workerStatusById,
+                at: getLatestReportTime(statuses),
+                timing: other,
+            }),
+            workerStatusById,
+            activeIncident,
+            eventTime,
+            incidentRecoveryDurationSeconds: other.incidentRecoveryDuration,
+        });
+    });
+
+    return hasFailingMonitor ? "ongoing" : "recovered";
 }
 
 /**
@@ -963,6 +1006,21 @@ async function processMonitorEventGroup(input: {
                 continue;
             }
 
+            const sharedState = await getSharedIncidentState({
+                activeIncident: resolvedIncident,
+                monitorId,
+                eventTime,
+                tx,
+            });
+            if (sharedState === "ongoing") {
+                continue;
+            }
+            if (sharedState === "closed") {
+                activeIncident = undefined;
+                lastRecoveredAt = eventTime;
+                continue;
+            }
+
             result.incidentUpdatesToApply.push({
                 id: resolvedIncident.id,
                 values: {
@@ -1147,7 +1205,19 @@ async function processMonitorEventGroup(input: {
                         statusPageId: statusPageMonitor.statusPageId,
                     })
                     .from(statusPageMonitor)
-                    .where(eq(statusPageMonitor.monitorId, monitorId));
+                    .innerJoin(
+                        statusPage,
+                        eq(statusPageMonitor.statusPageId, statusPage.id),
+                    )
+                    .where(
+                        and(
+                            eq(statusPageMonitor.monitorId, monitorId),
+                            eq(
+                                statusPage.organizationId,
+                                monitorConfig.organizationId,
+                            ),
+                        ),
+                    );
 
                 for (const { statusPageId } of statusPages) {
                     result.incidentStatusPagesToInsert.push({

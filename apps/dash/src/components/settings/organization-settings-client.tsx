@@ -100,6 +100,7 @@ function OrganizationSettingsContent({
     activeTab,
     setActiveTab,
     canManageOrganization,
+    isInstanceAdmin,
     form,
     submitForm,
     handleDiscard,
@@ -108,6 +109,7 @@ function OrganizationSettingsContent({
     activeTab: OrganizationSettingsTab;
     setActiveTab: (tab: OrganizationSettingsTab) => void;
     canManageOrganization: boolean;
+    isInstanceAdmin: boolean;
     form: ReturnType<typeof useForm<z.infer<typeof formSchema>>>;
     submitForm: (values: z.infer<typeof formSchema>) => void;
     handleDiscard: () => void;
@@ -129,11 +131,9 @@ function OrganizationSettingsContent({
                     <TabsList variant="underline" className="mb-6">
                         <TabsTab value="general">General</TabsTab>
                         <TabsTab value="team">Team</TabsTab>
+                        {isInstanceAdmin && <TabsTab value="sso">SSO</TabsTab>}
                         {canManageOrganization && (
-                            <>
-                                <TabsTab value="sso">SSO</TabsTab>
-                                <TabsTab value="api-keys">API Keys</TabsTab>
-                            </>
+                            <TabsTab value="api-keys">API Keys</TabsTab>
                         )}
                         <TabsTab value="groups">Groups</TabsTab>
                         <TabsTab value="tags">Tags</TabsTab>
@@ -288,7 +288,7 @@ function OrganizationSettingsContent({
                         />
                     </TabsPanel>
 
-                    {canManageOrganization && (
+                    {isInstanceAdmin && (
                         <TabsPanel value="sso">
                             <OidcSettings />
                         </TabsPanel>
@@ -359,6 +359,7 @@ function OrganizationSettingsPageContent({
     );
     const canManageOrganization =
         currentMember?.role === "owner" || currentMember?.role === "admin";
+    const isInstanceAdmin = session?.user.role === "admin";
 
     useEffect(() => {
         if (
@@ -402,12 +403,18 @@ function OrganizationSettingsPageContent({
 
     useEffect(() => {
         if (
-            !canManageOrganization &&
-            (activeTab === "api-keys" || activeTab === "sso")
+            (!canManageOrganization && activeTab === "api-keys") ||
+            (!isLoadingSession && !isInstanceAdmin && activeTab === "sso")
         ) {
             void setActiveTab("general");
         }
-    }, [activeTab, canManageOrganization, setActiveTab]);
+    }, [
+        activeTab,
+        canManageOrganization,
+        isInstanceAdmin,
+        isLoadingSession,
+        setActiveTab,
+    ]);
 
     const submitForm = async (values: z.infer<typeof formSchema>) => {
         if (!activeOrg?.id || !canManageOrganization) return;
@@ -495,6 +502,7 @@ function OrganizationSettingsPageContent({
             activeTab={activeTab}
             setActiveTab={(tab) => void setActiveTab(tab)}
             canManageOrganization={canManageOrganization}
+            isInstanceAdmin={isInstanceAdmin}
             form={form}
             submitForm={submitForm}
             handleDiscard={handleDiscard}

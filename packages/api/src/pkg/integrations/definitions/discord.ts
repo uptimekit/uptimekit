@@ -9,6 +9,31 @@ import {
     discordIntegrationMeta,
 } from "./discord-meta";
 
+// Discord rejects the whole message when one field value is longer.
+const MAX_FIELD_LENGTH = 1024;
+
+function codeBlock(text: string) {
+    const [start, end] = ["```\n", "\n```"];
+    const maxLength = MAX_FIELD_LENGTH - start.length - end.length;
+    return `${start}${text.slice(0, maxLength)}${end}`;
+}
+
+/** Join as many links as fit, never cutting one in half. */
+function joinLinks(links: string[]) {
+    const reserved = ` and ${links.length} more`.length;
+    let text = "";
+
+    for (const [index, link] of links.entries()) {
+        const next = text ? `${text}, ${link}` : link;
+        if (next.length > MAX_FIELD_LENGTH - reserved) {
+            return `${text} and ${links.length - index} more`.trim();
+        }
+        text = next;
+    }
+
+    return text;
+}
+
 export const discordIntegration: IntegrationDefinition<
     z.infer<typeof DiscordConfigSchema>
 > = {
@@ -41,11 +66,10 @@ export const discordIntegration: IntegrationDefinition<
                     },
                     {
                         name: "`💬` Message",
-                        value: `\`\`\`\n${payload.description}\n\`\`\``,
+                        value: codeBlock(String(payload.description)),
                     },
                 ],
             };
-            console.log(config);
 
             await fetchIntegrationWebhook(config.webhookUrl, {
                 method: "POST",
@@ -124,7 +148,10 @@ export const discordIntegration: IntegrationDefinition<
                             fields: [
                                 {
                                     name: "Monitor",
-                                    value: sslPayload.monitorName,
+                                    value: sslPayload.monitorName.slice(
+                                        0,
+                                        MAX_FIELD_LENGTH,
+                                    ),
                                     inline: true,
                                 },
                                 {
@@ -149,7 +176,7 @@ export const discordIntegration: IntegrationDefinition<
                                 },
                                 {
                                     name: "Details",
-                                    value: `\`\`\`\n${details}\n\`\`\``,
+                                    value: codeBlock(details),
                                 },
                             ],
                         },
@@ -238,12 +265,12 @@ export const discordIntegration: IntegrationDefinition<
 
         // Format Monitors Field
         const monitorLinks =
-            incidentData?.monitors
-                .map((m) => {
+            joinLinks(
+                (incidentData?.monitors ?? []).map((m) => {
                     const url = `${baseUrl}/monitors/${m.monitor.id}`;
                     return `[\`${m.monitor.name}\`](${url})`;
-                })
-                .join(", ") || "No monitors";
+                }),
+            ) || "No monitors";
 
         // Format Date/Time Fields
         const timestamp = Math.floor(Date.now() / 1000);
@@ -322,7 +349,7 @@ export const discordIntegration: IntegrationDefinition<
                 },
                 {
                     name: reasonLabel,
-                    value: `\`\`\`\n${reasonContent}\n\`\`\``,
+                    value: codeBlock(reasonContent),
                 },
             ],
         };

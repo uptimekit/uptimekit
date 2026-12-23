@@ -1,5 +1,6 @@
 import { appEventOutbox, db } from "@uptimekit/db";
 import { type SQL, sql } from "drizzle-orm";
+import type { PgInsertValue } from "drizzle-orm/pg-core";
 import type { MonitorTimeseriesOutboxPayload } from "../pkg/worker/timeseries-payload";
 
 export const APP_EVENT_CHANNEL = "uptimekit_app_events";
@@ -101,6 +102,8 @@ export interface PersistedAppEvent<K extends AppEventName = AppEventName> {
     organizationId: string;
     payload: AppEvents[K];
     attempts: number;
+    /** An earlier attempt ran to the end and reported a failure. */
+    previouslyFailed?: boolean;
     createdAt: Date;
     availableAt: Date;
 }
@@ -108,13 +111,36 @@ export interface PersistedAppEvent<K extends AppEventName = AppEventName> {
 export type AppEventWriteClient = {
     execute: (query: SQL) => Promise<unknown>;
     insert: (table: typeof appEventOutbox) => {
-        values: (value: typeof appEventOutbox.$inferInsert) => Promise<unknown>;
+        values: (
+            value: PgInsertValue<typeof appEventOutbox>,
+        ) => Promise<unknown>;
     };
 };
 
 interface PublishAppEventOptions {
     id?: string;
     tx?: AppEventWriteClient;
+    /** Leave the event to the periodic sweep, after at least this long. */
+    delaySeconds?: number;
+}
+
+/**
+ * Incident events keep the status pages the incident is on right now. Delivery
+ * happens later, when a page may have been unlinked or the incident merged.
+ */
+function getStoredPayload(payload: AppEvents[AppEventName]) {
+    if (!("incidentId" in payload)) {
+        return payload as unknown as Record<string, unknown>;
+    }
+
+    return sql`${JSON.stringify(payload)}::jsonb || jsonb_build_object(
+        'statusPageIds',
+        (
+            select coalesce(jsonb_agg(status_page_id), '[]'::jsonb)
+            from incident_status_page
+            where incident_id = ${payload.incidentId}
+        )
+    )`;
 }
 
 export async function publishAppEvent<K extends AppEventName>(
@@ -129,8 +155,20 @@ export async function publishAppEvent<K extends AppEventName>(
         id,
         eventName,
         organizationId: payload.organizationId,
-        payload: payload as unknown as Record<string, unknown>,
+        payload: getStoredPayload(payload),
+        // now() is the same for a whole transaction, which would hide the order
+        // of events published in one.
+        createdAt: sql`clock_timestamp()`,
+        ...(options.delaySeconds
+            ? {
+                  availableAt: sql`now() + ${options.delaySeconds} * interval '1 second'`,
+              }
+            : {}),
     });
+
+    if (options.delaySeconds) {
+        return { id };
+    }
 
     await client.execute(sql`select pg_notify(${APP_EVENT_CHANNEL}, ${id})`);
 

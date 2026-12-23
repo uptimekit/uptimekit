@@ -12,6 +12,18 @@ import {
 
 const logger = createLogger("TELEGRAM");
 
+// A message may hold 4096 characters, headings and links included.
+const MAX_MONITORS_LENGTH = 800;
+const MAX_DETAILS_LENGTH = 2500;
+
+// Telegram rejects the whole message when text looks like an unknown tag.
+function escapeHtml(value: unknown) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
 export const telegramIntegration: IntegrationDefinition<
     z.infer<typeof TelegramConfigSchema>
 > = {
@@ -26,7 +38,7 @@ export const telegramIntegration: IntegrationDefinition<
                     "<b>Status:</b> Your Telegram integration is working correctly!",
                     "",
                     "<b>Message:</b>",
-                    `<pre>${payload.description || "No details provided"}</pre>`,
+                    `<pre>${escapeHtml(payload.description || "No details provided")}</pre>`,
                     "",
                     `<b>Timestamp:</b> ${new Date().toLocaleString()}`,
                 ].join("\n");
@@ -52,11 +64,6 @@ export const telegramIntegration: IntegrationDefinition<
                 const workerPayload = payload as WorkerOfflineEventPayload;
                 const baseUrl =
                     process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
-                const escapeHtml = (s: string) =>
-                    s
-                        .replace(/&/g, "&amp;")
-                        .replace(/</g, "&lt;")
-                        .replace(/>/g, "&gt;");
                 const header = `<b>⚠️ ${escapeHtml(workerPayload.title.slice(0, 200))}</b>`;
                 const footer = `<a href="${baseUrl}/admin/workers">View Workers</a>`;
                 const maxBodyLength = 4000 - header.length - footer.length - 4;
@@ -101,11 +108,6 @@ export const telegramIntegration: IntegrationDefinition<
                 const details =
                     sslPayload.error ||
                     `Certificate expires in ${sslPayload.daysUntilExpiry} day${sslPayload.daysUntilExpiry === 1 ? "" : "s"}.`;
-                const escapeHtml = (s: string) =>
-                    s
-                        .replace(/&/g, "&amp;")
-                        .replace(/</g, "&lt;")
-                        .replace(/>/g, "&gt;");
 
                 const message = [
                     sslPayload.isValid
@@ -207,10 +209,10 @@ export const telegramIntegration: IntegrationDefinition<
             const message = [
                 statusHeader,
                 "",
-                `<b>Monitors:</b> ${monitorNames}`,
+                `<b>Monitors:</b> ${escapeHtml(monitorNames.slice(0, MAX_MONITORS_LENGTH))}`,
                 ...durationLine,
                 "<b>Details:</b>",
-                `<pre>${reasonContent}</pre>`,
+                `<pre>${escapeHtml(String(reasonContent).slice(0, MAX_DETAILS_LENGTH))}</pre>`,
                 "",
                 `<a href="${incidentUrl}">Manage Incident</a>`,
             ].join("\n");

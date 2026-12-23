@@ -25,13 +25,18 @@ import {
     isNull,
     lte,
     ne,
+    notExists,
     or,
     sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
+import { getAuditUserId } from "../lib/audit-user";
 import { calculateAvailabilityStats } from "../lib/availability";
 import { insertMonitor } from "../lib/insert-monitor";
+import { monitorConfigSchema } from "../lib/monitor-config";
+import { lockMonitor } from "../lib/monitor-lock";
 import {
     compareByProblem,
     getAggregateMonitorStatusesForMonitors,
@@ -1026,7 +1031,7 @@ export const monitorsRouter = {
                     ...monitorTimingSchema,
                     groupId: z.string().nullish(),
                     tags: z.array(z.string()).optional(),
-                    config: z.record(z.any(), z.any()),
+                    config: monitorConfigSchema,
                     workerIds: z.array(z.string()),
                     notificationIds: z.array(z.string()).optional(),
                     incidentPendingDuration: z.number().min(0).default(0),
@@ -1124,56 +1129,106 @@ export const monitorsRouter = {
 
             const now = new Date();
 
-            // Find all active incidents associated with this monitor
-            const activeIncidentLinks = await db
-                .select({
-                    incidentId: incidentMonitor.incidentId,
-                })
-                .from(incidentMonitor)
-                .innerJoin(
-                    incident,
-                    eq(incidentMonitor.incidentId, incident.id),
-                )
-                .where(
-                    and(
-                        eq(incidentMonitor.monitorId, input.id),
-                        isNull(incident.endedAt),
-                    ),
-                );
+            const otherMonitorLink = alias(incidentMonitor, "other_link");
 
-            // Resolve all active incidents before deleting the monitor
-            if (activeIncidentLinks.length > 0) {
-                const incidentIds = activeIncidentLinks.map(
-                    (link) => link.incidentId,
-                );
+            await db.transaction(async (tx) => {
+                // Waits for results of this monitor that are being processed.
+                await lockMonitor(tx, input.id);
 
-                await db.transaction(async (tx) => {
-                    // Update all active incidents to resolved
-                    for (const incidentId of incidentIds) {
-                        await tx
-                            .update(incident)
-                            .set({
-                                status: "resolved",
-                                endedAt: now,
-                                resolvedAt: now,
-                                updatedAt: now,
-                            })
-                            .where(eq(incident.id, incidentId));
+                // Locked first and checked for other monitors afterwards, so of
+                // two monitors deleted at once the second sees the first gone.
+                const openIncidents = await tx
+                    .select({ id: incident.id })
+                    .from(incident)
+                    .where(
+                        and(
+                            inArray(
+                                incident.id,
+                                tx
+                                    .select({ id: incidentMonitor.incidentId })
+                                    .from(incidentMonitor)
+                                    .where(
+                                        eq(incidentMonitor.monitorId, input.id),
+                                    ),
+                            ),
+                            isNull(incident.endedAt),
+                            ne(incident.severity, "maintenance"),
+                        ),
+                    )
+                    .orderBy(asc(incident.id))
+                    .for("update");
 
-                        // Add activity log for each incident
-                        await tx.insert(incidentActivity).values({
+                // An automatic incident only goes on if another monitor can
+                // still end it; people end the manual ones.
+                const ownIncidents = await tx
+                    .select({ id: incident.id })
+                    .from(incident)
+                    .where(
+                        and(
+                            inArray(
+                                incident.id,
+                                openIncidents.map(({ id }) => id),
+                            ),
+                            notExists(
+                                tx
+                                    .select({ id: otherMonitorLink.monitorId })
+                                    .from(otherMonitorLink)
+                                    .innerJoin(
+                                        monitor,
+                                        eq(
+                                            otherMonitorLink.monitorId,
+                                            monitor.id,
+                                        ),
+                                    )
+                                    .where(
+                                        and(
+                                            eq(
+                                                otherMonitorLink.incidentId,
+                                                incident.id,
+                                            ),
+                                            ne(monitor.id, input.id),
+                                            or(
+                                                ne(incident.type, "automatic"),
+                                                and(
+                                                    eq(monitor.active, true),
+                                                    ne(
+                                                        monitor.type,
+                                                        "instatus",
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    );
+                const incidentIds = ownIncidents.map(({ id }) => id);
+
+                if (incidentIds.length > 0) {
+                    await tx
+                        .update(incident)
+                        .set({
+                            status: "resolved",
+                            endedAt: now,
+                            resolvedAt: now,
+                            updatedAt: now,
+                        })
+                        .where(inArray(incident.id, incidentIds));
+
+                    await tx.insert(incidentActivity).values(
+                        incidentIds.map((incidentId) => ({
                             id: crypto.randomUUID(),
                             incidentId,
                             message: `Incident automatically resolved due to monitor "${existing.name}" being deleted`,
                             type: "event",
                             createdAt: now,
-                            userId: context.session.user.id,
-                        });
-                    }
-                });
-            }
+                            userId: getAuditUserId(context),
+                        })),
+                    );
+                }
 
-            await db.delete(monitor).where(eq(monitor.id, input.id));
+                await tx.delete(monitor).where(eq(monitor.id, input.id));
+            });
             invalidateMonitorEventMetadataCache(input.id);
             return { success: true };
         }),
@@ -1251,7 +1306,7 @@ export const monitorsRouter = {
                     ...monitorTimingSchema,
                     groupId: z.string().nullish(),
                     tags: z.array(z.string()).optional(),
-                    config: z.record(z.any(), z.any()),
+                    config: monitorConfigSchema,
                     workerIds: z.array(z.string()),
                     notificationIds: z.array(z.string()).optional(),
                     incidentPendingDuration: z.number().min(0).default(0),

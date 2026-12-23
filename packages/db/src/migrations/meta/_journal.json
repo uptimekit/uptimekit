@@ -295,6 +295,13 @@
             "when": 1798047932399,
             "tag": "0041_label_incident_log",
             "breakpoints": true
+        },
+        {
+            "idx": 42,
+            "version": "7",
+            "when": 1798052430533,
+            "tag": "0042_isolate_organizations",
+            "breakpoints": true
         }
     ]
 }

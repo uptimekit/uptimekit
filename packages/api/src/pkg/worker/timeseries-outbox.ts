@@ -24,11 +24,16 @@ export async function persistMonitorTimeseriesPayload(
     ]);
 }
 
+// The request that stores the results also writes them and deletes this row, so
+// it only has to be picked up when that request died.
+const RECOVERY_DELAY_SECONDS = 60;
+
 export async function enqueueMonitorTimeseriesPersistence(
     payload: MonitorTimeseriesOutboxPayload,
     options: { tx?: AppEventWriteClient } = {},
 ) {
     return publishAppEvent("monitor.timeseries.persist", payload, {
         tx: options.tx,
+        delaySeconds: RECOVERY_DELAY_SECONDS,
     });
 }

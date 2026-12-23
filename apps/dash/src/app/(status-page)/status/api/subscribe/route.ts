@@ -1,6 +1,6 @@
 import { db, statusPageEmailSubscribers } from "@uptimekit/db";
 import { statusPage } from "@uptimekit/db/schema/status-pages";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -129,21 +129,8 @@ async function handlePost(request: NextRequest) {
             })
             .onConflictDoNothing();
 
-        const [subscription] = await db
-            .select()
-            .from(statusPageEmailSubscribers)
-            .where(
-                and(
-                    eq(statusPageEmailSubscribers.statusPageId, statusPageId),
-                    eq(statusPageEmailSubscribers.email, normalizedEmail),
-                ),
-            )
-            .limit(1);
-
-        return NextResponse.json({
-            success: true,
-            subscriber: subscription ?? null,
-        });
+        // Never echo the row: anyone can submit someone else's address.
+        return NextResponse.json({ success: true });
     } catch (error) {
         console.error("Status page subscribe error:", error);
         return NextResponse.json(

@@ -18,6 +18,25 @@ export const publicProcedure = o.use(
     evlogProcedure<Context & Partial<EvlogOrpcContext>>(),
 );
 
+async function getMemberRole(
+    userId: string,
+    organizationId: string | null | undefined,
+) {
+    if (!organizationId) {
+        return null;
+    }
+
+    const record = await db.query.member.findFirst({
+        where: and(
+            eq(member.userId, userId),
+            eq(member.organizationId, organizationId),
+        ),
+        columns: { role: true },
+    });
+
+    return record?.role ?? null;
+}
+
 const requireAuth = o.middleware(async ({ context, next }) => {
     if (context.apiKey?.error === "invalid") {
         throw new ORPCError("UNAUTHORIZED", {
@@ -36,10 +55,28 @@ const requireAuth = o.middleware(async ({ context, next }) => {
         throw new ORPCError("UNAUTHORIZED");
     }
 
+    const { session, user } = context.session;
+    const memberRole =
+        context.authType === "session"
+            ? await getMemberRole(session.userId, session.activeOrganizationId)
+            : null;
+
     return next({
         context: {
             ...context,
-            session: context.session,
+            memberRole,
+            session: {
+                user,
+                session: {
+                    ...session,
+                    // Sessions keep their active organization after the member
+                    // is removed. API keys are bound to one when verified.
+                    activeOrganizationId:
+                        context.authType === "apiKey" || memberRole
+                            ? session.activeOrganizationId
+                            : null,
+                },
+            },
         },
     });
 });
@@ -59,20 +96,7 @@ export const writeProcedure = protectedProcedure.use(
             return next({ context });
         }
 
-        const memberRecord = await db.query.member.findFirst({
-            where: and(
-                eq(member.userId, session.userId),
-                eq(member.organizationId, session.activeOrganizationId),
-            ),
-        });
-
-        if (!memberRecord) {
-            throw new ORPCError("UNAUTHORIZED", {
-                message: "Member not found",
-            });
-        }
-
-        if (memberRecord.role !== "owner" && memberRecord.role !== "admin") {
+        if (context.memberRole !== "owner" && context.memberRole !== "admin") {
             throw new ORPCError("FORBIDDEN", {
                 message: "You don't have permission to perform this action.",
             });

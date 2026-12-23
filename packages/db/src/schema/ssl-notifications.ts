@@ -10,6 +10,8 @@ export const sslCertificateNotification = pgTable(
             .notNull()
             .references(() => monitor.id, { onDelete: "cascade" }),
         domain: text("domain").notNull(),
+        // Tells certificates apart; empty for rows from before it was stored.
+        validTo: text("valid_to"),
         lastNotifiedAt: timestamp("last_notified_at").notNull(),
         daysUntilExpiryAtNotification: text(
             "days_until_expiry_at_notification",

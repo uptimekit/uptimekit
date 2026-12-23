@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/uptimekit/worker/internal/monitor"
 )
@@ -43,10 +45,6 @@ func (s *eventSpool) load() ([]monitor.Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.loadUnlocked()
-}
-
-func (s *eventSpool) loadUnlocked() ([]monitor.Result, error) {
 	data, err := os.ReadFile(s.path)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -55,13 +53,29 @@ func (s *eventSpool) loadUnlocked() ([]monitor.Result, error) {
 		return nil, fmt.Errorf("reading event spool: %w", err)
 	}
 
-	return decodeEventSpool(data)
+	return decodeEventSpool(data), nil
 }
 
-func decodeEventSpool(data []byte) ([]monitor.Result, error) {
+// setAside keeps a file that could not be read, so that a new spool does not
+// replace the results in it.
+func (s *eventSpool) setAside() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	backup := fmt.Sprintf("%s.unreadable-%d", s.path, time.Now().UnixNano())
+	if err := os.Rename(s.path, backup); err != nil {
+		log.Printf("Could not set the unreadable event spool aside: %v", err)
+		return
+	}
+	log.Printf("Kept the unreadable event spool as %s", backup)
+}
+
+// decodeEventSpool skips lines it cannot read. A crash or a full disk can leave
+// half a line behind, and that must not cost the results around it.
+func decodeEventSpool(data []byte) []monitor.Result {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
-		return nil, nil
+		return nil
 	}
 
 	// Read the original JSON-array format so upgrades do not strand an
@@ -69,9 +83,10 @@ func decodeEventSpool(data []byte) ([]monitor.Result, error) {
 	if trimmed[0] == '[' {
 		var results []monitor.Result
 		if err := json.Unmarshal(trimmed, &results); err != nil {
-			return nil, fmt.Errorf("decoding event spool: %w", err)
+			log.Printf("Skipping unreadable event spool: %v", err)
+			return nil
 		}
-		return results, nil
+		return results
 	}
 
 	lines := bytes.Split(trimmed, []byte{'\n'})
@@ -84,52 +99,21 @@ func decodeEventSpool(data []byte) ([]monitor.Result, error) {
 
 		var result monitor.Result
 		if err := json.Unmarshal(line, &result); err != nil {
-			return nil, fmt.Errorf("decoding event spool entry: %w", err)
+			log.Printf("Skipping unreadable event spool entry: %v", err)
+			continue
 		}
 		results = append(results, result)
 	}
 
-	return results, nil
+	return results
 }
 
+// append adds one line. After an error the file may end in half a line and has
+// to be rewritten with replace.
 func (s *eventSpool) append(result monitor.Result) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	data, err := os.ReadFile(s.path)
-	if os.IsNotExist(err) || len(bytes.TrimSpace(data)) == 0 {
-		return s.appendLineUnlocked(result)
-	}
-	if err != nil {
-		return fmt.Errorf("reading event spool before append: %w", err)
-	}
-
-	trimmed := bytes.TrimSpace(data)
-	if trimmed[0] == '[' {
-		results, err := decodeEventSpool(trimmed)
-		if err != nil {
-			return err
-		}
-		results = append(results, result)
-		return s.replaceLinesUnlocked(results)
-	}
-
-	if _, err := decodeEventSpool(trimmed); err != nil {
-		return err
-	}
-	if data[len(data)-1] != '\n' {
-		results, err := decodeEventSpool(trimmed)
-		if err != nil {
-			return err
-		}
-		results = append(results, result)
-		return s.replaceLinesUnlocked(results)
-	}
-
-	return s.appendLineUnlocked(result)
-}
-
-func (s *eventSpool) appendLineUnlocked(result monitor.Result) error {
 	if err := s.ensureDirectoryUnlocked(); err != nil {
 		return err
 	}
@@ -241,36 +225,6 @@ func closeEventSpoolFile(file *os.File, operationErr error) error {
 	}
 
 	return errors.Join(operationErr, closeErr)
-}
-
-func (s *eventSpool) removePrefix(count int) error {
-	if count <= 0 {
-		return nil
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	results, err := s.loadUnlocked()
-	if err != nil {
-		return err
-	}
-	if len(results) < count {
-		return fmt.Errorf(
-			"event spool contains %d results, cannot remove prefix of %d",
-			len(results),
-			count,
-		)
-	}
-
-	return s.replaceLinesUnlocked(results[count:])
-}
-
-func (s *eventSpool) clear() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.clearUnlocked()
 }
 
 func (s *eventSpool) clearUnlocked() error {

@@ -44,7 +44,7 @@ The worker is configured via environment variables or a `.env` file.
 | `CHECK_INTERVAL` | Frequency (in seconds) to pull new monitor updates. | `60` |
 | `WORKER_MAX_CONCURRENCY` | Maximum number of monitor checks that may run simultaneously. | `20` |
 | `LOG_LEVEL` | Set to `debug` to log every check and result; anything else logs only warnings and failures. | `info` |
-| `WORKER_EVENT_SPOOL_PATH` | Optional path for the durable write-ahead queue of accepted monitor results; use a persistent volume across container replacement. | `/tmp/uptimekit-worker-events-<identity>.json` |
+| `WORKER_EVENT_SPOOL_PATH` | Optional path for the durable write-ahead queue of accepted monitor results. Holds up to 100,000 results while the dashboard is unreachable; use a persistent volume across container replacement. | `/tmp/uptimekit-worker-events-<identity>.json` |
 
 ### 3. Run with Docker
 

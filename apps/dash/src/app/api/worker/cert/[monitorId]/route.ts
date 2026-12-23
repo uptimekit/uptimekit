@@ -1,5 +1,4 @@
 import { publishAppEvent } from "@uptimekit/api/lib/events";
-import { processPendingNotifications } from "@uptimekit/api/pkg/notifications";
 import { authenticateWorker, isAuthError } from "@uptimekit/api/pkg/worker";
 import { db } from "@uptimekit/db";
 import { monitor } from "@uptimekit/db/schema/monitors";
@@ -7,6 +6,7 @@ import { sslCertificateNotification } from "@uptimekit/db/schema/ssl-notificatio
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { withEvlog } from "@/lib/evlog";
+import { shouldSendSslNotification } from "@/lib/ssl-notification";
 
 interface CertificateInfo {
     domain: string;
@@ -16,53 +16,6 @@ interface CertificateInfo {
     daysUntilExpiry: number;
     isValid: boolean;
     error?: string;
-}
-
-/**
- * Decides whether an SSL expiry notification should be sent for a certificate.
- *
- * @param daysUntilExpiry - Number of days remaining until the certificate expires; negative values indicate the certificate is already expired.
- * @param lastNotification - The most recent notification record for this domain and monitor, or `null` if none. `daysUntilExpiryAtNotification` should be a string parseable as a number representing the days until expiry at the time of that notification.
- * @param threshold - The configured notification threshold in days; certificates with more days remaining than this value are not notified.
- * @returns `true` if a notification should be sent, `false` otherwise.
- *
- * Behavior notes:
- * - Always notify if the certificate is already expired (`daysUntilExpiry < 0`).
- * - Do not notify if `daysUntilExpiry` is greater than `threshold`.
- * - If there is no prior notification, notify.
- * - If `daysUntilExpiry` is 7 or fewer, require at least 1 day since the last notification (based on the last recorded days-until-expiry) to notify again.
- * - If `daysUntilExpiry` is greater than 7 (and within `threshold`), require at least 7 days since the last notification to notify again.
- */
-function shouldSendNotification(
-    daysUntilExpiry: number,
-    lastNotification: {
-        lastNotifiedAt: Date;
-        daysUntilExpiryAtNotification: string;
-    } | null,
-    threshold: number,
-): boolean {
-    if (daysUntilExpiry < 0) {
-        return true;
-    }
-
-    if (daysUntilExpiry > threshold) {
-        return false;
-    }
-
-    if (!lastNotification) {
-        return true;
-    }
-
-    const lastDays = Number.parseFloat(
-        lastNotification.daysUntilExpiryAtNotification,
-    );
-    const daysSinceLastNotification = lastDays - daysUntilExpiry;
-
-    if (daysUntilExpiry <= 7) {
-        return daysSinceLastNotification >= 1;
-    }
-
-    return daysSinceLastNotification >= 7;
 }
 
 /**
@@ -137,6 +90,7 @@ async function handlePost(
             where: and(
                 eq(sslCertificateNotification.monitorId, monitorId),
                 eq(sslCertificateNotification.domain, body.domain),
+                eq(sslCertificateNotification.validTo, body.validTo ?? ""),
             ),
             orderBy: (table, { desc }) => [desc(table.lastNotifiedAt)],
         });
@@ -144,7 +98,7 @@ async function handlePost(
     const shouldNotify =
         body.error ||
         !body.isValid ||
-        shouldSendNotification(
+        shouldSendSslNotification(
             body.daysUntilExpiry,
             lastNotification ?? null,
             notificationThreshold,
@@ -171,6 +125,7 @@ async function handlePost(
                     id: crypto.randomUUID(),
                     monitorId: monitorRecord.id,
                     domain: body.domain,
+                    validTo: body.validTo ?? "",
                     lastNotifiedAt: now,
                     daysUntilExpiryAtNotification:
                         body.daysUntilExpiry.toString(),
@@ -195,7 +150,6 @@ async function handlePost(
                 { tx },
             );
         });
-        await processPendingNotifications("ssl-certificate");
     }
 
     return NextResponse.json({

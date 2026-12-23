@@ -8,7 +8,37 @@ import {
     getCookieName,
 } from "@/status-page/lib/access-token";
 import { withEvlog } from "@/status-page/lib/evlog";
-import { checkRateLimit } from "@/status-page/lib/rate-limit";
+import { checkRateLimit, refundRateLimit } from "@/status-page/lib/rate-limit";
+
+// The first forwarded address can be forged, so failures are also counted by the
+// last one, which the nearest proxy adds. Visitors can share it behind a CDN,
+// hence the higher limit. Never count by page alone: anyone could then lock it.
+// shortcut: without a proxy both can be forged, needs the socket address.
+const HOP_LIMIT_NAMESPACE = "password-hop";
+const MAX_FAILURES_PER_HOP = 100;
+
+function getNearestHop(request: NextRequest) {
+    return (
+        request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+        "unknown"
+    );
+}
+
+function tooManyAttempts(resetAt: number, remaining: number) {
+    return NextResponse.json(
+        {
+            error: "Too many attempts. Please try again later.",
+            resetAt,
+        },
+        {
+            status: 429,
+            headers: {
+                "Retry-After": String(Math.ceil((resetAt - Date.now()) / 1000)),
+                "X-RateLimit-Remaining": String(remaining),
+            },
+        },
+    );
+}
 
 async function handlePost(request: NextRequest) {
     try {
@@ -32,21 +62,7 @@ async function handlePost(request: NextRequest) {
             await checkRateLimit(rateLimitKey);
 
         if (!allowed) {
-            return NextResponse.json(
-                {
-                    error: "Too many attempts. Please try again later.",
-                    resetAt,
-                },
-                {
-                    status: 429,
-                    headers: {
-                        "Retry-After": String(
-                            Math.ceil((resetAt - Date.now()) / 1000),
-                        ),
-                        "X-RateLimit-Remaining": String(remaining),
-                    },
-                },
-            );
+            return tooManyAttempts(resetAt, remaining);
         }
 
         // Fetch status page
@@ -73,6 +89,22 @@ async function handlePost(request: NextRequest) {
             );
         }
 
+        const hopLimitKey = `${getNearestHop(request)}:${page.id}`;
+        const hopLimit = await checkRateLimit(hopLimitKey, {
+            namespace: HOP_LIMIT_NAMESPACE,
+            maxAttempts: MAX_FAILURES_PER_HOP,
+        });
+        const refundHopLimit = () =>
+            refundRateLimit(hopLimitKey, {
+                namespace: HOP_LIMIT_NAMESPACE,
+                resetAt: hopLimit.resetAt,
+            });
+        if (!hopLimit.allowed) {
+            // Not a failed password, so it must not fill the limit either.
+            await refundHopLimit();
+            return tooManyAttempts(hopLimit.resetAt, hopLimit.remaining);
+        }
+
         // Verify password
         const isValid = await verify(page.password, password);
 
@@ -87,6 +119,8 @@ async function handlePost(request: NextRequest) {
                 },
             );
         }
+
+        await refundHopLimit();
 
         // Generate access token and set cookie
         const token = generateAccessToken(statusPageId);

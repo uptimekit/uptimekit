@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     type AppEventOutboxRow,
-    claimPendingEvents,
+    claimNextEvent,
     cleanupAppEventOutbox,
     ensureNotificationWorkerStarted,
     getNextRetryAt,
@@ -27,6 +27,7 @@ function buildRow(
             severity: "major",
         },
         attempts: 1,
+        last_error: null,
         created_at: now,
         available_at: now,
         ...overrides,
@@ -41,7 +42,7 @@ describe("notification outbox processor", () => {
     it("does not pass Date instances into raw Postgres queries", async () => {
         const sql = vi.fn(async () => []) as any;
 
-        await claimPendingEvents({
+        await claimNextEvent({
             sql,
             workerId: "worker-1",
             staleProcessingMs: 300_000,
@@ -98,6 +99,7 @@ describe("notification outbox processor", () => {
                 severity: "major",
             },
             attempts: 1,
+            previouslyFailed: false,
             createdAt: new Date("2026-06-01T10:00:00.000Z"),
             availableAt: new Date("2026-06-01T10:00:00.000Z"),
         });

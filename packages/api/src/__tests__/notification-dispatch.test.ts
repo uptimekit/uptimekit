@@ -36,5 +36,10 @@ describe("notification dispatch", () => {
 
         expect(mocks.handleIntegrationEvent).toHaveBeenCalledWith(event);
         expect(mocks.handleSubscriberEvent).toHaveBeenCalledWith(event);
+
+        mocks.handleSubscriberEvent.mockClear();
+        await dispatchPersistedAppEvent({ ...event, previouslyFailed: true });
+
+        expect(mocks.handleSubscriberEvent).not.toHaveBeenCalled();
     });
 });

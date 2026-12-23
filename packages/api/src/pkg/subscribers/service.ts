@@ -30,6 +30,8 @@ interface SubscriberEventPayload {
     title: string;
     description?: string | null;
     severity: "minor" | "major" | "critical" | "maintenance";
+    /** Missing on events queued by older versions. */
+    statusPageIds?: string[];
 }
 
 interface SubscriberStatusPage {
@@ -172,6 +174,15 @@ async function postWebhook(url: string, body: unknown, destination: string) {
     }
 }
 
+async function getLinkedStatusPageIds(incidentId: string) {
+    const links = await db
+        .select({ statusPageId: incidentStatusPage.statusPageId })
+        .from(incidentStatusPage)
+        .where(eq(incidentStatusPage.incidentId, incidentId));
+
+    return links.map((link) => link.statusPageId);
+}
+
 export class SubscriberNotificationService {
     async handleAppEvent(event: PersistedAppEvent) {
         if (!isSubscriberEvent(event.eventName)) {
@@ -189,20 +200,14 @@ export class SubscriberNotificationService {
         payload: SubscriberEventPayload,
     ) {
         try {
-            const statusPageLinks = await db
-                .select({
-                    statusPageId: incidentStatusPage.statusPageId,
-                })
-                .from(incidentStatusPage)
-                .where(eq(incidentStatusPage.incidentId, payload.incidentId));
+            const statusPageIds =
+                payload.statusPageIds ??
+                (await getLinkedStatusPageIds(payload.incidentId));
 
-            if (statusPageLinks.length === 0) {
+            if (statusPageIds.length === 0) {
                 return;
             }
 
-            const statusPageIds = statusPageLinks.map(
-                (row) => row.statusPageId,
-            );
             const [pages, subscribers] = await Promise.all([
                 db
                     .select({

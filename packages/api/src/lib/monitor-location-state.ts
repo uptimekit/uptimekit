@@ -23,7 +23,7 @@ export interface MonitorLocationStatus {
  */
 export async function getLatestMonitorLocationStatuses(
     monitorIds: string[],
-    options: { database?: QueryableDatabase } = {},
+    options: { database?: QueryableDatabase; seed?: boolean } = {},
 ): Promise<MonitorLocationStatus[]> {
     const uniqueMonitorIds = [...new Set(monitorIds)];
     if (uniqueMonitorIds.length === 0) {
@@ -59,7 +59,9 @@ export async function getLatestMonitorLocationStatuses(
     // Seed every known location at once. Otherwise the first event after an
     // upgrade would create a row for its own worker only, and the monitor
     // would stop falling back while the other workers' statuses are missing.
-    await recordMonitorLocationStatuses(fallbackRows, { database });
+    if (options.seed ?? true) {
+        await recordMonitorLocationStatuses(fallbackRows, { database });
+    }
 
     return [...rows, ...fallbackRows];
 }

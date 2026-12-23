@@ -6,13 +6,13 @@ import {
     incidentMonitor,
     incidentStatusPage,
 } from "@uptimekit/db/schema/incidents";
-import { monitor } from "@uptimekit/db/schema/monitors";
 import { statusPage } from "@uptimekit/db/schema/status-pages";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
 import { getAuditUserId } from "../lib/audit-user";
 import { getMaintenanceStatus } from "../lib/maintenance-status";
+import { getOrganizationMonitorsOrThrow } from "../lib/organization-monitors";
 
 const maintenanceStatusSchema = z.enum([
     "scheduled",
@@ -54,27 +54,6 @@ async function assertStatusPage(organizationId: string, statusPageId: string) {
     if (!page) {
         throw new ORPCError("NOT_FOUND", {
             message: "Status page not found",
-        });
-    }
-}
-
-async function assertMonitors(organizationId: string, monitorIds: string[]) {
-    if (monitorIds.length === 0) return;
-
-    const rows = await db
-        .select({ id: monitor.id })
-        .from(monitor)
-        .where(
-            and(
-                eq(monitor.organizationId, organizationId),
-                inArray(monitor.id, monitorIds),
-            ),
-        );
-
-    if (rows.length !== monitorIds.length) {
-        throw new ORPCError("BAD_REQUEST", {
-            message:
-                "One or more monitors do not belong to the active organization",
         });
     }
 }
@@ -143,7 +122,7 @@ export const maintenanceRouter = {
             );
             const monitorIds = input.monitorIds ?? [];
             await assertStatusPage(organizationId, input.statusPageId);
-            await assertMonitors(organizationId, monitorIds);
+            await getOrganizationMonitorsOrThrow(organizationId, monitorIds);
 
             const id = crypto.randomUUID();
             const now = new Date();
