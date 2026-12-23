@@ -1,4 +1,9 @@
-import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
+import {
+    clampRange,
+    subtractRanges,
+    sumRanges,
+    type TimeRange,
+} from "@uptimekit/api/lib/time-ranges";
 import type { StatusType, UptimeDay } from "@/status-page/themes/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,19 +45,36 @@ export function getDayWindow(date: string): TimeRange {
     return { startMs, endMs: startMs + DAY_MS };
 }
 
+// Hours still to come are not uptime, so today only counts up to now.
+export function getMonitoredMs(
+    dayWindow: TimeRange,
+    nowMs: number,
+    maintenanceRanges: TimeRange[] = [],
+): number {
+    const observed = clampRange(
+        { startMs: dayWindow.startMs, endMs: nowMs },
+        dayWindow,
+    );
+    return observed
+        ? sumRanges(subtractRanges([observed], maintenanceRanges))
+        : 0;
+}
+
+export function getAverageUptime(days: UptimeDay[]): number {
+    let monitoredMs = 0;
+    let uptimeMs = 0;
+    for (const day of days) {
+        const dayMs = day.monitoredMs ?? DAY_MS;
+        monitoredMs += dayMs;
+        uptimeMs += (dayMs * day.uptime) / 100;
+    }
+    return monitoredMs > 0 ? (uptimeMs / monitoredMs) * 100 : 100;
+}
+
 export function formatClockTime(ms: number): string {
     return new Date(ms).toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
-        timeZone: "UTC",
-    });
-}
-
-export function formatLongDate(date: string): string {
-    return new Date(date).toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
         timeZone: "UTC",
     });
 }
@@ -131,10 +153,17 @@ export function calculateBarSegments(day: UptimeDay): BarSegments {
         return segments;
     }
 
-    const eventMs = isMaintenanceStatus(day.status)
-        ? (day.maintenanceMs ?? parseDuration(day.duration))
-        : (day.downtimeMs ?? parseDuration(day.duration));
-    const eventPercent = Math.min(100, (eventMs / DAY_MS) * 100);
+    // Like the day's uptime, today's bar only covers the hours that have passed.
+    const observedMs =
+        day.observedUntilMs === undefined
+            ? DAY_MS
+            : Math.max(1, day.observedUntilMs - getDayWindow(day.date).startMs);
+    const eventMs = !isMaintenanceStatus(day.status)
+        ? (day.downtimeMs ?? parseDuration(day.duration))
+        : day.monitoredMs !== undefined
+          ? observedMs - day.monitoredMs
+          : (day.maintenanceMs ?? parseDuration(day.duration));
+    const eventPercent = Math.min(100, (eventMs / observedMs) * 100);
     segments.uptime = Math.max(0, 100 - eventPercent);
 
     switch (day.status) {

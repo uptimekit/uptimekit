@@ -1,5 +1,6 @@
 import type {
     Incident,
+    IncidentActivity,
     Maintenance,
     StatusType,
 } from "@/status-page/themes/types";
@@ -32,6 +33,11 @@ export function isIncidentOver(incident: Incident): boolean {
         return incident.status === "completed";
     }
     return incident.endedAt !== null;
+}
+
+/** What people wrote for visitors. Events are the dashboard's own log, with names in it. */
+export function getWrittenUpdates(incident: Incident): IncidentActivity[] {
+    return incident.activities.filter(({ type }) => type !== "event");
 }
 
 export function maintenanceToIncident(maintenance: Maintenance): Incident {

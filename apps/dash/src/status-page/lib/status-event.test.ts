@@ -4,6 +4,7 @@ import {
     formatEventDate,
     formatEventDateTime,
     getEventStatus,
+    getWrittenUpdates,
     isIncidentOver,
     maintenanceToIncident,
 } from "./status-event";
@@ -17,6 +18,21 @@ describe("status event semantics", () => {
         ["maintenance", "completed", "maintenance_completed"],
     ])("maps %s/%s to %s", (severity, status, expected) => {
         expect(getEventStatus(severity, status)).toBe(expected);
+    });
+
+    it("leaves the dashboard's own log out of the written updates", () => {
+        const activities = ["event", "comment", "update"].map((type) => ({
+            id: type,
+            type,
+            message: "Incident resolved by Sam",
+            createdAt: new Date("2026-08-07T20:00:00Z"),
+        }));
+        expect(
+            getWrittenUpdates({
+                ...maintenanceToIncident({} as Maintenance),
+                activities,
+            }).map(({ id }) => id),
+        ).toEqual(["comment", "update"]);
     });
 
     it("adapts maintenance to the shared incident presentation model", () => {

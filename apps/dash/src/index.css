@@ -1,4 +1,18 @@
 @import "./styles/base.css";
+@import "./fonts/allo.css";
+@import "./fonts/maple-mono.css";
+
+:root,
+.dark {
+    --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Maple Mono", ui-monospace, monospace;
+}
+
+/* Maple Mono draws `../` as a ligature; inputs show what was typed. */
+input.font-mono,
+textarea.font-mono {
+    font-feature-settings: "calt" 0;
+}
 
 @layer base {
     .maplibregl-popup-content {

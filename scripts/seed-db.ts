@@ -1230,7 +1230,7 @@ const statusPageLinks = [
     order,
 }));
 
-// One page per theme so every theme and design option is visible out of the box.
+// The current theme on the main page, legacy themes on the others.
 const statusPages: StatusPageSeed[] = [
     {
         id: ids.statusPages.public,
@@ -1238,10 +1238,10 @@ const statusPages: StatusPageSeed[] = [
         slug: DEMO.statusPageSlug,
         description: "Live service health and incident history for Acme.",
         design: {
-            themeId: "default",
+            themeId: "beacon",
             theme: "dark",
             headerLayout: "vertical",
-            barStyle: "length",
+            barStyle: "normal",
             barDays: 90,
             percentDigits: 2,
             allowSubscriptions: true,

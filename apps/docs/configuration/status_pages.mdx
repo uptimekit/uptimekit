@@ -192,6 +192,29 @@ To link pages, open a status page's **Settings**, pick pages under **Linked stat
 - Password-protected pages are listed by name only, without their status.
 - Deleting a status page removes it from every page that links to it.
 
+## Beacon Theme
+
+**Beacon** is the current theme, and new status pages start with it. The top of the page says what is wrong, who is affected and what the latest update is, with the worst incident first.
+
+Pick it under **Settings** to get a **Look** section with:
+
+- **Accent color**: black and white, one of eight swatches, or any hue from 0 to 360. Lightness stays fixed, so every hue stays readable in light and dark mode.
+- **Backdrop**: `dither` fills the top corner with squares in the color of the current status, more of them the worse it is. `plain` leaves it out.
+- **Corners**: `sharp`, `soft` or `round`.
+- **Typeface**: `allo` (included), `system`, `rounded`, `serif` or `mono`.
+- **Uptime percentages** and **Past incidents**: show or hide them.
+- **Tagline**, **Top bar links**, **Announcement** and **Footer text**: the same as in the Uppies theme below.
+
+The uptime bar style, range and precision work as in every other theme. For anything else, use **Custom CSS**: the page has `data-theme="beacon"` on its root element, and reads tokens such as `--background`, `--primary` and `--radius`.
+
+The settings page previews your changes with sample data before you save them.
+
+Incident times are shown in the visitor's time zone. Uptime is counted in UTC days, so the details of a single day stay in UTC.
+
+## Legacy Themes
+
+Default, Flat, Signal, Spark, Dashboard and Uppies are legacy themes. Pages that use them keep working, and you can still pick them, but new options only come to the current theme. Existing pages are never switched for you.
+
 ## Uppies Theme
 
 The **Uppies** theme is ported from [uppies](https://github.com/schmayterling/uppies) by ryana may que, with their permission and under its MIT license. It is a quiet, single-column page with uptime bars, a status banner and an incident timeline.

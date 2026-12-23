@@ -18,7 +18,7 @@ interface SubscribeFormProps {
     statusPageId: string;
     slug?: string;
     className?: string;
-    variant?: "default" | "flat" | "signal" | "spark";
+    variant?: keyof typeof variantStyles;
     allowEmailSubscriptions?: boolean;
 }
 
@@ -48,6 +48,11 @@ const variantStyles = {
             "inline-flex h-9 items-center justify-center rounded-md bg-foreground px-3 font-medium text-background text-sm transition-colors hover:bg-foreground/90",
         button: "inline-flex h-9 items-center justify-center rounded-md bg-foreground px-4 font-medium text-background text-sm transition-colors hover:bg-foreground/90 disabled:pointer-events-none disabled:opacity-60",
     },
+    beacon: {
+        trigger:
+            "inline-flex h-8 items-center justify-center rounded-lg bg-primary px-3 font-medium text-primary-foreground text-sm transition-opacity hover:opacity-90",
+        button: "inline-flex h-8 items-center justify-center rounded-lg bg-primary px-3 font-medium text-primary-foreground text-sm transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-60",
+    },
 } as const;
 
 export function SubscribeForm({
@@ -69,12 +74,14 @@ export function SubscribeForm({
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        const formData = new FormData(event.currentTarget);
+        // React clears event.currentTarget as soon as this handler awaits.
+        const form = event.currentTarget;
+        const formData = new FormData(form);
         setIsPending(true);
         setState({ error: "", success: "" });
 
         try {
-            const response = await fetch("/api/subscribe", {
+            const response = await fetch("/status/api/subscribe", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -94,7 +101,7 @@ export function SubscribeForm({
                     success: "",
                 });
             } else {
-                event.currentTarget.reset();
+                form.reset();
                 setState({
                     error: "",
                     success: "You're subscribed to status updates.",

@@ -1,0 +1,19 @@
+/* Allo, SIL Open Font License (allo-OFL.txt). */
+@font-face {
+    font-family: "Allo";
+    src: url("./allo.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+/* Half the size. The later face wins in its range, so the full font above only
+   loads on pages with other letters. */
+@font-face {
+    font-family: "Allo";
+    src: url("./allo-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range:
+        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+        U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2318, U+FEFF, U+FFFD;
+}

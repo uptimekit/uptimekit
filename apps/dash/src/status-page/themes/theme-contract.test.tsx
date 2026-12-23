@@ -1,4 +1,5 @@
 import {
+    defaultBeaconLook,
     defaultUppiesLook,
     statusPageThemeIds,
 } from "@uptimekit/config/status-page-themes";
@@ -42,6 +43,7 @@ function getConfig(
             defaultSectionCollapsible: true,
             defaultSectionCollapsed: false,
             allowSubscriptions: false,
+            beacon: defaultBeaconLook,
             uppies: defaultUppiesLook,
         },
     };

@@ -1,5 +1,6 @@
 import {
     defaultUppiesLook,
+    normalizeBeaconLook,
     normalizeStatusPageThemeId,
     type StatusPageBarStyle,
     type UppiesLook,
@@ -85,6 +86,14 @@ export function normalizeUppiesLook(rawLook: unknown): UppiesLook {
     };
 }
 
+// The settings accept a bare address, which a browser would open as a page.
+function normalizeContactUrl(value: unknown): string | undefined {
+    const contact = asOptionalString(value);
+    return contact && /^[^\s:/@]+@[^\s:/@]+$/.test(contact)
+        ? `mailto:${contact}`
+        : contact;
+}
+
 export function normalizeStatusPageDesign(
     rawDesign: unknown,
 ): NormalizedStatusPageDesign {
@@ -101,7 +110,7 @@ export function normalizeStatusPageDesign(
         logoUrl: asOptionalString(design.logoUrl),
         faviconUrl: asOptionalString(design.faviconUrl),
         websiteUrl: asOptionalString(design.websiteUrl),
-        contactUrl: asOptionalString(design.contactUrl),
+        contactUrl: normalizeContactUrl(design.contactUrl),
         customCss: typeof design.customCss === "string" ? design.customCss : "",
         headerLayout:
             design.headerLayout === "horizontal" ? "horizontal" : "vertical",
@@ -113,6 +122,7 @@ export function normalizeStatusPageDesign(
             defaultSectionCollapsible &&
             design.defaultSectionCollapsed === true,
         allowSubscriptions: design.allowSubscriptions !== false,
+        beacon: normalizeBeaconLook(design.beacon),
         uppies: normalizeUppiesLook(design.uppies),
     };
 }

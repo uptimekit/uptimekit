@@ -33,7 +33,6 @@ function render(day: Partial<UptimeDay>) {
                 uptime: 100,
                 ...day,
             },
-            totalDays: 90,
         }),
     );
 }
@@ -46,18 +45,28 @@ describe("UptimeDayPanel", () => {
             events: [event({})],
         });
 
-        expect(html).toContain("November 24, 2026");
-        expect(html).toContain("6h affected");
+        expect(html).toContain("Nov 24, 2026");
+        expect(html).toContain("6h</dd>");
         expect(html).toContain("6:00 AM – 12:00 PM UTC");
         expect(html).toContain('href="/incidents/incident"');
         expect(html).toContain("left:25%;width:25%");
     });
 
     it("leaves the hours that have not happened yet empty", () => {
-        const html = render({ observedUntilMs: dayStart + 12 * HOUR_MS });
+        const html = render({
+            observedUntilMs: dayStart + 12 * HOUR_MS,
+            events: [event({})],
+        });
 
-        expect(html).toContain("No downtime reported");
-        expect(html).toContain("width:50%");
+        expect(html).toContain('style="width:50%"');
+    });
+
+    it("keeps a day without events short, with no timeline", () => {
+        const html = render({});
+
+        expect(html).toContain("None</dd>");
+        expect(html).toContain("100.00%");
+        expect(html).not.toContain("bg-status-operational");
     });
 
     it("does not draw maintenance planned for later today", () => {

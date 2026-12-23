@@ -18,8 +18,11 @@ import {
 } from "@tanstack/react-query";
 import { MAX_LINKED_STATUS_PAGES } from "@uptimekit/api/lib/status-page-links";
 import {
+    beaconLookSchema,
+    defaultBeaconLook,
     defaultUppiesLook,
     getStatusPageThemeDefinition,
+    normalizeBeaconLook,
     normalizeStatusPageThemeId,
     type StatusPageThemeCapabilities,
     statusPageThemeIds,
@@ -73,6 +76,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SaveBar } from "@/components/ui/save-bar";
 import {
     Select,
+    SelectGroup,
+    SelectGroupLabel,
     SelectItem,
     SelectPopup,
     SelectTrigger,
@@ -85,7 +90,8 @@ import { getStatusPageBaseDomain } from "@/lib/status-page-url";
 import { cn } from "@/lib/utils";
 import { normalizeUppiesLook } from "@/status-page/lib/status-page-config";
 import { client, orpc } from "@/utils/orpc";
-import { UppiesLookSection } from "./uppies-look-section";
+import { BeaconLookSection, UppiesLookSection } from "./look-sections";
+import { StatusPagePreview } from "./status-page-preview";
 
 const settingsSchema = z.object({
     name: z.string().min(1, "Company name is required"),
@@ -120,6 +126,7 @@ const settingsSchema = z.object({
             MAX_LINKED_STATUS_PAGES,
             `You can link up to ${MAX_LINKED_STATUS_PAGES} status pages`,
         ),
+    beacon: beaconLookSchema,
     uppies: z.object({
         accentHue: z
             .number("Hue must be a number")
@@ -172,6 +179,7 @@ function getSettingsFormValues(statusPage: any): SettingsFormValues {
             statusPage?.linkedStatusPages?.map(
                 (page: LinkableStatusPage) => page.id,
             ) ?? [],
+        beacon: normalizeBeaconLook(design.beacon),
         uppies: normalizeUppiesLook(design.uppies),
     };
 }
@@ -227,6 +235,7 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
             isPrivate: false,
             password: "",
             linkedStatusPageIds: [],
+            beacon: defaultBeaconLook,
             uppies: defaultUppiesLook,
         },
     });
@@ -298,6 +307,7 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
                     ? data.defaultSectionCollapsed
                     : false,
                 customCss: data.customCss || "",
+                beacon: data.beacon,
                 uppies: data.uppies,
             },
         });
@@ -321,11 +331,6 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
             </div>
         );
     }
-
-    const themes = statusPageThemes.map((theme) => ({
-        value: theme.id,
-        label: `${theme.name} - ${theme.description}`,
-    }));
 
     const colorThemes = [
         { value: "dark", label: "Dark version" },
@@ -388,7 +393,6 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
                     themeCapabilities={themeCapabilities}
                     faviconOpen={faviconOpen}
                     setFaviconOpen={setFaviconOpen}
-                    themes={themes}
                     colorThemes={colorThemes}
                     barDayOptions={barDayOptions}
                     percentDigitsOptions={percentDigitsOptions}
@@ -398,12 +402,23 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
 
                 <Separator />
 
-                {themeCapabilities.lookOptions ? (
+                {selectedThemeId === "beacon" ? (
+                    <>
+                        <BeaconLookSection form={form} />
+                        <Separator />
+                    </>
+                ) : null}
+
+                {selectedThemeId === "uppies" ? (
                     <>
                         <UppiesLookSection form={form} />
                         <Separator />
                     </>
                 ) : null}
+
+                <StatusPagePreview form={form} />
+
+                <Separator />
 
                 <CustomDomainSection
                     form={form}
@@ -717,7 +732,6 @@ function PersonalizationSection({
     themeCapabilities,
     faviconOpen,
     setFaviconOpen,
-    themes,
     colorThemes,
     barDayOptions,
     percentDigitsOptions,
@@ -731,7 +745,6 @@ function PersonalizationSection({
     themeCapabilities: StatusPageThemeCapabilities;
     faviconOpen: boolean;
     setFaviconOpen: (open: boolean) => void;
-    themes: SettingsOption[];
     colorThemes: SettingsOption[];
     barDayOptions: SettingsOption[];
     percentDigitsOptions: SettingsOption[];
@@ -757,7 +770,6 @@ function PersonalizationSection({
                 <CardContent className="grid gap-6 p-6">
                     <ThemeSelectionFields
                         form={form}
-                        themes={themes}
                         colorThemes={colorThemes}
                     />
                     <StatusBehaviorFields
@@ -785,13 +797,28 @@ function PersonalizationSection({
     );
 }
 
+const themeOptions = statusPageThemes.map((theme) => ({
+    value: theme.id,
+    label: `${theme.name} - ${theme.description}`,
+    legacy: theme.legacy,
+}));
+
+const themeGroups = [
+    {
+        label: "Current",
+        options: themeOptions.filter((theme) => !theme.legacy),
+    },
+    {
+        label: "Legacy",
+        options: themeOptions.filter((theme) => theme.legacy),
+    },
+];
+
 function ThemeSelectionFields({
     form,
-    themes,
     colorThemes,
 }: {
     form: SettingsFormApi;
-    themes: SettingsOption[];
     colorThemes: SettingsOption[];
 }) {
     return (
@@ -808,12 +835,12 @@ function ThemeSelectionFields({
                             onValueChange={field.onChange}
                             value={field.value}
                             aria-label="Select theme"
-                            items={themes}
+                            items={themeOptions}
                         >
                             <SelectTrigger>
                                 <SelectValue>
                                     {
-                                        themes.find(
+                                        themeOptions.find(
                                             (option) =>
                                                 option.value === field.value,
                                         )?.label
@@ -821,15 +848,26 @@ function ThemeSelectionFields({
                                 </SelectValue>
                             </SelectTrigger>
                             <SelectPopup>
-                                {themes.map(({ label, value }) => (
-                                    <SelectItem key={value} value={value}>
-                                        {label}
-                                    </SelectItem>
+                                {themeGroups.map((group) => (
+                                    <SelectGroup key={group.label}>
+                                        <SelectGroupLabel>
+                                            {group.label}
+                                        </SelectGroupLabel>
+                                        {group.options.map((theme) => (
+                                            <SelectItem
+                                                key={theme.value}
+                                                value={theme.value}
+                                            >
+                                                {theme.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
                                 ))}
                             </SelectPopup>
                         </Select>
                         <FormDescription className="pt-2">
-                            Choose the layout and style for your status page
+                            Legacy themes keep working, but new options only
+                            come to the current one
                         </FormDescription>
                         <FormMessage />
                     </FormItem>
@@ -937,7 +975,7 @@ function StatusBehaviorFields({
                                 </SelectPopup>
                             </Select>
                             <FormDescription className="pt-2">
-                                Choose wether everyone should be able to access
+                                Choose whether everyone should be able to access
                                 the status page
                             </FormDescription>
                             <FormMessage />
