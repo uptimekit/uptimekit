@@ -53,12 +53,6 @@ export interface GroupWithPath<T extends GroupNodeInput> {
     depth: number;
 }
 
-export interface GroupTreeNode<T extends GroupNodeInput> {
-    group: T;
-    depth: number;
-    children: GroupTreeNode<T>[];
-}
-
 export const GROUP_PATH_SEPARATOR = " / ";
 
 export const NONE_SELECT_VALUE = "__none__";
@@ -101,39 +95,6 @@ export function buildGroupPaths<T extends GroupNodeInput>(
     return groups
         .map((group) => ({ group, ...resolveGroupPath(group, byId) }))
         .sort((a, b) => a.path.localeCompare(b.path));
-}
-
-export function buildGroupTree<T extends GroupNodeInput>(
-    groups: T[] | undefined | null,
-): GroupTreeNode<T>[] {
-    if (!groups || groups.length === 0) return [];
-
-    const byId = new Map(groups.map((group) => [group.id, group]));
-    const childrenByParent = new Map<string, T[]>();
-    const roots: T[] = [];
-
-    for (const group of groups) {
-        const parentId = group.parentId;
-        if (parentId && byId.has(parentId)) {
-            const siblings = childrenByParent.get(parentId) ?? [];
-            siblings.push(group);
-            childrenByParent.set(parentId, siblings);
-        } else {
-            roots.push(group);
-        }
-    }
-
-    const sortByName = (a: T, b: T) => a.name.localeCompare(b.name);
-
-    const toNode = (group: T, depth: number): GroupTreeNode<T> => ({
-        group,
-        depth,
-        children: (childrenByParent.get(group.id) ?? [])
-            .sort(sortByName)
-            .map((child) => toNode(child, depth + 1)),
-    });
-
-    return roots.sort(sortByName).map((root) => toNode(root, 0));
 }
 
 export function getGroupAndDescendantIds<T extends GroupNodeInput>(

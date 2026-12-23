@@ -27,6 +27,7 @@ import { CreateOrganizationDialog } from "@/components/layout/create-organizatio
 import { QuickSearch } from "@/components/layout/quick-search";
 import { type NavItem, SidebarNav } from "@/components/layout/sidebar-nav";
 import { SidebarUserFooter } from "@/components/layout/sidebar-user-menu";
+import { Logo } from "@/components/logo";
 import { NameAvatar } from "@/components/name-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -263,7 +264,10 @@ export function AppSidebar() {
             <SidebarUserFooter>
                 {appVersion && (
                     <div className="flex items-center justify-between border-sidebar-border border-t px-2 pt-3 pb-1 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
-                        UptimeKit
+                        <span className="flex items-center gap-1.5">
+                            <Logo className="h-4" />
+                            UptimeKit
+                        </span>
                         <span>
                             {appVersion.isLatest === false && (
                                 <span className="me-2 text-warning-foreground">

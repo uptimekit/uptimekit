@@ -11,7 +11,7 @@ import {
     parseAsStringEnum,
     useQueryStates,
 } from "nuqs";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { sileo } from "sileo";
 import {
     faBomb,
@@ -86,12 +86,7 @@ import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 import { GroupCreationDialog } from "./group-creation-dialog";
-import {
-    buildGroupPaths,
-    buildGroupTree,
-    type GroupNodeInput,
-    type GroupTreeNode,
-} from "./group-tree";
+import { buildGroupPaths, GROUP_PATH_SEPARATOR } from "./group-tree";
 import { LatencySparkline } from "./latency-sparkline";
 import { TagCreationDialog } from "./tag-creation-dialog";
 
@@ -129,33 +124,6 @@ export interface Monitor {
     tags?: Array<{ id: string; name: string; color: string }>;
 }
 
-interface MonitorTreeIndentProps {
-    depth: number;
-}
-
-function MonitorTreeIndent({ depth }: MonitorTreeIndentProps) {
-    if (depth <= 0) return null;
-
-    return (
-        <span
-            aria-hidden="true"
-            className="pointer-events-none flex shrink-0 items-center"
-        >
-            {Array.from({ length: depth }, (_, level) => (
-                <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: tree indent slots have no stable data identity
-                    key={level}
-                    className="relative block h-5 w-4 shrink-0"
-                >
-                    {level === depth - 1 && (
-                        <span className="absolute top-1/2 left-1/2 h-3 w-2 -translate-y-1/2 rounded-bl-md border-border/40 border-b border-l" />
-                    )}
-                </span>
-            ))}
-        </span>
-    );
-}
-
 /** Why the monitor is in its state, or for how long it has been. */
 function getMonitorNote(monitor: Monitor) {
     if (!monitor.active) {
@@ -178,39 +146,69 @@ function getMonitorNote(monitor: Monitor) {
     return `unchanged for ${monitor.duration}`;
 }
 
+/** Each group is a flat section with its full path, so nesting never shifts the monitors. */
 function GroupRow({
-    name,
-    count,
-    depth = 0,
+    path,
+    monitors,
     isExpanded,
     onToggle,
 }: {
-    name: string;
-    count: number;
-    depth?: number;
+    path: string;
+    monitors: Monitor[];
     isExpanded: boolean;
     onToggle: () => void;
 }) {
+    const nameStart = path.lastIndexOf(GROUP_PATH_SEPARATOR);
+    const parents = nameStart < 0 ? "" : path.slice(0, nameStart);
+    const name = path.slice(
+        parents ? nameStart + GROUP_PATH_SEPARATOR.length : 0,
+    );
+    // A folded group must not hide that something in it is broken.
+    const worst = ["down", "degraded"]
+        .map((status) =>
+            monitors.find(
+                (monitor) => monitor.active && monitor.status === status,
+            ),
+        )
+        .find(Boolean);
+
     return (
         <TableRow className="bg-muted/40">
             <TableCell colSpan={6} className="py-0!">
                 <button
                     type="button"
                     aria-expanded={isExpanded}
-                    className="flex h-9 w-full items-center gap-2 rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex h-9 w-full items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={onToggle}
                 >
-                    <MonitorTreeIndent depth={depth} />
                     <FontAwesomeIcon
                         icon={faChevronRight}
                         className={cn(
-                            "size-3.5 text-muted-foreground transition-transform",
+                            "size-4 shrink-0 p-px text-muted-foreground transition-transform",
                             isExpanded && "rotate-90",
                         )}
                     />
-                    {name}
-                    <span className="font-normal text-muted-foreground text-xs">
-                        {count}
+                    <span className="flex min-w-0 items-center gap-2 leading-5">
+                        {parents && (
+                            <>
+                                <span className="truncate text-muted-foreground">
+                                    {parents}
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="text-muted-foreground/50"
+                                >
+                                    /
+                                </span>
+                            </>
+                        )}
+                        <span className="truncate font-medium">{name}</span>
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                            {monitors.length}
+                        </span>
+                        {!isExpanded && worst && (
+                            <StatusBadge look={getMonitorStatusLook(worst)} />
+                        )}
                     </span>
                 </button>
             </TableCell>
@@ -361,18 +359,7 @@ function useMonitorsTableModel() {
         {} as Record<string, (Monitor & { groupId?: string })[]>,
     );
 
-    const groupTree = buildGroupTree(groups);
     const groupPaths = buildGroupPaths(groups);
-
-    const countSubtreeMonitors = (
-        node: GroupTreeNode<GroupNodeInput>,
-    ): number => {
-        let count = monitorsByGroup[node.group.id]?.length ?? 0;
-        for (const child of node.children) {
-            count += countSubtreeMonitors(child);
-        }
-        return count;
-    };
 
     const toggleGroup = (groupId: string) => {
         setExpandedGroups((prev) => ({
@@ -380,8 +367,6 @@ function useMonitorsTableModel() {
             [groupId]: !(prev[groupId] ?? true),
         }));
     };
-
-    const ungroupedMonitors = monitorsByGroup.ungrouped ?? [];
 
     const allMonitorIds = tableData.map((m) => m.id);
     const monitorScope = allMonitorIds.join(",");
@@ -418,10 +403,7 @@ function useMonitorsTableModel() {
 
     const clearSelection = () => setSelectedMonitorIds(new Set());
 
-    const renderMonitorRow = (
-        monitor: Monitor & { groupId?: string },
-        depth: number,
-    ) => (
+    const renderMonitorRow = (monitor: Monitor & { groupId?: string }) => (
         <TableRow
             key={monitor.id}
             className="cursor-pointer"
@@ -440,39 +422,36 @@ function useMonitorsTableModel() {
                 />
             </TableCell>
             <TableCell className="w-full max-w-0">
-                <div className="flex items-center">
-                    <MonitorTreeIndent depth={depth} />
-                    <div className="min-w-0 leading-5">
-                        <div className="flex items-center gap-2">
-                            <Link
-                                href={`/monitors/${monitor.id}`}
-                                className="truncate font-medium"
+                <div className="min-w-0 leading-5">
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href={`/monitors/${monitor.id}`}
+                            className="truncate font-medium"
+                        >
+                            {monitor.name}
+                        </Link>
+                        {monitor.tags?.map((tag) => (
+                            <Badge
+                                key={tag.id}
+                                variant="secondary"
+                                className="max-lg:hidden"
                             >
-                                {monitor.name}
-                            </Link>
-                            {monitor.tags?.map((tag) => (
-                                <Badge
-                                    key={tag.id}
-                                    variant="secondary"
-                                    className="max-lg:hidden"
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        className="size-1.5 rounded-full"
-                                        style={{ backgroundColor: tag.color }}
-                                    />
-                                    {tag.name}
-                                </Badge>
-                            ))}
-                        </div>
-                        <div className="truncate text-muted-foreground text-xs">
-                            {[
-                                `${monitor.usedOn} status ${monitor.usedOn === 1 ? "page" : "pages"}`,
-                                getMonitorNote(monitor),
-                            ]
-                                .filter(Boolean)
-                                .join(", ")}
-                        </div>
+                                <span
+                                    aria-hidden="true"
+                                    className="size-1.5 rounded-full"
+                                    style={{ backgroundColor: tag.color }}
+                                />
+                                {tag.name}
+                            </Badge>
+                        ))}
+                    </div>
+                    <div className="truncate text-muted-foreground text-xs">
+                        {[
+                            `${monitor.usedOn} status ${monitor.usedOn === 1 ? "page" : "pages"}`,
+                            getMonitorNote(monitor),
+                        ]
+                            .filter(Boolean)
+                            .join(", ")}
                     </div>
                 </div>
             </TableCell>
@@ -507,42 +486,6 @@ function useMonitorsTableModel() {
             </TableCell>
         </TableRow>
     );
-
-    const renderGroupNode = (
-        node: GroupTreeNode<GroupNodeInput>,
-    ): ReactNode[] => {
-        const subtreeCount = countSubtreeMonitors(node);
-        if (subtreeCount === 0) return [];
-
-        const isExpanded = expandedGroups[node.group.id] ?? true;
-        const directMonitors = monitorsByGroup[node.group.id] ?? [];
-        const visibleChildren = node.children.filter(
-            (child) => countSubtreeMonitors(child) > 0,
-        );
-        const rows: ReactNode[] = [];
-
-        rows.push(
-            <GroupRow
-                key={`group-${node.group.id}`}
-                name={node.group.name}
-                count={subtreeCount}
-                depth={node.depth}
-                isExpanded={isExpanded}
-                onToggle={() => toggleGroup(node.group.id)}
-            />,
-        );
-
-        if (isExpanded) {
-            for (const child of visibleChildren) {
-                rows.push(...renderGroupNode(child));
-            }
-            for (const monitor of directMonitors) {
-                rows.push(renderMonitorRow(monitor, node.depth + 1));
-            }
-        }
-
-        return rows;
-    };
 
     const clearFilters = () => {
         setSearchInput("");
@@ -602,11 +545,8 @@ function useMonitorsTableModel() {
         isCapped,
         tableData,
         monitorsByGroup,
-        groupTree,
         groupPaths,
-        countSubtreeMonitors,
         toggleGroup,
-        ungroupedMonitors,
         allMonitorIds,
         monitorScope,
         selectedIds,
@@ -617,7 +557,6 @@ function useMonitorsTableModel() {
         toggleSelectAll,
         clearSelection,
         renderMonitorRow,
-        renderGroupNode,
         clearFilters,
         activeFilterCount,
     };
@@ -1081,9 +1020,7 @@ function MonitorsTableContentSection13({
         total,
         isCapped,
         tableData,
-        groupTree,
         toggleGroup,
-        ungroupedMonitors,
         allMonitorIds,
         selectedCount,
         allSelected,
@@ -1091,7 +1028,8 @@ function MonitorsTableContentSection13({
         toggleSelectAll,
         clearSelection,
         renderMonitorRow,
-        renderGroupNode,
+        groupPaths,
+        monitorsByGroup,
     } = model;
     return (
         <Frame>
@@ -1195,27 +1133,29 @@ function MonitorsTableContentSection13({
                             )}
                         </TablePlaceholder>
                     ) : (
-                        <>
-                            {groupTree.flatMap((node) => renderGroupNode(node))}
-                            {ungroupedMonitors.length > 0 && (
-                                <Fragment key="ungrouped">
+                        [
+                            ...groupPaths.map(({ group, path }) => ({
+                                id: group.id,
+                                path,
+                            })),
+                            { id: "ungrouped", path: "Ungrouped" },
+                        ].map(({ id, path }) => {
+                            const monitors = monitorsByGroup[id];
+                            if (!monitors) return null;
+                            const isExpanded = expandedGroups[id] ?? true;
+                            return (
+                                <Fragment key={id}>
                                     <GroupRow
-                                        name="Ungrouped"
-                                        count={ungroupedMonitors.length}
-                                        isExpanded={
-                                            expandedGroups.ungrouped ?? true
-                                        }
-                                        onToggle={() =>
-                                            toggleGroup("ungrouped")
-                                        }
+                                        path={path}
+                                        monitors={monitors}
+                                        isExpanded={isExpanded}
+                                        onToggle={() => toggleGroup(id)}
                                     />
-                                    {(expandedGroups.ungrouped ?? true) &&
-                                        ungroupedMonitors.map((monitor) =>
-                                            renderMonitorRow(monitor, 1),
-                                        )}
+                                    {isExpanded &&
+                                        monitors.map(renderMonitorRow)}
                                 </Fragment>
-                            )}
-                        </>
+                            );
+                        })
                     )}
                 </TableBody>
             </Table>
