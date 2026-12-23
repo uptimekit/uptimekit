@@ -35,7 +35,6 @@ import {
     getIncidentHistoryCutoff,
     type IncidentHistoryPeriod,
 } from "./incident-history";
-import { isDashboardLog } from "./status-event";
 
 // Retry wrapper for database queries to handle connection issues during startup
 async function withRetry<T>(
@@ -211,7 +210,6 @@ async function getPublishedIncidentRecords(
                                       type: true,
                                       createdAt: true,
                                   },
-                                  with: { user: { columns: { name: true } } },
                                   orderBy: [desc(incidentActivity.createdAt)],
                               },
                           },
@@ -297,7 +295,6 @@ async function getPublishedIncidentRecords(
                 message: update.message,
                 type: "update",
                 createdAt: update.createdAt,
-                user: null,
             })),
         },
     }));
@@ -348,13 +345,7 @@ function mapPublishedIncidentRecord(
             monitorId: item.monitorId,
             monitor: item.monitor,
         })),
-        // The author is only needed here; names must not reach the public page.
-        updates: record.incident.activities.map(({ user, ...activity }) => ({
-            ...activity,
-            type: isDashboardLog(activity, user?.name)
-                ? "event"
-                : activity.type,
-        })),
+        updates: record.incident.activities,
     };
 }
 

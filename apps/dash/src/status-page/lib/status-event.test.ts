@@ -4,7 +4,7 @@ import {
     formatEventDate,
     formatEventDateTime,
     getEventStatus,
-    isDashboardLog,
+    getWrittenUpdates,
     isIncidentOver,
     maintenanceToIncident,
 } from "./status-event";
@@ -20,24 +20,19 @@ describe("status event semantics", () => {
         expect(getEventStatus(severity, status)).toBe(expected);
     });
 
-    it.each([
-        ["event", "Published to 1 status page", true],
-        ["comment", "Incident resolved by Sam", true],
-        ["comment", "Incident resolved by rolling back", false],
-        ["comment", "Traffic was moved.", false],
-        ["update", "Incident resolved by Sam", false],
-    ])(
-        "knows whether the dashboard wrote %s '%s'",
-        (type, message, expected) => {
-            expect(isDashboardLog({ type, message }, "Sam")).toBe(expected);
-        },
-    );
-
-    it("hides a name when the author is unknown", () => {
-        const message = "Incident resolved by Sam";
-        expect(isDashboardLog({ type: "comment", message }, undefined)).toBe(
-            true,
-        );
+    it("leaves the dashboard's own log out of the written updates", () => {
+        const activities = ["event", "comment", "update"].map((type) => ({
+            id: type,
+            type,
+            message: "Incident resolved by Sam",
+            createdAt: new Date("2026-08-07T20:00:00Z"),
+        }));
+        expect(
+            getWrittenUpdates({
+                ...maintenanceToIncident({} as Maintenance),
+                activities,
+            }).map(({ id }) => id),
+        ).toEqual(["comment", "update"]);
     });
 
     it("adapts maintenance to the shared incident presentation model", () => {
