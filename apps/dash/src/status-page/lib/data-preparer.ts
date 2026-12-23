@@ -416,7 +416,11 @@ export async function prepareStatusPageData(
                     };
                 }
 
-                if (maintenanceMs > 0) {
+                // Maintenance planned for later today has not affected today yet.
+                const hasMaintenanceStarted = maintenanceItems.some(
+                    ({ range }) => range.startMs <= nowMs,
+                );
+                if (hasMaintenanceStarted) {
                     const annotation = Array.from(
                         new Set(
                             maintenanceItems.flatMap((item) =>
