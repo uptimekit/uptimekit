@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
+import { PREVIEW_READY } from "@/app/(status-page)/preview/preview-frame";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { SettingsFormApi } from "./settings-form";
@@ -13,27 +14,48 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
     const [state, setState] = useState("incident");
     const [device, setDevice] = useState("desktop");
     const values = useWatch({ control: form.control });
-    const query = new URLSearchParams({
+    const frame = useRef<HTMLIFrameElement>(null);
+    const draft = JSON.stringify({
         state,
         name: values.name ?? "",
-        design: JSON.stringify({
+        design: {
             themeId: values.themeId,
             theme: values.theme,
             logoUrl: values.logoUrl,
+            websiteUrl: values.websiteUrl,
+            contactUrl: values.contactUrl,
             headerLayout: values.headerLayout,
             barStyle: values.barStyle,
             barDays: Number(values.barDays),
             percentDigits: values.percentDigits,
+            defaultSectionCollapsible: values.defaultSectionCollapsible,
+            defaultSectionCollapsed: values.defaultSectionCollapsed,
             beacon: values.beacon,
             uppies: values.uppies,
-        }),
-    }).toString();
-    const [shownQuery, setShownQuery] = useState(query);
+        },
+    });
 
     useEffect(() => {
-        const timer = setTimeout(() => setShownQuery(query), TYPING_PAUSE_MS);
-        return () => clearTimeout(timer);
-    }, [query]);
+        const send = () =>
+            frame.current?.contentWindow?.postMessage(
+                JSON.parse(draft),
+                location.origin,
+            );
+        const handleMessage = ({ source, data }: MessageEvent) => {
+            if (
+                source === frame.current?.contentWindow &&
+                data === PREVIEW_READY
+            ) {
+                send();
+            }
+        };
+        window.addEventListener("message", handleMessage);
+        const timer = setTimeout(send, TYPING_PAUSE_MS);
+        return () => {
+            window.removeEventListener("message", handleMessage);
+            clearTimeout(timer);
+        };
+    }, [draft]);
 
     return (
         <section className="space-y-4">
@@ -63,7 +85,8 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
             </div>
             <iframe
                 title="Status page preview"
-                src={`/preview?${shownQuery}`}
+                ref={frame}
+                src="/preview"
                 className={cn(
                     "mx-auto block h-[720px] w-full rounded-xl border bg-background",
                     device === "phone" && "max-w-[390px]",

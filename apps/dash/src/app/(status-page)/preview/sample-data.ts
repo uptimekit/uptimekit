@@ -1,3 +1,4 @@
+import { clampRange } from "@uptimekit/api/lib/time-ranges";
 import {
     getAverageUptime,
     getDayWindow,
@@ -34,15 +35,20 @@ function buildHistory(
             .toISOString()
             .slice(0, 10);
         const dayWindow = getDayWindow(date);
-        const { startMs, endMs } = dayWindow;
         const monitoredMs = getMonitoredMs(dayWindow, now.getTime());
-        const incident = incidents.find(({ startedAt }) => {
-            const time = startedAt.getTime();
-            return time >= startMs && time < endMs;
+        const [affecting] = incidents.flatMap((incident) => {
+            const range = clampRange(
+                {
+                    startMs: incident.startedAt.getTime(),
+                    endMs: (incident.endedAt ?? now).getTime(),
+                },
+                dayWindow,
+            );
+            return range ? [{ incident, range }] : [];
         });
         const observedUntilMs =
-            now.getTime() < endMs ? now.getTime() : undefined;
-        if (!incident) {
+            now.getTime() < dayWindow.endMs ? now.getTime() : undefined;
+        if (!affecting) {
             return {
                 date,
                 status: "operational",
@@ -52,10 +58,7 @@ function buildHistory(
             };
         }
 
-        const range = {
-            startMs: incident.startedAt.getTime(),
-            endMs: Math.min(endMs, (incident.endedAt ?? now).getTime()),
-        };
+        const { incident, range } = affecting;
         const downtimeMs = range.endMs - range.startMs;
         const status = severityStatus[incident.severity];
         return {
@@ -64,6 +67,7 @@ function buildHistory(
             uptime: 100 - (downtimeMs / monitoredMs) * 100,
             monitoredMs,
             downtimeMs,
+            annotation: incident.title,
             observedUntilMs,
             events: [
                 {
@@ -81,36 +85,50 @@ function buildHistory(
 }
 
 /** What a page looks like on a good and on a bad day, for the settings preview. */
-export function buildSampleData(
-    design: NormalizedStatusPageDesign,
-    state: SampleState,
-    name: string,
-    now: Date,
-): StatusPageData {
+export function buildSampleData({
+    design,
+    state,
+    name,
+    now,
+}: {
+    design: NormalizedStatusPageDesign;
+    state: SampleState;
+    name: string;
+    now: Date;
+}): StatusPageData {
     const ago = (minutes: number) =>
         new Date(now.getTime() - minutes * MINUTE_MS);
     const daysAgo = (days: number) => days * 24 * 60;
-    const incident = (
-        id: string,
-        title: string,
-        severity: string,
-        startedAt: Date,
-        minutes: number | null,
-        services: string[],
-        messages: string[],
-    ): Incident => ({
+    const incident = ({
+        id,
+        title,
+        severity,
+        startedAt,
+        minutes,
+        services,
+        messages,
+    }: {
+        id: string;
+        title: string;
+        severity: string;
+        startedAt: Date;
+        /** Leave out for an incident that is still open. */
+        minutes?: number;
+        services: string[];
+        messages: string[];
+    }): Incident => ({
         id,
         title,
         severity,
         status:
-            minutes !== null
+            minutes !== undefined
                 ? "resolved"
                 : messages.length > 1
                   ? "monitoring"
                   : "investigating",
         startedAt,
         endedAt:
-            minutes === null
+            minutes === undefined
                 ? null
                 : new Date(startedAt.getTime() + minutes * MINUTE_MS),
         monitors: services.map((service) => ({
@@ -130,61 +148,63 @@ export function buildSampleData(
     });
 
     const past = [
-        incident(
-            "p1",
-            "Checkout returned intermittent errors",
-            "major",
-            ago(daysAgo(3)),
-            52,
-            ["Checkout"],
-            ["The last deploy was rolled back and checkout is stable."],
-        ),
-        incident(
-            "p2",
-            "Database failover",
-            "critical",
-            ago(daysAgo(12)),
-            38,
-            ["Database"],
-            ["The standby took over and replication caught up."],
-        ),
-        incident(
-            "p3",
-            "Slow API responses",
-            "minor",
-            ago(daysAgo(21)),
-            145,
-            ["API"],
-            ["Response times are back to normal."],
-        ),
+        incident({
+            id: "p1",
+            title: "Checkout returned intermittent errors",
+            severity: "major",
+            startedAt: ago(daysAgo(3)),
+            minutes: 52,
+            services: ["Checkout"],
+            messages: [
+                "The last deploy was rolled back and checkout is stable.",
+            ],
+        }),
+        incident({
+            id: "p2",
+            title: "Database failover",
+            severity: "critical",
+            startedAt: ago(daysAgo(12)),
+            minutes: 38,
+            services: ["Database"],
+            messages: ["The standby took over and replication caught up."],
+        }),
+        incident({
+            id: "p3",
+            title: "Slow API responses",
+            severity: "minor",
+            startedAt: ago(daysAgo(21)),
+            minutes: 145,
+            services: ["API"],
+            messages: ["Response times are back to normal."],
+        }),
     ];
     const active = {
         operational: [],
         incident: [
-            incident(
-                "a1",
-                "API is slower than usual",
-                "minor",
-                ago(75),
-                null,
-                ["API"],
-                [
+            incident({
+                id: "a1",
+                title: "API is slower than usual",
+                severity: "minor",
+                startedAt: ago(75),
+                services: ["API"],
+                messages: [
                     "Some requests take longer than normal.",
                     "Traffic was moved to another region.",
                     "Response times look normal again. We are keeping an eye on it.",
                 ],
-            ),
+            }),
         ],
         outage: [
-            incident(
-                "a2",
-                "Checkout is down",
-                "critical",
-                ago(8),
-                null,
-                ["Website", "Checkout"],
-                ["Payments are failing. Orders already placed are safe."],
-            ),
+            incident({
+                id: "a2",
+                title: "Checkout is down",
+                severity: "critical",
+                startedAt: ago(8),
+                services: ["Website", "Checkout"],
+                messages: [
+                    "Payments are failing. Orders already placed are safe.",
+                ],
+            }),
         ],
     }[state];
     const upgrade: Maintenance = {
@@ -231,7 +251,7 @@ export function buildSampleData(
         name: id,
         order,
         collapsible: design.defaultSectionCollapsible,
-        defaultCollapsed: false,
+        defaultCollapsed: design.defaultSectionCollapsed,
     });
 
     return {

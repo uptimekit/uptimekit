@@ -6,7 +6,8 @@ import { sortByImpact } from "./summary";
 
 export default function BeaconUpdates({ data }: ThemeUpdatesProps) {
     const { config, incidentsByDate, activeIssues, selectedPeriod } = data;
-    const days = Object.entries(incidentsByDate);
+    // One list: the server groups by UTC day, but visitors see their own time zone.
+    const incidents = Object.values(incidentsByDate).flat();
 
     return (
         <BeaconShell config={config} section="history">
@@ -30,8 +31,8 @@ export default function BeaconUpdates({ data }: ThemeUpdatesProps) {
                     </div>
                 </Frame>
             ) : null}
-            {days.map(([date, incidents]) => (
-                <Frame key={date} title={date}>
+            {incidents.length > 0 ? (
+                <Frame title="Past incidents">
                     <div className="beacon-panel divide-y divide-border">
                         {incidents.map((incident) => (
                             <EventRow
@@ -42,14 +43,13 @@ export default function BeaconUpdates({ data }: ThemeUpdatesProps) {
                         ))}
                     </div>
                 </Frame>
-            ))}
-            {days.length === 0 ? (
+            ) : (
                 <Frame>
                     <p className="beacon-panel px-4 py-8 text-center text-muted-foreground">
                         No incidents in this period.
                     </p>
                 </Frame>
-            ) : null}
+            )}
         </BeaconShell>
     );
 }

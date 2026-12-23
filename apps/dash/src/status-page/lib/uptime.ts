@@ -153,10 +153,17 @@ export function calculateBarSegments(day: UptimeDay): BarSegments {
         return segments;
     }
 
-    const eventMs = isMaintenanceStatus(day.status)
-        ? (day.maintenanceMs ?? parseDuration(day.duration))
-        : (day.downtimeMs ?? parseDuration(day.duration));
-    const eventPercent = Math.min(100, (eventMs / DAY_MS) * 100);
+    // Like the day's uptime, today's bar only covers the hours that have passed.
+    const observedMs =
+        day.observedUntilMs === undefined
+            ? DAY_MS
+            : Math.max(1, day.observedUntilMs - getDayWindow(day.date).startMs);
+    const eventMs = !isMaintenanceStatus(day.status)
+        ? (day.downtimeMs ?? parseDuration(day.duration))
+        : day.monitoredMs !== undefined
+          ? observedMs - day.monitoredMs
+          : (day.maintenanceMs ?? parseDuration(day.duration));
+    const eventPercent = Math.min(100, (eventMs / observedMs) * 100);
     segments.uptime = Math.max(0, 100 - eventPercent);
 
     switch (day.status) {

@@ -62,6 +62,18 @@ describe("status page design normalization", () => {
         );
     });
 
+    it("turns a bare contact address into a mail link", () => {
+        const contact = (contactUrl: string) =>
+            normalizeStatusPageDesign({ contactUrl }).contactUrl;
+        expect(contact("help@acme.example")).toBe("mailto:help@acme.example");
+        expect(contact("mailto:help@acme.example")).toBe(
+            "mailto:help@acme.example",
+        );
+        expect(contact("https://acme.example/help")).toBe(
+            "https://acme.example/help",
+        );
+    });
+
     it("keeps valid beacon choices and replaces only the invalid ones", () => {
         expect(
             normalizeBeaconLook({

@@ -1,5 +1,6 @@
 import type {
     Incident,
+    IncidentActivity,
     Maintenance,
     StatusType,
 } from "@/status-page/themes/types";
@@ -32,6 +33,15 @@ export function isIncidentOver(incident: Incident): boolean {
         return incident.status === "completed";
     }
     return incident.endedAt !== null;
+}
+
+const BOOKKEEPING = /^Incident (created|acknowledged|resolved) by /;
+
+/** What people wrote for visitors, without the log of who did what in the dashboard. */
+export function getWrittenUpdates(incident: Incident): IncidentActivity[] {
+    return incident.activities.filter(
+        ({ type, message }) => type !== "event" && !BOOKKEEPING.test(message),
+    );
 }
 
 export function maintenanceToIncident(maintenance: Maintenance): Incident {

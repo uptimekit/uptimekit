@@ -319,7 +319,7 @@ export function Stages({
     status: StatusType;
 }) {
     const current = getStage(incident);
-    if (current < 0 || status === "maintenance") return null;
+    if (current < 0) return null;
 
     return (
         <ol className={cn("mt-4 grid grid-cols-4 gap-1", statusText[status])}>
@@ -344,6 +344,12 @@ export function Stages({
             ))}
         </ol>
     );
+}
+
+/** From start to end. Zero for maintenance that was called off before it began. */
+export function getDuration({ startedAt, endedAt }: Incident) {
+    const ended = new Date(endedAt ?? startedAt).getTime();
+    return formatDuration(Math.max(0, ended - new Date(startedAt).getTime()));
 }
 
 export function getDurationBadge(incident: Incident, now: Date | string) {
@@ -409,10 +415,7 @@ export function EventTiming({ incident }: { incident: Incident }) {
             <LocalTime value={incident.startedAt} />
             {incident.endedAt ? (
                 <span className="ml-1.5 sm:ml-0 sm:block">
-                    {formatDuration(
-                        new Date(incident.endedAt).getTime() -
-                            new Date(incident.startedAt).getTime(),
-                    )}
+                    {getDuration(incident)}
                 </span>
             ) : null}
         </>

@@ -93,6 +93,50 @@ describe("summarizePage", () => {
         ).toBe("GitHub has a problem");
     });
 
+    it("does not let maintenance hide an outage that has no incident", () => {
+        const summary = summarizePage(
+            page(
+                [
+                    monitor("GitHub", "major_outage"),
+                    monitor("Database", "maintenance"),
+                ],
+                [incident({ severity: "maintenance", status: "in_progress" })],
+                "major_outage",
+            ),
+        );
+        expect(summary).toMatchObject({
+            status: "major_outage",
+            title: "GitHub has a problem",
+        });
+        expect(summary.incident).toBeUndefined();
+        expect(summary.others).toHaveLength(1);
+    });
+
+    it("does not let one service without data speak for the others", () => {
+        expect(
+            summarizePage(
+                page(
+                    [monitor("API", "operational"), monitor("New", "unknown")],
+                    [],
+                    "unknown",
+                ),
+            ),
+        ).toMatchObject({
+            status: "operational",
+            title: "No known problems",
+            detail: "1 of 2 services are operational.",
+        });
+        expect(
+            summarizePage(
+                page(
+                    [monitor("API", "degraded"), monitor("New", "unknown")],
+                    [],
+                    "degraded",
+                ),
+            ).title,
+        ).toBe("API has a problem");
+    });
+
     it("handles a page without services", () => {
         expect(summarizePage(page([], [], "unknown"))).toMatchObject({
             title: "Waiting for the first checks",
@@ -115,10 +159,10 @@ describe("getStage", () => {
         expect(
             getStage(incident({ status: "resolved", endedAt: new Date() })),
         ).toBe(3);
-        expect(
-            getStage(
-                incident({ severity: "maintenance", status: "in_progress" }),
-            ),
-        ).toBe(-1);
+        for (const status of ["in_progress", "completed"]) {
+            expect(
+                getStage(incident({ severity: "maintenance", status })),
+            ).toBe(-1);
+        }
     });
 });

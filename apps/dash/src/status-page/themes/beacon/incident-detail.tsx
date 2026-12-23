@@ -1,9 +1,9 @@
 import { LocalTime } from "@/status-page/components/local-time";
 import {
     getIncidentStatus,
+    getWrittenUpdates,
     isIncidentOver,
 } from "@/status-page/lib/status-event";
-import { formatDuration, isMaintenanceStatus } from "@/status-page/lib/uptime";
 import { cn } from "@/status-page/lib/utils";
 import { statusConfig } from "@/status-page/themes/status-config";
 import type {
@@ -15,23 +15,21 @@ import {
     EventRow,
     EventTiming,
     Frame,
+    getDuration,
     Hero,
     Stages,
     StatusBadge,
 } from "./components";
 import { statusLabels } from "./look";
-import { getAffectedNames, joinNames, sortByImpact } from "./summary";
+import { getAffectedNames, getStage, joinNames, sortByImpact } from "./summary";
 
 function getBadgeLabel(incident: Incident): string {
     const status = getIncidentStatus(incident);
     if (!isIncidentOver(incident)) return statusLabels[status];
     if (!incident.endedAt) return "Resolved";
 
-    const lasted = formatDuration(
-        new Date(incident.endedAt).getTime() -
-            new Date(incident.startedAt).getTime(),
-    );
-    return isMaintenanceStatus(status) || status === "maintenance_completed"
+    const lasted = getDuration(incident);
+    return incident.severity === "maintenance"
         ? `Finished after ${lasted}`
         : `Resolved after ${lasted}`;
 }
@@ -71,6 +69,7 @@ export default function BeaconIncidentDetail({
     const status = getIncidentStatus(incident);
     const shownStatus = isOver ? "operational" : status;
     const names = getAffectedNames(incident);
+    const updates = getWrittenUpdates(incident);
     const others = sortByImpact(activeIssues).filter(
         ({ id }) => id !== incident.id,
     );
@@ -110,13 +109,13 @@ export default function BeaconIncidentDetail({
                             {incident.description}
                         </p>
                     ) : null}
-                    {isMaintenanceStatus(status) ? null : (
+                    {getStage(incident) < 0 ? null : (
                         <div className="mb-6">
                             <Stages incident={incident} status={shownStatus} />
                         </div>
                     )}
                     <ol>
-                        {incident.activities.map((activity, index) => (
+                        {updates.map((activity, index) => (
                             <li
                                 key={activity.id}
                                 className="relative flex gap-4 pb-6 not-last:before:absolute not-last:before:top-5 not-last:before:-bottom-1 not-last:before:left-[4.5px] not-last:before:w-px not-last:before:bg-input"
@@ -141,8 +140,7 @@ export default function BeaconIncidentDetail({
                             </li>
                         ))}
                     </ol>
-                    {incident.activities.length === 0 &&
-                    !incident.description ? (
+                    {updates.length === 0 && !incident.description ? (
                         <p className="pb-4 text-muted-foreground">
                             No updates yet.
                         </p>

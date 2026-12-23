@@ -358,7 +358,7 @@ function mapPublishedMaintenanceRecord(
         ...item,
         status: getMaintenanceStatus(item),
         startAt: item.startedAt,
-        endAt: item.plannedEndAt ?? item.endedAt,
+        endAt: item.endedAt ?? item.plannedEndAt,
         monitors: item.affectedMonitors,
     };
 }
