@@ -200,12 +200,7 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
     const updateStatusPage = useMutation({
         mutationFn: (data: Parameters<typeof client.statusPages.update>[0]) =>
             client.statusPages.update(data),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({
-                queryKey: orpc.statusPages.get.queryOptions({
-                    input: { id: statusPageId },
-                }).queryKey,
-            });
+        onSuccess: () => {
             toast.success({ title: "Status page updated successfully" });
         },
         onError: (err: Error) => {
@@ -255,7 +250,8 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
     const [faviconOpen, setFaviconOpen] = useState(false);
 
     useEffect(() => {
-        if (statusPage) {
+        // A background refetch must not wipe unsaved edits.
+        if (statusPage && !form.formState.isDirty) {
             form.reset(getSettingsFormValues(statusPage), {
                 keepDefaultValues: false,
             });
@@ -310,6 +306,21 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
                 beacon: data.beacon,
                 uppies: data.uppies,
             },
+        });
+
+        // Clean before the refetch, so the saved page is loaded into the form.
+        const latest = form.getValues();
+        form.reset({ ...data, password: "" });
+        // Put back anything edited while the save was running.
+        for (const key of settingsSchema.keyof().options) {
+            if (JSON.stringify(latest[key]) !== JSON.stringify(data[key])) {
+                form.setValue(key, latest[key], { shouldDirty: true });
+            }
+        }
+        await queryClient.invalidateQueries({
+            queryKey: orpc.statusPages.get.queryOptions({
+                input: { id: statusPageId },
+            }).queryKey,
         });
     };
 

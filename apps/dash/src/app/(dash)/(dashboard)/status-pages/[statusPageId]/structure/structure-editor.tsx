@@ -196,12 +196,19 @@ function useStructureEditorState(statusPageId: string) {
         toGroupItems(structure),
     );
     const [previousStructure, setPreviousStructure] = useState(structure);
+    const [savedGroups, setSavedGroups] = useState<string | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
     const [activeItem, setActiveItem] = useState<any>(null);
 
     if (structure !== previousStructure) {
         setPreviousStructure(structure);
-        setGroups(toGroupItems(structure));
+        setSavedGroups(null);
+        // A background refetch must not wipe unsaved edits.
+        const cleanGroups =
+            savedGroups ?? serializeGroups(toGroupItems(previousStructure));
+        if (serializeGroups(groups) === cleanGroups) {
+            setGroups(toGroupItems(structure));
+        }
     }
 
     const [layout] = useState<"vertical" | "horizontal">("vertical");
@@ -482,21 +489,27 @@ function useStructureEditorState(statusPageId: string) {
     };
 
     const handleSave = () => {
-        updateStructureMutation.mutate({
-            id: statusPageId,
-            groups: groups.map((g) => ({
-                id: g.id.startsWith("temp-") ? undefined : g.id,
-                name: g.name || "Untitled Section",
-                collapsible: g.collapsible,
-                defaultCollapsed: g.collapsible ? g.defaultCollapsed : false,
-                monitors: g.monitors.map((m) => ({
-                    id: m.id,
-                    style: getMonitorStyle(m),
-                    displayName: normalizeMonitorDisplayName(m.displayName),
-                    description: m.description,
+        const submittedGroups = serializeGroups(groups);
+        updateStructureMutation.mutate(
+            {
+                id: statusPageId,
+                groups: groups.map((g) => ({
+                    id: g.id.startsWith("temp-") ? undefined : g.id,
+                    name: g.name || "Untitled Section",
+                    collapsible: g.collapsible,
+                    defaultCollapsed: g.collapsible
+                        ? g.defaultCollapsed
+                        : false,
+                    monitors: g.monitors.map((m) => ({
+                        id: m.id,
+                        style: getMonitorStyle(m),
+                        displayName: normalizeMonitorDisplayName(m.displayName),
+                        description: m.description,
+                    })),
                 })),
-            })),
-        });
+            },
+            { onSuccess: () => setSavedGroups(submittedGroups) },
+        );
     };
 
     return {
