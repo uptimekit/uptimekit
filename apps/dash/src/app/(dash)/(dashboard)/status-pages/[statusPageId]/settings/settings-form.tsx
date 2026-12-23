@@ -362,75 +362,80 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
     const statusPageBaseDomain = getStatusPageBaseDomain(statusPageDomain);
     return (
         <Form {...form}>
-            <form
-                onSubmit={form.handleSubmit(submitSettings)}
-                className="mb-10 space-y-10"
-            >
-                <BasicInformationSection
-                    form={form}
-                    baseDomain={statusPageBaseDomain}
-                />
+            <div data-full-width className="@container">
+                <div className="grid @5xl:grid-cols-[32rem_minmax(0,1fr)] @7xl:grid-cols-[36rem_minmax(0,1fr)] grid-cols-1 gap-x-8 gap-y-10">
+                    <div className="@container min-w-0">
+                        <form
+                            onSubmit={form.handleSubmit(submitSettings)}
+                            className="mb-10 space-y-10"
+                        >
+                            <BasicInformationSection
+                                form={form}
+                                baseDomain={statusPageBaseDomain}
+                            />
 
-                <Separator />
+                            <Separator />
 
-                <LinksSection form={form} />
+                            <LinksSection form={form} />
 
-                <Separator />
+                            <Separator />
 
-                <LinkedStatusPagesSettings
-                    form={form}
-                    statusPageId={statusPageId}
-                    savedPages={statusPage?.linkedStatusPages ?? []}
-                />
+                            <LinkedStatusPagesSettings
+                                form={form}
+                                statusPageId={statusPageId}
+                                savedPages={statusPage?.linkedStatusPages ?? []}
+                            />
 
-                <Separator />
+                            <Separator />
 
-                <PersonalizationSection
-                    form={form}
-                    statusPage={statusPage}
-                    isPrivate={isPrivate}
-                    defaultSectionCollapsible={defaultSectionCollapsible}
-                    themeCapabilities={themeCapabilities}
-                    faviconOpen={faviconOpen}
-                    setFaviconOpen={setFaviconOpen}
-                    colorThemes={colorThemes}
-                    barDayOptions={barDayOptions}
-                    percentDigitsOptions={percentDigitsOptions}
-                    visibilityOptions={visibilityOptions}
-                    optionCardClassName={optionCardClassName}
-                />
+                            <PersonalizationSection
+                                form={form}
+                                statusPage={statusPage}
+                                isPrivate={isPrivate}
+                                defaultSectionCollapsible={
+                                    defaultSectionCollapsible
+                                }
+                                themeCapabilities={themeCapabilities}
+                                faviconOpen={faviconOpen}
+                                setFaviconOpen={setFaviconOpen}
+                                colorThemes={colorThemes}
+                                barDayOptions={barDayOptions}
+                                percentDigitsOptions={percentDigitsOptions}
+                                visibilityOptions={visibilityOptions}
+                                optionCardClassName={optionCardClassName}
+                            />
 
-                <Separator />
+                            <Separator />
 
-                {selectedThemeId === "beacon" ? (
-                    <>
-                        <BeaconLookSection form={form} />
-                        <Separator />
-                    </>
-                ) : null}
+                            {selectedThemeId === "beacon" ? (
+                                <>
+                                    <BeaconLookSection form={form} />
+                                    <Separator />
+                                </>
+                            ) : null}
 
-                {selectedThemeId === "uppies" ? (
-                    <>
-                        <UppiesLookSection form={form} />
-                        <Separator />
-                    </>
-                ) : null}
+                            {selectedThemeId === "uppies" ? (
+                                <>
+                                    <UppiesLookSection form={form} />
+                                    <Separator />
+                                </>
+                            ) : null}
 
-                <StatusPagePreview form={form} />
-
-                <Separator />
-
-                <CustomDomainSection
-                    form={form}
-                    baseDomain={statusPageBaseDomain}
-                />
-            </form>
-            <SaveBar
-                visible={form.formState.isDirty}
-                isPending={updateStatusPage.isPending}
-                onSave={handleSaveChanges}
-                onDiscard={handleDiscard}
-            />
+                            <CustomDomainSection
+                                form={form}
+                                baseDomain={statusPageBaseDomain}
+                            />
+                        </form>
+                        <SaveBar
+                            visible={form.formState.isDirty}
+                            isPending={updateStatusPage.isPending}
+                            onSave={handleSaveChanges}
+                            onDiscard={handleDiscard}
+                        />
+                    </div>
+                    <StatusPagePreview form={form} />
+                </div>
+            </div>
         </Form>
     );
 }
@@ -446,7 +451,7 @@ function BasicInformationSection({
     baseDomain: string;
 }) {
     return (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
+        <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-x-8 gap-y-5">
             <div className="space-y-2">
                 <div className="flex items-center gap-2">
                     <h2 className="font-semibold text-lg leading-none tracking-tight">
@@ -458,9 +463,9 @@ function BasicInformationSection({
                     your services.
                 </p>
             </div>
-            <Card className="md:col-span-2">
+            <Card className="@3xl:col-span-2">
                 <CardContent className="grid gap-6 p-6">
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <div className="grid gap-6">
                         <FormField
                             control={form.control}
                             name="name"
@@ -517,7 +522,7 @@ function BasicInformationSection({
 
 function LinksSection({ form }: { form: SettingsFormApi }) {
     return (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
+        <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-x-8 gap-y-5">
             <div className="space-y-2">
                 <h2 className="font-semibold text-lg leading-none tracking-tight">
                     Links & URLs
@@ -527,9 +532,9 @@ function LinksSection({ form }: { form: SettingsFormApi }) {
                     your website?
                 </p>
             </div>
-            <Card className="md:col-span-2">
+            <Card className="@3xl:col-span-2">
                 <CardContent className="grid gap-6 p-6">
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <div className="grid @xl:grid-cols-2 grid-cols-1 gap-6">
                         <FormField
                             control={form.control}
                             name="websiteUrl"
@@ -623,7 +628,7 @@ function LinkedStatusPagesSettings({
     );
 
     return (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
+        <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-x-8 gap-y-5">
             <div className="space-y-2">
                 <h2 className="font-semibold text-lg leading-none tracking-tight">
                     Linked status pages
@@ -633,7 +638,7 @@ function LinkedStatusPagesSettings({
                     live status, at the bottom of this page.
                 </p>
             </div>
-            <Card className="md:col-span-2">
+            <Card className="@3xl:col-span-2">
                 <CardContent className="grid gap-6 p-6">
                     <FormField
                         control={form.control}
@@ -752,7 +757,7 @@ function PersonalizationSection({
     optionCardClassName: string;
 }) {
     return (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
+        <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-x-8 gap-y-5">
             <div className="space-y-2">
                 <h2 className="font-semibold text-lg leading-none tracking-tight">
                     Personalization
@@ -766,7 +771,7 @@ function PersonalizationSection({
                     like dark theme, translations, and custom favicon.
                 </p>
             </div>
-            <Card className="md:col-span-2">
+            <Card className="@3xl:col-span-2">
                 <CardContent className="grid gap-6 p-6">
                     <ThemeSelectionFields
                         form={form}
@@ -822,7 +827,7 @@ function ThemeSelectionFields({
     colorThemes: SettingsOption[];
 }) {
     return (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid @xl:grid-cols-2 grid-cols-1 gap-6">
             <FormField
                 control={form.control}
                 name="themeId"
@@ -932,7 +937,7 @@ function StatusBehaviorFields({
 }) {
     return (
         <>
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="grid @xl:grid-cols-2 grid-cols-1 gap-6">
                 <FormField
                     control={form.control}
                     name="isPrivate"
@@ -1071,7 +1076,7 @@ function StatusBehaviorFields({
                 />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid @xl:grid-cols-2 grid-cols-1 gap-4">
                 <FormField
                     control={form.control}
                     name="defaultSectionCollapsible"
@@ -1188,7 +1193,7 @@ function LayoutAndUptimeFields({
                                 <RadioGroup
                                     onValueChange={field.onChange}
                                     value={field.value}
-                                    className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2"
+                                    className="grid auto-rows-fr @xl:grid-cols-2 grid-cols-1 gap-4"
                                 >
                                     <FormItem className="h-full">
                                         <FormLabel className="pb-2 [&:has([data-state=checked])>div]:border-primary">
@@ -1288,7 +1293,7 @@ function LayoutAndUptimeFields({
                             <RadioGroup
                                 onValueChange={field.onChange}
                                 value={field.value}
-                                className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2"
+                                className="grid auto-rows-fr @xl:grid-cols-2 grid-cols-1 gap-4"
                             >
                                 {capabilities.barStyles.includes("normal") ? (
                                     <FormItem className="h-full w-full">
@@ -1564,7 +1569,7 @@ function CustomDomainSection({
     baseDomain: string;
 }) {
     return (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
+        <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-x-8 gap-y-5">
             <div className="space-y-2">
                 <h2 className="font-semibold text-lg leading-none tracking-tight">
                     Custom domain
@@ -1575,7 +1580,7 @@ function CustomDomainSection({
                     through your proxy.
                 </p>
             </div>
-            <Card className="md:col-span-2">
+            <Card className="@3xl:col-span-2">
                 <CardContent className="grid gap-6 p-6">
                     <FormField
                         control={form.control}

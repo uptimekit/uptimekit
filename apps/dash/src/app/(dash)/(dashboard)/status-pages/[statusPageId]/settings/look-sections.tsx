@@ -250,8 +250,8 @@ function LookTextFields({
                     </FormItem>
                 )}
             />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                <div className="md:col-span-2">
+            <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-6">
+                <div className="@3xl:col-span-2">
                     <FormField
                         control={form.control}
                         name={`${prefix}.announcement`}
@@ -305,14 +305,14 @@ function LookSection({
     children: ReactNode;
 }) {
     return (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
+        <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-x-8 gap-y-5">
             <div className="space-y-2">
                 <h2 className="font-semibold text-lg leading-none tracking-tight">
                     {title}
                 </h2>
                 <p className="text-muted-foreground text-sm">{description}</p>
             </div>
-            <Card className="md:col-span-2">
+            <Card className="@3xl:col-span-2">
                 <CardContent className="grid gap-6 p-6">{children}</CardContent>
             </Card>
         </div>
@@ -330,7 +330,7 @@ export function BeaconLookSection({ form }: { form: SettingsFormApi }) {
                 prefix="beacon"
                 description="Buttons, links and a faint tint. Every hue from 0 to 360 stays readable in light and dark. Black and white leaves color to the status."
             />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-6">
                 <LookSelect
                     form={form}
                     name="beacon.backdrop"
@@ -391,7 +391,7 @@ export function UppiesLookSection({ form }: { form: SettingsFormApi }) {
                 prefix="uppies"
                 description="Links, the brand name and focus rings. Any hue from 0 to 360 keeps its contrast in light and dark."
             />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-6">
                 <LookSelect
                     form={form}
                     name="uppies.surface"

@@ -71,7 +71,7 @@ export function AppShell({
                     {...scroll}
                     className="relative min-h-0 flex-1 overflow-y-auto rounded-t-xl border-t bg-background bg-clip-padding ps-4 pe-2.5 shadow-xs/5 [scrollbar-gutter:stable] md:rounded-xl md:border"
                 >
-                    <div className="mx-auto flex min-h-full w-full max-w-312 flex-col gap-6 py-6">
+                    <div className="mx-auto flex min-h-full w-full max-w-312 flex-col gap-6 py-6 has-data-full-width:max-w-none">
                         <OfflineWorkersBanner />
                         {children}
                     </div>
