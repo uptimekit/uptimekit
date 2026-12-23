@@ -1,10 +1,4 @@
-/* Allo, SIL Open Font License (allo-OFL.txt). Latin only; the rest falls back. */
-@font-face {
-    font-family: "Allo";
-    src: url("./allo-latin.woff2") format("woff2");
-    font-weight: 100 900;
-    font-display: swap;
-}
+@import "../../../fonts/allo.css";
 
 /* The page's look sets --beacon-* (look.ts). The tokens below read them, so
    custom CSS can still override any token the usual way. */
