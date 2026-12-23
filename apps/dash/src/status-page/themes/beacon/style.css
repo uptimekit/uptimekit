@@ -76,26 +76,3 @@
 .beacon-tint > * {
     color: color-mix(in oklab, currentColor 62%, var(--foreground));
 }
-
-/* While a day is open, the other services step back. */
-.beacon-service > *,
-.beacon-group {
-    transition:
-        opacity 0.2s,
-        filter 0.2s;
-}
-
-.beacon-services:has([data-uptime-open])
-    .beacon-service:not(:has([data-uptime-open]))
-    > *,
-.beacon-services:has([data-uptime-open]) .beacon-group {
-    opacity: 0.32;
-    filter: blur(1.5px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .beacon-service > *,
-    .beacon-group {
-        transition: none;
-    }
-}

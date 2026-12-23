@@ -28,7 +28,7 @@ function ServiceRow({
     const hasHistory = monitor.displayStyle === "history";
 
     return (
-        <li className="beacon-service">
+        <li>
             <div className="flex items-center gap-2">
                 <h3 className="min-w-0 truncate font-medium">{monitor.name}</h3>
                 {monitor.currentStatus !== "operational" || !hasHistory ? (
@@ -88,7 +88,7 @@ function ServiceGroup({
     if (!group.collapsible) {
         return (
             <div data-uptime-surface="" className={panel}>
-                <p className="beacon-group mb-2 text-muted-foreground text-xs">
+                <p className="mb-2 text-muted-foreground text-xs">
                     {group.name}
                 </p>
                 {list}
@@ -102,7 +102,7 @@ function ServiceGroup({
             open={!group.defaultCollapsed}
             className={cn(panel, "group/section not-open:py-3")}
         >
-            <summary className="beacon-group flex cursor-pointer list-none items-center gap-2 text-muted-foreground text-xs group-open/section:mb-2 [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-muted-foreground text-xs group-open/section:mb-2 [&::-webkit-details-marker]:hidden">
                 {group.name}
                 <span className="ml-auto group-open/section:hidden">
                     <StatusBadge status={getSectionStatus(monitors)} />
@@ -127,11 +127,7 @@ export function Services({
     const groups = monitorGroups.filter((group) => group.monitors.length > 0);
 
     return (
-        <Frame
-            title="Services"
-            aside={`Last ${design.barDays} days`}
-            className="beacon-services"
-        >
+        <Frame title="Services" aside={`Last ${design.barDays} days`}>
             {groups.length > 0 ? (
                 groups.map((group) => (
                     <ServiceGroup

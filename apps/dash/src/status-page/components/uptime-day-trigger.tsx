@@ -144,7 +144,6 @@ export function UptimeDayTrigger({
                 ref={triggerRef}
                 role="slider"
                 tabIndex={0}
-                data-uptime-open={activeDay ? "" : undefined}
                 aria-label={`${label} daily uptime`}
                 aria-valuemin={1}
                 aria-valuemax={days.length}
@@ -187,7 +186,7 @@ export function UptimeDayTrigger({
                         };
                     }}
                     side="bottom"
-                    // Clears the days that grow around the pointer.
+                    // Clears the outline of the open day.
                     sideOffset={6}
                     collisionPadding={0}
                     className="z-50 w-(--anchor-width)"

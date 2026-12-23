@@ -30,9 +30,6 @@ const stackedSegments: [keyof BarSegments, string][] = [
     ["maintenance", "bg-blue-500"],
 ];
 
-// How much the days around the pointer grow, by distance from it.
-const swell = ["scale-y-140", "scale-y-125", "scale-y-110"];
-
 function StackedDay({ day }: { day: UptimeDay }) {
     const segments = calculateBarSegments(day);
 
@@ -125,11 +122,11 @@ export function UptimeBars({
                     <div
                         key={day.date}
                         className={cn(
-                            "flex h-full min-w-0 flex-1 flex-col overflow-hidden transition-transform duration-100 ease-out motion-reduce:transition-none",
+                            "flex h-full min-w-0 flex-1 flex-col overflow-hidden",
                             dayClassName,
                             style === "normal" && statusColors[day.status],
-                            activeIndex !== null &&
-                                swell[Math.abs(index - activeIndex)],
+                            index === activeIndex &&
+                                "outline-2 outline-foreground outline-offset-1",
                         )}
                     >
                         {style === "length" ? <StackedDay day={day} /> : null}
