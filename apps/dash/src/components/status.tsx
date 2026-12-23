@@ -104,6 +104,11 @@ export function getIncidentStatus(
     return new Date(incident.startedAt) > now ? "scheduled" : "in_progress";
 }
 
+/** Also true for maintenance that nobody closed but whose planned end has passed. */
+export function isIncidentOver(incident: IncidentLike, now?: Date): boolean {
+    return ["resolved", "completed"].includes(getIncidentStatus(incident, now));
+}
+
 export function getIncidentStatusLook(incident: IncidentLike): StatusLook {
     return (
         incidentStatuses[getIncidentStatus(incident)] ??
@@ -119,9 +124,9 @@ export function getReportStatusLook(status: string): StatusLook {
 /** The round icon at the start of an incident row: red or amber only while it is open. */
 export function IncidentWell({ incident }: { incident: IncidentLike }) {
     const look = getIncidentStatusLook(incident);
-    const isOpen = !["resolved", "completed", "scheduled"].includes(
-        getIncidentStatus(incident),
-    );
+    const isOpen =
+        !isIncidentOver(incident) &&
+        getIncidentStatus(incident) !== "scheduled";
     return (
         <StatusWell
             icon={

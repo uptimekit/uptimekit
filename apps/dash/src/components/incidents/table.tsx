@@ -28,6 +28,7 @@ import {
     EmptyList,
     getIncidentStatusLook,
     IncidentWell,
+    isIncidentOver,
     SeverityBadge,
     StatusBadge,
 } from "@/components/status";
@@ -262,7 +263,7 @@ function useIncidentsTableModel() {
     const { selectedOpenIds, selectedUnacknowledgedOpenIds } =
         selectedIncidents.reduce(
             (result, incident) => {
-                if (!incident.endedAt) {
+                if (!isIncidentOver(incident)) {
                     result.selectedOpenIds.push(incident.id);
                     if (!incident.acknowledgedAt) {
                         result.selectedUnacknowledgedOpenIds.push(incident.id);
@@ -1216,21 +1217,24 @@ function IncidentTableRow({
                             <FontAwesomeIcon icon={faEye} className="h-4 w-4" />
                             View details
                         </DropdownMenuItem>
-                        {!incident.endedAt && !incident.acknowledgedAt && (
-                            <DropdownMenuItem
-                                disabled={bulkIncidentAction.isPending}
-                                onSelect={() => {
-                                    runBulkAction("acknowledge", [incident.id]);
-                                }}
-                            >
-                                <FontAwesomeIcon
-                                    icon={faHandshake}
-                                    className="h-4 w-4"
-                                />
-                                Acknowledge
-                            </DropdownMenuItem>
-                        )}
-                        {!incident.endedAt && (
+                        {!isIncidentOver(incident) &&
+                            !incident.acknowledgedAt && (
+                                <DropdownMenuItem
+                                    disabled={bulkIncidentAction.isPending}
+                                    onSelect={() => {
+                                        runBulkAction("acknowledge", [
+                                            incident.id,
+                                        ]);
+                                    }}
+                                >
+                                    <FontAwesomeIcon
+                                        icon={faHandshake}
+                                        className="h-4 w-4"
+                                    />
+                                    Acknowledge
+                                </DropdownMenuItem>
+                            )}
+                        {!isIncidentOver(incident) && (
                             <DropdownMenuItem
                                 disabled={bulkIncidentAction.isPending}
                                 onSelect={() => {

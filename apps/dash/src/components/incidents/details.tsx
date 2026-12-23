@@ -21,6 +21,7 @@ import { GroupedMonitorCombobox } from "@/components/monitors/grouped-monitor-co
 import {
     getIncidentStatusLook,
     IncidentWell,
+    isIncidentOver,
     SeverityBadge,
     StatusBadge,
 } from "@/components/status";
@@ -241,7 +242,11 @@ function IncidentStats({
     currentTime: number;
 }) {
     const startedAt = new Date(incident.startedAt);
-    const endedAt = incident.endedAt ? new Date(incident.endedAt) : null;
+    // Maintenance that nobody closed ended when it was planned to.
+    const end =
+        incident.endedAt ??
+        (isIncidentOver(incident) ? incident.plannedEndAt : null);
+    const endedAt = end ? new Date(end) : null;
     const showPlannedEnd = isMaintenance && !endedAt;
 
     const stats = [
@@ -681,7 +686,7 @@ export function IncidentDetails({ id }: { id: string }) {
         );
     }
 
-    const isResolved = incident.status === "resolved";
+    const isResolved = isIncidentOver(incident);
     const isAcknowledged = !!incident.acknowledgedAt;
     const isMaintenance = incident.severity === "maintenance";
 

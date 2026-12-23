@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getIncidentStatus, getMonitorStatusLook } from "./status";
+import {
+    getIncidentStatus,
+    getMonitorStatusLook,
+    isIncidentOver,
+} from "./status";
 
 const now = new Date("2026-12-23T12:00:00Z");
 const at = (time: string) => `2026-12-23T${time}:00Z`;
@@ -36,6 +40,24 @@ describe("getIncidentStatus", () => {
         expect(
             getIncidentStatus({ ...incident, endedAt: at("11:30") }, now),
         ).toBe("resolved");
+    });
+});
+
+describe("isIncidentOver", () => {
+    it("counts maintenance as over once its planned end passed", () => {
+        const maintenance = {
+            severity: "maintenance",
+            status: "investigating",
+            startedAt: at("10:00"),
+            plannedEndAt: at("11:30"),
+        };
+        expect(isIncidentOver(maintenance, now)).toBe(true);
+        expect(
+            isIncidentOver({ ...maintenance, plannedEndAt: at("12:30") }, now),
+        ).toBe(false);
+        expect(isIncidentOver({ ...maintenance, severity: "major" }, now)).toBe(
+            false,
+        );
     });
 });
 
