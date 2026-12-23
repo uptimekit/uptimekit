@@ -26,6 +26,8 @@ export async function renderPreview(draft: PreviewDraft) {
 
     return (
         <ThemePageWrapper
+            // Some themes read this only once, so a change has to start them over.
+            key={`${design.defaultSectionCollapsible}-${design.defaultSectionCollapsed}`}
             themeId={design.themeId}
             theme={design.theme}
             ThemeComponent={await loadThemeComponent(design.themeId)}
