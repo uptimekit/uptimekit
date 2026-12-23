@@ -14,7 +14,6 @@ import { protectedProcedure, writeProcedure } from "../index";
 import { getAuditUserId } from "../lib/audit-user";
 import { publishAppEvent } from "../lib/events";
 import { getClosingTime } from "../lib/maintenance-status";
-import { processPendingNotifications } from "../pkg/notifications";
 
 const incidentTimestampSchema = z.coerce.date();
 const incidentPaginationNumberSchema = z.preprocess(
@@ -283,6 +282,33 @@ async function assertOrganizationResources(
         throw new ORPCError("BAD_REQUEST", {
             message:
                 "One or more status pages do not belong to the active organization",
+        });
+    }
+}
+
+async function assertNoOpenIncidentForAlert(item: {
+    organizationId: string;
+    externalId: string | null;
+    externalSource: string | null;
+}) {
+    if (!item.externalId || !item.externalSource) {
+        return;
+    }
+
+    const openIncident = await db.query.incident.findFirst({
+        where: and(
+            eq(incident.organizationId, item.organizationId),
+            eq(incident.externalSource, item.externalSource),
+            eq(incident.externalId, item.externalId),
+            isNull(incident.endedAt),
+        ),
+        columns: { id: true },
+    });
+
+    if (openIncident) {
+        throw new ORPCError("CONFLICT", {
+            message:
+                "This alert already has a newer open incident. Merge the two instead of reopening this one.",
         });
     }
 }
@@ -562,7 +588,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-created");
 
             return { id };
         }),
@@ -603,6 +628,9 @@ export const incidentsRouter = {
             }
 
             const endedAt = input.endedAt ?? null;
+            if (existing.endedAt && !endedAt) {
+                await assertNoOpenIncidentForAlert(existing);
+            }
             ensureValidTimeline(
                 input.startedAt,
                 endedAt,
@@ -762,7 +790,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-updated");
 
             return { success: true };
         }),
@@ -833,7 +860,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-acknowledged");
 
             return { success: true };
         }),
@@ -908,7 +934,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-resolved");
 
             return { success: true };
         }),
@@ -1014,18 +1039,6 @@ export const incidentsRouter = {
             const mergedCount = sources.length;
 
             await db.transaction(async (tx) => {
-                await tx
-                    .update(incident)
-                    .set({
-                        startedAt,
-                        endedAt,
-                        status,
-                        severity,
-                        resolvedAt: endedAt,
-                        updatedAt: now,
-                    })
-                    .where(eq(incident.id, target.id));
-
                 if (monitorLinksToInsert.length > 0) {
                     await tx
                         .insert(incidentMonitor)
@@ -1063,6 +1076,20 @@ export const incidentsRouter = {
                     .delete(incident)
                     .where(inArray(incident.id, input.sourceIncidentIds));
 
+                // After the sources are gone: reopening the target could clash
+                // with a source that is open for the same external alert.
+                await tx
+                    .update(incident)
+                    .set({
+                        startedAt,
+                        endedAt,
+                        status,
+                        severity,
+                        resolvedAt: endedAt,
+                        updatedAt: now,
+                    })
+                    .where(eq(incident.id, target.id));
+
                 await publishAppEvent(
                     "incident.merged",
                     {
@@ -1076,7 +1103,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-merged");
 
             return {
                 id: target.id,
@@ -1135,7 +1161,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-comment-added");
 
             return { success: true };
         }),
@@ -1298,7 +1323,6 @@ export const incidentsRouter = {
                     { tx },
                 );
             });
-            await processPendingNotifications("incident-deleted");
 
             return { success: true };
         }),

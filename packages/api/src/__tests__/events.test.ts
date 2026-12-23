@@ -43,6 +43,7 @@ describe("publishAppEvent", () => {
 
         expect(mocks.values).toHaveBeenCalledWith({
             id: "event-1",
+            createdAt: expect.anything(),
             eventName: "incident.created",
             organizationId: "org-1",
             payload: {
@@ -54,6 +55,24 @@ describe("publishAppEvent", () => {
             },
         });
         expect(mocks.execute).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves delayed events to the sweep", async () => {
+        await publishAppEvent(
+            "incident.deleted",
+            {
+                incidentId: "incident-1",
+                organizationId: "org-1",
+                title: "API down",
+                severity: "major",
+            },
+            { delaySeconds: 60 },
+        );
+
+        expect(mocks.values).toHaveBeenCalledWith(
+            expect.objectContaining({ availableAt: expect.anything() }),
+        );
+        expect(mocks.execute).not.toHaveBeenCalled();
     });
 
     it("uses the provided transaction client", async () => {

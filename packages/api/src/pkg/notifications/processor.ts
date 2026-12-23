@@ -18,7 +18,9 @@ export const STALE_PROCESSING_MS = 5 * 60 * 1000;
 export const SWEEP_INTERVAL_MS = 30_000;
 const MAX_RETRY_DELAY_MS = 15 * 60 * 1000;
 const BASE_RETRY_DELAY_MS = 30_000;
-const DEFAULT_BATCH_SIZE = 25;
+const LOCK_REFRESH_INTERVAL_MS = 60_000;
+// Slow deliveries must not hold up alerts of other organizations.
+const MAX_CONCURRENT_DRAINS = 8;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 5_000;
 const TIMESERIES_PERSIST_EVENT: AppEventName = "monitor.timeseries.persist";
@@ -29,6 +31,7 @@ export interface AppEventOutboxRow {
     organization_id: string;
     payload: unknown;
     attempts: number;
+    last_error: string | null;
     created_at: Date;
     available_at: Date;
 }
@@ -85,6 +88,7 @@ export function mapOutboxRowToEvent(row: AppEventOutboxRow): PersistedAppEvent {
         organizationId: row.organization_id,
         payload: row.payload as AppEvents[AppEventName],
         attempts: row.attempts,
+        previouslyFailed: row.last_error !== null,
         createdAt: row.created_at,
         availableAt: row.available_at,
     };
@@ -100,7 +104,9 @@ export async function dispatchPersistedAppEvent(event: PersistedAppEvent) {
 
     const results = await Promise.allSettled([
         handleIntegrationEvent(event),
-        handleSubscriberEvent(event),
+        // Subscriber delivery never fails the event, so a retry after a failed
+        // integration must not email everyone again.
+        event.previouslyFailed ? undefined : handleSubscriberEvent(event),
     ]);
 
     const failures = results.filter((result) => result.status === "rejected");
@@ -114,30 +120,48 @@ export async function dispatchPersistedAppEvent(event: PersistedAppEvent) {
     );
 }
 
-export async function claimPendingEvents(input: {
+/**
+ * Claim the next event, if any. An event waits while an earlier one of the same
+ * incident is being delivered or is due, so "resolved" cannot overtake
+ * "created".
+ */
+export async function claimNextEvent(input: {
     sql?: NotificationSqlClient;
     workerId: string;
-    batchSize?: number;
     staleProcessingMs?: number;
-}) {
+}): Promise<AppEventOutboxRow | undefined> {
     const sql = input.sql ?? postgresClient;
-    const batchSize = input.batchSize ?? DEFAULT_BATCH_SIZE;
     const staleProcessingMs = input.staleProcessingMs ?? STALE_PROCESSING_MS;
 
-    return sql<AppEventOutboxRow[]>`
+    const [row] = await sql<AppEventOutboxRow[]>`
 		with next_events as (
-			select id
-			from app_event_outbox
+			select candidate.id
+			from app_event_outbox candidate
 			where (
-				status = 'pending'
-				and available_at <= now()
-			) or (
-				status = 'processing'
-				and locked_at < now() - (${staleProcessingMs} * interval '1 millisecond')
+				(
+					candidate.status = 'pending'
+					and candidate.available_at <= now()
+				) or (
+					candidate.status = 'processing'
+					and candidate.locked_at < now() - (${staleProcessingMs} * interval '1 millisecond')
+				)
 			)
-			order by available_at asc, created_at asc
-			limit ${batchSize}
-			for update skip locked
+			and not exists (
+				select 1
+				from app_event_outbox earlier
+				where (
+					earlier.status = 'processing'
+					or (
+						earlier.status = 'pending'
+						and earlier.available_at <= now()
+					)
+				)
+				and earlier.payload->>'incidentId' = candidate.payload->>'incidentId'
+				and earlier.created_at < candidate.created_at
+			)
+			order by candidate.available_at asc, candidate.created_at asc
+			limit 1
+			for update of candidate skip locked
 		)
 		update app_event_outbox event
 		set
@@ -154,9 +178,38 @@ export async function claimPendingEvents(input: {
 			event.organization_id,
 			event.payload,
 			event.attempts,
+			event.last_error,
 			event.created_at,
 			event.available_at
 	`;
+
+    return row;
+}
+
+/** Keep a claimed event from looking abandoned while it is being delivered. */
+async function withLockRefresh<T>(
+    input: { id: string; workerId: string; sql: NotificationSqlClient },
+    fn: () => Promise<T>,
+) {
+    const { id, workerId, sql } = input;
+    const timer = setInterval(() => {
+        sql`
+			update app_event_outbox
+			set locked_at = now()
+			where id = ${id}
+				and status = 'processing'
+				and locked_by = ${workerId}
+		`.catch((error) =>
+            logger.error(`Failed to refresh the lock on event ${id}`, error),
+        );
+    }, LOCK_REFRESH_INTERVAL_MS);
+    timer.unref?.();
+
+    try {
+        return await fn();
+    } finally {
+        clearInterval(timer);
+    }
 }
 
 export async function markEventProcessed(
@@ -274,27 +327,23 @@ export async function processAppEventRow(
     }
 }
 
-export async function drainPendingEvents(input: {
+async function drainPendingEvents(input: {
     workerId: string;
-    sql?: NotificationSqlClient;
-    batchSize?: number;
+    sql: NotificationSqlClient;
+    onClaim: () => void;
 }) {
-    const sql = input.sql ?? postgresClient;
+    const { workerId, sql } = input;
     let processed = 0;
 
     while (true) {
-        const rows = await claimPendingEvents({
-            sql,
-            workerId: input.workerId,
-            batchSize: input.batchSize,
-        });
-
-        if (rows.length === 0) {
+        const row = await claimNextEvent({ sql, workerId });
+        if (!row) {
             return processed;
         }
 
-        for (const row of rows) {
-            await processAppEventRow(row, {
+        input.onClaim();
+        await withLockRefresh({ id: row.id, workerId, sql }, () =>
+            processAppEventRow(row, {
                 markFailed: (failure) =>
                     markEventFailed(
                         { ...failure, eventName: row.event_name },
@@ -302,9 +351,9 @@ export async function drainPendingEvents(input: {
                     ),
                 markProcessed: (id) =>
                     completeAppEvent({ id, event_name: row.event_name }, sql),
-            });
-            processed++;
-        }
+            }),
+        );
+        processed++;
     }
 }
 
@@ -357,7 +406,8 @@ export class PostgresNotificationWorker {
     private sweepInterval: ReturnType<typeof setInterval> | undefined;
     private cleanupInterval: ReturnType<typeof setInterval> | undefined;
     private unlisten: (() => Promise<void>) | undefined;
-    private drainPromise: Promise<void> | undefined;
+    private readonly activeDrains = new Set<Promise<void>>();
+    private stopping = false;
 
     constructor(
         input: { workerId?: string; sql?: NotificationSqlClient } = {},
@@ -392,7 +442,7 @@ export class PostgresNotificationWorker {
         );
         this.cleanupInterval.unref?.();
 
-        await this.drain();
+        void this.drain();
         void this.cleanup();
     }
 
@@ -409,14 +459,19 @@ export class PostgresNotificationWorker {
         }
     }
 
+    /**
+     * Start one more delivery loop. Every claimed event starts another, so a
+     * backlog spreads over all of them.
+     */
     async drain() {
-        if (this.drainPromise) {
-            return this.drainPromise;
+        if (this.stopping || this.activeDrains.size >= MAX_CONCURRENT_DRAINS) {
+            return;
         }
 
-        this.drainPromise = drainPendingEvents({
+        const drain: Promise<void> = drainPendingEvents({
             workerId: this.workerId,
             sql: this.sql,
+            onClaim: () => void this.drain(),
         })
             .then((count) => {
                 if (count > 0) {
@@ -429,13 +484,16 @@ export class PostgresNotificationWorker {
                 logger.error("Failed to drain app events", error);
             })
             .finally(() => {
-                this.drainPromise = undefined;
+                this.activeDrains.delete(drain);
             });
+        this.activeDrains.add(drain);
 
-        return this.drainPromise;
+        return drain;
     }
 
     async stop() {
+        this.stopping = true;
+
         if (this.sweepInterval) {
             clearInterval(this.sweepInterval);
             this.sweepInterval = undefined;
@@ -451,9 +509,7 @@ export class PostgresNotificationWorker {
             this.unlisten = undefined;
         }
 
-        if (this.drainPromise) {
-            await this.drainPromise;
-        }
+        await Promise.all(this.activeDrains);
     }
 }
 
@@ -501,10 +557,4 @@ export async function stopManagedNotificationWorker() {
 
     state.worker = undefined;
     state.startPromise = undefined;
-}
-
-export async function processPendingNotifications(source = "api-inline") {
-    await drainPendingEvents({
-        workerId: `${source}-${process.pid}`,
-    });
 }

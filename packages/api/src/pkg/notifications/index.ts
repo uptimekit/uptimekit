@@ -1,9 +1,8 @@
 export {
-    claimPendingEvents,
+    claimNextEvent,
     cleanupAppEventOutbox,
     deleteAppEvent,
     dispatchPersistedAppEvent,
-    drainPendingEvents,
     ensureNotificationWorkerStarted,
     getNextRetryAt,
     MAX_EVENT_ATTEMPTS,
@@ -12,7 +11,6 @@ export {
     markEventProcessed,
     PostgresNotificationWorker,
     processAppEventRow,
-    processPendingNotifications,
     startNotificationWorker,
     stopManagedNotificationWorker,
 } from "./processor";

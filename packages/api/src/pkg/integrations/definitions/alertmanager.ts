@@ -1,6 +1,6 @@
 import { db } from "@uptimekit/db";
 import { incident, incidentActivity } from "@uptimekit/db/schema/incidents";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { publishAppEvent } from "../../../lib/events";
 import type { IntegrationDefinition } from "../registry";
@@ -58,16 +58,17 @@ export async function processAlertManagerWebhook(
         const externalId = alert.fingerprint;
         const externalSource = "alertmanager";
 
-        const existingIncident = await db.query.incident.findFirst({
+        const openIncident = await db.query.incident.findFirst({
             where: and(
                 eq(incident.organizationId, organizationId),
                 eq(incident.externalSource, externalSource),
                 eq(incident.externalId, externalId),
+                isNull(incident.endedAt),
             ),
         });
 
         if (alert.status === "firing") {
-            if (existingIncident && !existingIncident.endedAt) {
+            if (openIncident) {
                 result.skipped++;
                 continue;
             }
@@ -129,12 +130,7 @@ export async function processAlertManagerWebhook(
 
             result.created++;
         } else if (alert.status === "resolved" && config.autoResolve) {
-            if (!existingIncident) {
-                result.skipped++;
-                continue;
-            }
-
-            if (existingIncident.endedAt) {
+            if (!openIncident) {
                 result.skipped++;
                 continue;
             }
@@ -150,11 +146,11 @@ export async function processAlertManagerWebhook(
                         resolvedAt: now,
                         updatedAt: now,
                     })
-                    .where(eq(incident.id, existingIncident.id));
+                    .where(eq(incident.id, openIncident.id));
 
                 await tx.insert(incidentActivity).values({
                     id: crypto.randomUUID(),
-                    incidentId: existingIncident.id,
+                    incidentId: openIncident.id,
                     message:
                         "Incident automatically resolved by Prometheus AlertManager",
                     type: "event",
@@ -164,16 +160,16 @@ export async function processAlertManagerWebhook(
                 await publishAppEvent(
                     "incident.resolved",
                     {
-                        incidentId: existingIncident.id,
+                        incidentId: openIncident.id,
                         organizationId,
-                        title: existingIncident.title,
-                        description: existingIncident.description,
-                        severity: existingIncident.severity as
+                        title: openIncident.title,
+                        description: openIncident.description,
+                        severity: openIncident.severity as
                             | "minor"
                             | "major"
                             | "critical"
                             | "maintenance",
-                        startedAt: existingIncident.startedAt.toISOString(),
+                        startedAt: openIncident.startedAt.toISOString(),
                         resolvedAt: now.toISOString(),
                     },
                     { tx },

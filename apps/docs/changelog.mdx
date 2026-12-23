@@ -17,6 +17,14 @@ rss: true
   - **Overview:** The dashboard now opens on an overview of open incidents, monitors with problems first, status pages and maintenance. The incidents list moved to `/incidents`.
   - **Quick search:** Press Ctrl+K (or Cmd+K) to jump to a monitor, incident or status page. It replaces the monitor and incident lists in the sidebar.
   - **Dashboard fixes:** Resolved incidents are no longer shown in red, maintenance planned for later no longer marks a monitor as having an incident, the status page structure editor no longer always says there are unsaved changes, and the status pages list shows the real number of subscribers.
+  - **Single sign-on:** Only instance admins can now add or change an OIDC provider, and a provider can only sign in people whose email is on one of its domains. **After upgrading, check the providers that organizations have already set up.**
+  - **Access fixes:** People removed from an organization lose read access right away. Status pages and reports only accept monitors of their own organization. Password-protected status pages limit wrong passwords per page as well as per visitor, and their feeds are no longer cacheable. Subscribing no longer returns the stored subscription.
+  - **Alerts:** Deliveries now run in the background, several at a time, so a slow webhook no longer holds up monitoring or other organizations. Long deliveries are no longer sent twice, and a failed integration no longer makes subscribers get the same email again. Telegram and Discord no longer reject long alerts or alerts with special characters.
+  - **Prometheus AlertManager:** An alert that fires again after it was resolved opens a new incident. A database migration changes one index for this.
+  - **Incidents:** An incident merged from several monitors stays open until all of them recover. Deleting a monitor no longer ends maintenance or incidents it shares with other monitors.
+  - **SSL warnings** start over after a certificate is renewed.
+  - **Monitor API:** Monitor settings of the wrong type are rejected. Before, one such monitor could stop a worker from loading its whole list.
+  - **Workers:** Checks keep running while the dashboard is unreachable, and up to 100,000 results are kept and sent afterwards. A half-written line in the event spool no longer stops a worker from reporting.
 </Update>
 
 <Update label="November 2026" description="Unreleased">

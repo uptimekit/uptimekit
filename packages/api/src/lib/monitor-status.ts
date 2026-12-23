@@ -552,13 +552,16 @@ export function isAutomaticIncidentResolveEligible(input: {
     return eventTimeMs - allWorkersUpSinceMs >= recoveryMs;
 }
 
-async function getActiveMaintenanceMonitorIds(monitorIds: string[]) {
+async function getActiveMaintenanceMonitorIds(
+    monitorIds: string[],
+    database: QueryableDatabase,
+) {
     if (monitorIds.length === 0) {
         return new Set<string>();
     }
 
     const now = new Date();
-    const rows = await db
+    const rows = await database
         .select({ monitorId: incidentMonitor.monitorId })
         .from(incidentMonitor)
         .innerJoin(incident, eq(incidentMonitor.incidentId, incident.id))
@@ -779,8 +782,10 @@ export async function getAggregateMonitorStatusesForMonitors(
     options: {
         activeMaintenanceMonitorIds?: Set<string>;
         activeOnlyWorkers?: boolean;
+        database?: QueryableDatabase;
     } = {},
 ) {
+    const database = options.database ?? db;
     const monitorIds = monitors.map((monitorRecord) => monitorRecord.id);
     const [
         workersByMonitorId,
@@ -789,10 +794,11 @@ export async function getAggregateMonitorStatusesForMonitors(
     ] = await Promise.all([
         getEffectiveWorkersForMonitors(monitors, {
             activeOnly: options.activeOnlyWorkers ?? true,
+            database,
         }),
-        getLatestMonitorLocationStatuses(monitorIds),
+        getLatestMonitorLocationStatuses(monitorIds, { database }),
         options.activeMaintenanceMonitorIds ??
-            getActiveMaintenanceMonitorIds(monitorIds),
+            getActiveMaintenanceMonitorIds(monitorIds, database),
     ]);
 
     const latestStatusesByMonitorId = new Map<
