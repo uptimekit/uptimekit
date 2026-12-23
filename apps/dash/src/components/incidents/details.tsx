@@ -1,14 +1,5 @@
 "use client";
 
-import {
-    faArrowRight,
-    faCircleCheck,
-    faEllipsis,
-    faPencil,
-    faShieldHalved,
-    faTrash,
-    faWrench,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +10,20 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { sileo } from "sileo";
 import { z } from "zod";
+import {
+    faArrowRight,
+    faCircleCheck,
+    faEllipsis,
+    faPencil,
+    faTrash,
+} from "@/components/icons";
 import { GroupedMonitorCombobox } from "@/components/monitors/grouped-monitor-combobox";
+import {
+    getIncidentStatusLook,
+    IncidentWell,
+    SeverityBadge,
+    StatusBadge,
+} from "@/components/status";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -32,13 +36,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     Combobox,
     ComboboxChip,
@@ -76,9 +74,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Stats } from "@/components/ui/stats";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentTime } from "@/hooks/use-current-time";
 import { cn } from "@/lib/utils";
@@ -112,35 +110,10 @@ type IncidentState = {
     isResolved: boolean;
     isAcknowledged: boolean;
     isMaintenance: boolean;
-    isScheduledMaintenance: boolean;
-};
-
-type StatusBadge = {
-    label: string;
-    variant: "success" | "info" | "warning" | "error";
 };
 
 const DATE_FORMAT = "MMM d, yyyy 'at' h:mm a";
 const TIMELINE_PAGE_SIZE = 10;
-
-function getStatusBadge({
-    isResolved,
-    isAcknowledged,
-    isMaintenance,
-    isScheduledMaintenance,
-}: IncidentState): StatusBadge {
-    if (isMaintenance) {
-        if (isResolved) return { label: "Completed", variant: "success" };
-        return {
-            label: isScheduledMaintenance ? "Scheduled" : "In progress",
-            variant: "info",
-        };
-    }
-    if (isResolved) return { label: "Resolved", variant: "success" };
-    return isAcknowledged
-        ? { label: "Acknowledged", variant: "warning" }
-        : { label: "Ongoing", variant: "error" };
-}
 
 function IncidentHeader({
     incident,
@@ -163,55 +136,25 @@ function IncidentHeader({
     setShowDeleteDialog: (open: boolean) => void;
 }) {
     const { isResolved, isAcknowledged, isMaintenance } = state;
-    const status = getStatusBadge(state);
 
     return (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-                <div
-                    className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-lg border sm:size-12 sm:rounded-xl",
-                        isMaintenance
-                            ? "border-blue-500/20 bg-blue-500/10 text-blue-500"
-                            : isResolved
-                              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
-                              : "border-red-500/20 bg-red-500/10 text-red-500",
-                    )}
-                >
-                    <FontAwesomeIcon
-                        icon={
-                            isMaintenance
-                                ? faWrench
-                                : isResolved
-                                  ? faCircleCheck
-                                  : faShieldHalved
-                        }
-                        className="size-5 sm:size-6"
-                    />
-                </div>
+                <IncidentWell incident={incident} />
 
                 <div className="min-w-0 space-y-2">
-                    <h1 className="break-words font-semibold text-xl leading-tight tracking-tight sm:text-2xl">
+                    <h1 className="break-words font-semibold text-2xl leading-tight">
                         {incident.title}
                     </h1>
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={status.variant} size="lg">
-                            {status.label}
-                        </Badge>
+                        <StatusBadge look={getIncidentStatusLook(incident)} />
                         {!isMaintenance && (
-                            <Badge
-                                variant="outline"
-                                size="lg"
-                                className="capitalize"
-                            >
-                                {incident.severity}
-                            </Badge>
+                            <SeverityBadge severity={incident.severity} />
                         )}
-                        <Badge
-                            variant="outline"
-                            size="lg"
-                            className="capitalize"
-                        >
+                        {isAcknowledged && !isResolved && (
+                            <Badge variant="secondary">Acknowledged</Badge>
+                        )}
+                        <Badge variant="secondary" className="capitalize">
                             {incident.type}
                         </Badge>
                     </div>
@@ -261,7 +204,7 @@ function IncidentHeader({
 
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                            className="text-red-500"
+                            variant="destructive"
                             onSelect={() => setShowDeleteDialog(true)}
                         >
                             <FontAwesomeIcon
@@ -326,20 +269,7 @@ function IncidentStats({
         },
     ];
 
-    return (
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
-            {stats.map((stat) => (
-                <div key={stat.label} className="min-w-0 bg-card p-4">
-                    <dt className="text-muted-foreground text-xs">
-                        {stat.label}
-                    </dt>
-                    <dd className="mt-1 break-words font-medium text-sm">
-                        {stat.value}
-                    </dd>
-                </div>
-            ))}
-        </dl>
-    );
+    return <Stats stats={stats} />;
 }
 
 function IncidentDescription({ incident }: { incident: any }) {
@@ -754,12 +684,10 @@ export function IncidentDetails({ id }: { id: string }) {
     const isResolved = incident.status === "resolved";
     const isAcknowledged = !!incident.acknowledgedAt;
     const isMaintenance = incident.severity === "maintenance";
-    const isScheduledMaintenance =
-        isMaintenance && new Date(incident.startedAt).getTime() > currentTime;
 
     return (
         <>
-            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
+            <div className="space-y-6">
                 <IncidentHeader
                     incident={incident}
                     id={id}
@@ -767,7 +695,6 @@ export function IncidentDetails({ id }: { id: string }) {
                         isResolved,
                         isAcknowledged,
                         isMaintenance,
-                        isScheduledMaintenance,
                     }}
                     acknowledge={acknowledge}
                     resolve={resolve}
@@ -1480,7 +1407,7 @@ function MultiSelectField({
 
 function IncidentSkeleton() {
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
+        <div className="space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-3 sm:gap-4">
                     <Skeleton className="size-10 shrink-0 rounded-lg sm:size-12 sm:rounded-xl" />

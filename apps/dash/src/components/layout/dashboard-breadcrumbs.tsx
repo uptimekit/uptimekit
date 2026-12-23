@@ -22,10 +22,9 @@ function isUUID(str: string): boolean {
 }
 
 function formatSegment(segment: string): string {
-    return segment
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
+    if (segment === "integrations") return "Notifications";
+    const words = segment.replaceAll("-", " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 type ResolvedTitle =
@@ -195,11 +194,11 @@ export function DashboardBreadcrumbs() {
     };
 
     return (
-        <Breadcrumb>
-            <BreadcrumbList>
+        <Breadcrumb className="min-w-0 flex-1">
+            <BreadcrumbList className="flex-nowrap whitespace-nowrap">
                 {segments.length === 0 ? (
                     <BreadcrumbItem>
-                        <BreadcrumbPage>Incidents</BreadcrumbPage>
+                        <BreadcrumbPage>Overview</BreadcrumbPage>
                     </BreadcrumbItem>
                 ) : (
                     segments.map((segment, index) => {
@@ -215,7 +214,11 @@ export function DashboardBreadcrumbs() {
                                 {index > 0 && (
                                     <BreadcrumbSeparator className="hidden md:block" />
                                 )}
-                                <BreadcrumbItem>
+                                <BreadcrumbItem
+                                    className={
+                                        isLast ? "min-w-0" : "max-md:hidden"
+                                    }
+                                >
                                     {resolvedTitle.isLoading ? (
                                         <BreadcrumbTitleSkeleton
                                             isCurrent={
@@ -223,7 +226,7 @@ export function DashboardBreadcrumbs() {
                                             }
                                         />
                                     ) : isLast || isOrganizationSegment ? (
-                                        <BreadcrumbPage>
+                                        <BreadcrumbPage className="truncate">
                                             {resolvedTitle.title}
                                         </BreadcrumbPage>
                                     ) : (

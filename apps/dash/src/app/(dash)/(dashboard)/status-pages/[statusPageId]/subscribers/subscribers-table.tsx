@@ -1,26 +1,21 @@
 "use client";
 
-import {
-    faChevronDown,
-    faCodeBranch,
-    faEnvelope,
-    faMagnifyingGlass,
-    faMessage,
-    faSpinner,
-    faUsers,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
+import { faUsers } from "@/components/icons";
+import { EmptyList } from "@/components/status";
+import { Badge } from "@/components/ui/badge";
 import { DataPagination } from "@/components/ui/data-pagination";
-import { Input } from "@/components/ui/input";
+import { Frame, FrameHeader } from "@/components/ui/frame";
+import { ListHeader } from "@/components/ui/list-header";
 import {
     Table,
     TableBody,
     TableCell,
     TableHead,
     TableHeader,
+    TablePlaceholder,
     TableRow,
 } from "@/components/ui/table";
 import { orpc } from "@/utils/orpc";
@@ -70,136 +65,62 @@ export function SubscribersTable({ statusPageId }: { statusPageId: string }) {
     const totalPages = Math.ceil(total / pageSize);
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <h2 className="font-medium text-lg">Subscribers</h2>
-                    <p className="text-muted-foreground text-sm">
-                        Email subscribers for this status page.
-                    </p>
-                </div>
-                <div className="relative w-full max-w-xs">
-                    <FontAwesomeIcon
-                        icon={faMagnifyingGlass}
-                        className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
-                    />
-                    <Input
-                        placeholder="Search subscribers..."
-                        className="pl-8"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
-            </div>
+        <div className="space-y-5">
+            <ListHeader
+                title="Subscribers"
+                level="h2"
+                search={search}
+                onSearchChange={setSearch}
+            />
+            <Frame>
+                <FrameHeader>
+                    {total === 1 ? "1 subscriber" : `${total} subscribers`}
+                </FrameHeader>
 
-            <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                    <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" />
-                    Subscribers ({total})
-                </div>
-
-                <Table>
+                <Table variant="card">
                     <TableHeader>
-                        <TableRow className="hover:bg-transparent">
-                            <TableHead className="pl-6">Subscriber</TableHead>
+                        <TableRow>
+                            <TableHead>Subscriber</TableHead>
                             <TableHead>Channels</TableHead>
                             <TableHead>Subscribed</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isLoading ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={3}
-                                    className="py-8 text-center"
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faSpinner}
-                                        className="mx-auto h-6 w-6 animate-spin text-muted-foreground"
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ) : subscribers.length === 0 ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={3}
-                                    className="h-24 text-center"
-                                >
-                                    <div className="flex flex-col items-center justify-center gap-2 py-6">
-                                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                            {search ? (
-                                                <FontAwesomeIcon
-                                                    icon={faMagnifyingGlass}
-                                                    className="h-6 w-6 text-muted-foreground"
-                                                />
-                                            ) : (
-                                                <FontAwesomeIcon
-                                                    icon={faUsers}
-                                                    className="h-6 w-6 text-muted-foreground"
-                                                />
-                                            )}
-                                        </div>
-                                        <p className="font-medium text-lg">
-                                            No subscribers found
-                                        </p>
-                                        <p className="text-muted-foreground text-sm">
-                                            {search
-                                                ? "Try adjusting your search."
-                                                : "This status page has no email subscribers yet."}
-                                        </p>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
+                        {isLoading || subscribers.length === 0 ? (
+                            <TablePlaceholder colSpan={3} isLoading={isLoading}>
+                                <EmptyList
+                                    icon={faUsers}
+                                    title="No subscribers found"
+                                    description={
+                                        search
+                                            ? "Try another search."
+                                            : "Visitors can subscribe from the status page."
+                                    }
+                                />
+                            </TablePlaceholder>
                         ) : (
                             subscribers.map((subscriber) => (
                                 <TableRow
                                     key={`${subscriber.statusPageId}-${subscriber.email}`}
                                 >
-                                    <TableCell className="pl-6">
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50">
-                                                <FontAwesomeIcon
-                                                    icon={faEnvelope}
-                                                    className="h-4 w-4 text-muted-foreground"
-                                                />
-                                            </div>
-                                            <div className="grid gap-1">
-                                                <span className="font-semibold leading-none">
-                                                    {subscriber.email}
-                                                </span>
-                                                <span className="text-muted-foreground text-xs">
-                                                    Email subscriber
-                                                </span>
-                                            </div>
-                                        </div>
+                                    <TableCell className="font-medium">
+                                        {subscriber.email}
                                     </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">
-                                                <FontAwesomeIcon
-                                                    icon={faEnvelope}
-                                                    className="h-3 w-3"
-                                                />
+                                    <TableCell>
+                                        <div className="flex gap-1.5">
+                                            <Badge variant="secondary">
                                                 Email
-                                            </span>
-                                            {subscriber.slackWebhookUrl ? (
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">
-                                                    <FontAwesomeIcon
-                                                        icon={faMessage}
-                                                        className="h-3 w-3"
-                                                    />
+                                            </Badge>
+                                            {subscriber.slackWebhookUrl && (
+                                                <Badge variant="secondary">
                                                     Slack
-                                                </span>
-                                            ) : null}
-                                            {subscriber.discordWebhookUrl ? (
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">
-                                                    <FontAwesomeIcon
-                                                        icon={faCodeBranch}
-                                                        className="h-3 w-3"
-                                                    />
+                                                </Badge>
+                                            )}
+                                            {subscriber.discordWebhookUrl && (
+                                                <Badge variant="secondary">
                                                     Discord
-                                                </span>
-                                            ) : null}
+                                                </Badge>
+                                            )}
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
@@ -223,7 +144,7 @@ export function SubscribersTable({ statusPageId }: { statusPageId: string }) {
                     totalPages={totalPages}
                     setPage={setPage}
                 />
-            </div>
+            </Frame>
         </div>
     );
 }

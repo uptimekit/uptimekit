@@ -1,22 +1,19 @@
 "use client";
 
-import {
-    faChevronDown,
-    faCircleCheck,
-    faEllipsis,
-    faMessage,
-    faPlus,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { sileo } from "sileo";
+import { faEllipsis, faMessage, faPlus } from "@/components/icons";
 import { LocalizedDateTime } from "@/components/localized-date-time";
+import {
+    EmptyList,
+    getReportStatusLook,
+    StatusBadge,
+} from "@/components/status";
 import { CreateStatusUpdateForm } from "@/components/status-pages/create-update-form";
-import { getStatusUpdateSeverityIcon } from "@/components/status-pages/status-update-helpers";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -33,8 +30,17 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { Frame, FrameHeader } from "@/components/ui/frame";
+import {
+    onRowClick,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TablePlaceholder,
+    TableRow,
+} from "@/components/ui/table";
 import { client, orpc } from "@/utils/orpc";
 
 export default function StatusUpdatesPage() {
@@ -70,14 +76,6 @@ export default function StatusUpdatesPage() {
         },
     });
 
-    if (isLoading) {
-        return (
-            <div className="flex w-full items-center justify-center p-8">
-                <div className="text-muted-foreground">Loading...</div>
-            </div>
-        );
-    }
-
     return (
         <>
             <div className="space-y-6">
@@ -87,185 +85,120 @@ export default function StatusUpdatesPage() {
                     onOpenChange={setCreateOpen}
                 />
 
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h2 className="font-medium text-lg">Status Updates</h2>
-                        <p className="text-muted-foreground text-sm">
-                            Post updates about incidents and service status.
-                        </p>
-                    </div>
-                    <Button
-                        size="sm"
-                        className="gap-2"
-                        onClick={() => setCreateOpen(true)}
-                    >
-                        <FontAwesomeIcon icon={faPlus} className="h-4 w-4" />{" "}
-                        Post update
-                    </Button>
-                </div>
-
-                <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                    <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                        <FontAwesomeIcon
-                            icon={faChevronDown}
-                            className="h-4 w-4"
-                        />
-                        Updates
-                    </div>
-                    <Table>
+                <Frame>
+                    <FrameHeader>
+                        Status updates
+                        <Button
+                            size="sm"
+                            className="ml-auto"
+                            onClick={() => setCreateOpen(true)}
+                        >
+                            <FontAwesomeIcon icon={faPlus} />
+                            Post update
+                        </Button>
+                    </FrameHeader>
+                    <Table variant="card">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead className="text-right">
+                                    Updates
+                                </TableHead>
+                                <TableHead>Posted</TableHead>
+                                <TableHead>
+                                    <span className="sr-only">Actions</span>
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
                         <TableBody>
-                            {isLoading ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={4}
-                                        className="h-24 text-center"
+                            {isLoading || !updates?.length ? (
+                                <TablePlaceholder
+                                    colSpan={5}
+                                    isLoading={isLoading}
+                                >
+                                    <EmptyList
+                                        icon={faMessage}
+                                        title="No updates yet"
+                                        description="Tell your visitors what is going on."
                                     >
-                                        Loading...
-                                    </TableCell>
-                                </TableRow>
-                            ) : updates?.length === 0 ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={4}
-                                        className="h-24 text-center"
-                                    >
-                                        <div className="flex flex-col items-center justify-center gap-2 py-6">
-                                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                                <FontAwesomeIcon
-                                                    icon={faMessage}
-                                                    className="h-6 w-6 text-muted-foreground"
-                                                />
-                                            </div>
-                                            <p className="font-medium text-lg">
-                                                No updates found
-                                            </p>
-                                            <p className="text-muted-foreground text-sm">
-                                                Keep your users in the loop by
-                                                posting status updates.
-                                            </p>
-                                            <div className="mt-2">
-                                                <Button
-                                                    onClick={() =>
-                                                        setCreateOpen(true)
-                                                    }
-                                                >
-                                                    Post update
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
+                                        <Button
+                                            onClick={() => setCreateOpen(true)}
+                                        >
+                                            Post update
+                                        </Button>
+                                    </EmptyList>
+                                </TablePlaceholder>
                             ) : (
-                                updates?.map((report) => (
+                                updates.map((report) => (
                                     <TableRow
                                         key={report.id}
-                                        className="group h-[72px] cursor-pointer hover:bg-muted/40"
-                                        onClick={() =>
+                                        className="cursor-pointer"
+                                        onClick={onRowClick(() =>
                                             router.push(
                                                 `/status-pages/${statusPageId}/status-updates/${report.id}`,
-                                            )
-                                        }
+                                            ),
+                                        )}
                                     >
-                                        <TableCell className="w-[50px] pl-6 text-center">
-                                            {getStatusUpdateSeverityIcon(
-                                                report.severity,
-                                                report.status,
-                                            )}
+                                        <TableCell className="min-w-56 font-medium">
+                                            <Link
+                                                href={`/status-pages/${statusPageId}/status-updates/${report.id}`}
+                                            >
+                                                {report.title}
+                                            </Link>
                                         </TableCell>
                                         <TableCell>
-                                            <div className="grid gap-1">
-                                                <span className="font-semibold leading-none transition-colors group-hover:text-primary">
-                                                    {report.title}
-                                                </span>
-                                                <div className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
-                                                    <span
-                                                        className={cn(
-                                                            "capitalize",
-                                                            report.status ===
-                                                                "resolved" &&
-                                                                "text-emerald-500",
-                                                            report.status ===
-                                                                "investigating" &&
-                                                                "text-red-500",
-                                                            report.status ===
-                                                                "identified" &&
-                                                                "text-orange-500",
-                                                            report.status ===
-                                                                "monitoring" &&
-                                                                "text-blue-500",
-                                                        )}
-                                                    >
-                                                        {report.status}
-                                                    </span>
-                                                    <span>·</span>
-                                                    <span>
-                                                        <LocalizedDateTime
-                                                            value={
-                                                                report.createdAt
-                                                            }
-                                                            format="date"
-                                                        />
-                                                    </span>
-                                                    <span>·</span>
-                                                    <div className="flex items-center gap-1">
-                                                        <FontAwesomeIcon
-                                                            icon={faMessage}
-                                                            className="h-3 w-3"
-                                                        />
-                                                        <span>
-                                                            {
-                                                                report.updates
-                                                                    .length
-                                                            }{" "}
-                                                            updates
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            <StatusBadge
+                                                look={getReportStatusLook(
+                                                    report.status,
+                                                )}
+                                            />
                                         </TableCell>
-                                        <TableCell className="w-[100px] text-right">
-                                            {/* Spacer to match maintenance layout */}
+                                        <TableCell className="text-right tabular-nums">
+                                            {report.updates.length}
                                         </TableCell>
-                                        <TableCell className="w-[50px] pr-4">
+                                        <TableCell className="text-muted-foreground">
+                                            <LocalizedDateTime
+                                                value={report.createdAt}
+                                                format="date"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="w-px">
                                             <DropdownMenu>
-                                                <DropdownMenuTrigger>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                                                        onClick={(e) =>
-                                                            e.stopPropagation()
-                                                        }
-                                                    >
-                                                        <FontAwesomeIcon
-                                                            icon={faEllipsis}
-                                                            className="h-4 w-4"
+                                                <DropdownMenuTrigger
+                                                    render={
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            className="text-muted-foreground"
                                                         />
-                                                        <span className="sr-only">
-                                                            Open menu
-                                                        </span>
-                                                    </Button>
+                                                    }
+                                                >
+                                                    <FontAwesomeIcon
+                                                        icon={faEllipsis}
+                                                    />
+                                                    <span className="sr-only">
+                                                        Actions for{" "}
+                                                        {report.title}
+                                                    </span>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
                                                     <DropdownMenuItem
-                                                        onClick={(e) =>
-                                                            e.stopPropagation()
+                                                        render={
+                                                            <Link
+                                                                href={`/status-pages/${statusPageId}/status-updates/${report.id}`}
+                                                            />
                                                         }
                                                     >
-                                                        <Link
-                                                            href={`/status-pages/${statusPageId}/status-updates/${report.id}`}
-                                                        >
-                                                            Manage
-                                                        </Link>
+                                                        Manage
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
-                                                        className="text-red-500"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
+                                                        variant="destructive"
+                                                        onClick={() =>
                                                             setDeleteReportId(
                                                                 report.id,
-                                                            );
-                                                        }}
+                                                            )
+                                                        }
                                                         disabled={isDeleting}
                                                     >
                                                         Delete
@@ -278,7 +211,7 @@ export default function StatusUpdatesPage() {
                             )}
                         </TableBody>
                     </Table>
-                </div>
+                </Frame>
             </div>
 
             <AlertDialog

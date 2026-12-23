@@ -1,10 +1,8 @@
-import type { SearchParams } from "nuqs/server";
-import { IncidentsPage } from "@/components/incidents/incidents-page";
+import type { Metadata } from "next";
+import { Overview } from "@/components/overview";
 
-export default function Page({
-    searchParams,
-}: {
-    searchParams: Promise<SearchParams>;
-}) {
-    return <IncidentsPage searchParams={searchParams} />;
+export const metadata: Metadata = { title: "Overview" };
+
+export default function Page() {
+    return <Overview />;
 }

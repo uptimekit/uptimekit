@@ -8,6 +8,8 @@ export {
     DropdownMenuGroupLabel,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
     MenuPrimitive as DropdownMenuPrimitive,

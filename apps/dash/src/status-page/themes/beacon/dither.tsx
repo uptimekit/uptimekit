@@ -1,35 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { bayer, clamp, noise } from "@/lib/dither";
 
 const SQUARE_PX = 8;
 const FRAME_MS = 125;
 const tones = [0, 0.1, 0.24, 0.5, 1];
-
-// The 4×4 Bayer matrix: the order in which a block's squares step up a tone.
-const bayer = [
-    [0, 8, 2, 10],
-    [12, 4, 14, 6],
-    [3, 11, 1, 9],
-    [15, 7, 13, 5],
-];
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-
-function hash(x: number, y: number) {
-    const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return value - Math.floor(value);
-}
-
-function noise(x: number, y: number) {
-    const column = Math.floor(x);
-    const row = Math.floor(y);
-    const [u, v] = [x - column, y - row].map((t) => t * t * (3 - 2 * t));
-    const top = hash(column, row) * (1 - u) + hash(column + 1, row) * u;
-    const bottom =
-        hash(column, row + 1) * (1 - u) + hash(column + 1, row + 1) * u;
-    return top * (1 - v) + bottom * v - 0.5;
-}
 
 function paint(canvas: HTMLCanvasElement, strength: number, seconds: number) {
     const columns = Math.ceil(canvas.offsetWidth / SQUARE_PX);

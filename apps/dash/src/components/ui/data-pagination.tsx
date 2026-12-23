@@ -1,8 +1,5 @@
-import {
-    faChevronLeft,
-    faChevronRight,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faChevronLeft, faChevronRight } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
     Pagination,
@@ -10,6 +7,7 @@ import {
     PaginationEllipsis,
     PaginationItem,
 } from "@/components/ui/pagination";
+import { cn } from "@/lib/utils";
 
 interface DataPaginationProps {
     page: number;
@@ -28,7 +26,7 @@ export function DataPagination({
 
     return (
         <div
-            className={`flex items-center justify-end border-t bg-muted/20 px-4 py-3 ${className}`}
+            className={cn("flex items-center justify-end px-3 py-2", className)}
         >
             <Pagination className="mx-0 w-auto">
                 <PaginationContent>

@@ -1,35 +1,27 @@
-interface LatencySparklineProps {
-    data: number[];
-}
+/** The latest response times as a bare line. */
+export function LatencySparkline({ data }: { data: number[] }) {
+    if (data.length < 2) return null;
 
-export function LatencySparkline({ data }: LatencySparklineProps) {
-    if (data.length === 0) return null;
-
-    const values = [0, ...data];
-    const max = Math.max(...values, 1);
-    const points = values
+    const max = Math.max(...data, 1);
+    const points = data
         .map(
             (value, index) =>
-                `${(index / (values.length - 1)) * 100},${24 - (value / max) * 24}`,
+                `${(index / (data.length - 1)) * 100},${23 - (value / max) * 20}`,
         )
         .join(" ");
 
     return (
         <svg
             aria-hidden="true"
-            className="absolute inset-0 h-full w-full text-gray-400"
+            className="h-6 w-full text-muted-foreground"
             preserveAspectRatio="none"
             viewBox="0 0 100 24"
         >
-            <polygon
-                points={`${points} 100,24 0,24`}
-                fill="currentColor"
-                opacity="0.12"
-            />
             <polyline
                 points={points}
                 fill="none"
                 stroke="currentColor"
+                strokeLinejoin="round"
                 strokeWidth="1.5"
                 vectorEffect="non-scaling-stroke"
             />

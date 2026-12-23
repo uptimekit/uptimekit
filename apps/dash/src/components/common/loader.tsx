@@ -1,5 +1,5 @@
-import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faSpinner } from "@/components/icons";
 
 export default function Loader() {
     return (

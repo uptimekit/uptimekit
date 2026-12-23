@@ -1,6 +1,5 @@
 "use client";
 
-import { faAt, faLock } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useForm } from "@tanstack/react-form";
 import Link from "next/link";
@@ -9,6 +8,7 @@ import { useState } from "react";
 import { sileo } from "sileo";
 import z from "zod";
 import { AuthDivider } from "@/components/auth/auth-divider";
+import { faAt, faLock } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import {

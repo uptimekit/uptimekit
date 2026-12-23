@@ -1,24 +1,23 @@
 "use client";
 
-import {
-    faBan,
-    faChevronDown,
-    faChevronLeft,
-    faChevronRight,
-    faEllipsis,
-    faMagnifyingGlass,
-    faPen,
-    faPlus,
-    faShieldHalved,
-    faSpinner,
-    faTrash,
-    faUserXmark,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useState } from "react";
 import { sileo } from "sileo";
+import {
+    faBan,
+    faEllipsis,
+    faPen,
+    faPlus,
+    faShieldHalved,
+    faSpinner,
+    faTrash,
+    faUsers,
+    faUserXmark,
+} from "@/components/icons";
+import { NameAvatar } from "@/components/name-avatar";
+import { EmptyList } from "@/components/status";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -31,6 +30,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/ui/data-pagination";
 import {
     Dialog,
     DialogClose,
@@ -49,14 +49,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Frame, FrameHeader } from "@/components/ui/frame";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Pagination,
-    PaginationContent,
-    PaginationEllipsis,
-    PaginationItem,
-} from "@/components/ui/pagination";
+import { ListHeader } from "@/components/ui/list-header";
 import {
     Select,
     SelectContent,
@@ -64,7 +60,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TablePlaceholder,
+    TableRow,
+} from "@/components/ui/table";
 import { client, orpc } from "@/utils/orpc";
 
 interface User {
@@ -106,10 +110,6 @@ const statusOptions = [
 
 function getUserRole(user: User): UserRole {
     return user.role === "admin" ? "admin" : "user";
-}
-
-function getInitials(user: User) {
-    return (user.name || user.email).slice(0, 2).toUpperCase();
 }
 
 function toDateTimeLocal(value: Date | string | null) {
@@ -386,11 +386,6 @@ function UsersTableDialog1({ model }: { model: UsersTableModel }) {
     const {
         searchQuery,
         setSearchQuery,
-        roleFilter,
-        setRoleFilter,
-        statusFilter,
-        setStatusFilter,
-        setPage,
         createOpen,
         setCreateOpen,
         createForm,
@@ -399,191 +394,190 @@ function UsersTableDialog1({ model }: { model: UsersTableModel }) {
         createDisabled,
     } = model;
     return (
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <h1 className="font-bold text-2xl tracking-tight">Users</h1>
-            <div className="flex flex-wrap items-center gap-2">
-                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                    <DialogTrigger render={<Button />}>
-                        <FontAwesomeIcon
-                            icon={faPlus}
-                            className="mr-2 h-4 w-4"
-                        />
-                        Create User
-                    </DialogTrigger>
-                    <DialogPopup className="sm:max-w-md">
-                        <DialogHeader>
-                            <DialogTitle>Create User</DialogTitle>
-                            <DialogDescription>
-                                Create a new account with an initial password.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <DialogPanel className="grid gap-4">
+        <ListHeader
+            title="Users"
+            search={searchQuery}
+            onSearchChange={setSearchQuery}
+        >
+            <UsersFilters model={model} />
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <DialogTrigger render={<Button />}>
+                    <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" />
+                    Create User
+                </DialogTrigger>
+                <DialogPopup className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Create User</DialogTitle>
+                        <DialogDescription>
+                            Create a new account with an initial password.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogPanel className="grid gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="create-name">Name</Label>
+                            <Input
+                                id="create-name"
+                                value={createForm.name}
+                                onChange={(event) =>
+                                    setCreateForm((current) => ({
+                                        ...current,
+                                        name: event.target.value,
+                                    }))
+                                }
+                                placeholder="John Doe"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="create-email">Email</Label>
+                            <Input
+                                id="create-email"
+                                type="email"
+                                value={createForm.email}
+                                onChange={(event) =>
+                                    setCreateForm((current) => ({
+                                        ...current,
+                                        email: event.target.value,
+                                    }))
+                                }
+                                placeholder="john@example.com"
+                            />
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
-                                <Label htmlFor="create-name">Name</Label>
+                                <Label htmlFor="create-password">
+                                    Password
+                                </Label>
                                 <Input
-                                    id="create-name"
-                                    value={createForm.name}
+                                    id="create-password"
+                                    type="password"
+                                    value={createForm.password}
                                     onChange={(event) =>
                                         setCreateForm((current) => ({
                                             ...current,
-                                            name: event.target.value,
+                                            password: event.target.value,
                                         }))
                                     }
-                                    placeholder="John Doe"
+                                    placeholder="Min. 8 characters"
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="create-email">Email</Label>
-                                <Input
-                                    id="create-email"
-                                    type="email"
-                                    value={createForm.email}
-                                    onChange={(event) =>
+                                <Label htmlFor="create-role">Role</Label>
+                                <Select
+                                    value={createForm.role}
+                                    onValueChange={(value) =>
                                         setCreateForm((current) => ({
                                             ...current,
-                                            email: event.target.value,
+                                            role: value as UserRole,
                                         }))
                                     }
-                                    placeholder="john@example.com"
+                                >
+                                    <SelectTrigger id="create-role">
+                                        <SelectValue>
+                                            {
+                                                roleOptions.find(
+                                                    (option) =>
+                                                        option.value ===
+                                                        createForm.role,
+                                                )?.label
+                                            }
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {roleOptions.map(({ label, value }) => (
+                                            <SelectItem
+                                                key={value}
+                                                value={value}
+                                            >
+                                                {label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    </DialogPanel>
+                    <DialogFooter>
+                        <DialogClose render={<Button variant="ghost" />}>
+                            Cancel
+                        </DialogClose>
+                        <Button
+                            onClick={() => createMutation.mutate()}
+                            disabled={createDisabled}
+                        >
+                            {createMutation.isPending && (
+                                <FontAwesomeIcon
+                                    icon={faSpinner}
+                                    className="mr-2 h-4 w-4 animate-spin"
                                 />
-                            </div>
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="space-y-2">
-                                    <Label htmlFor="create-password">
-                                        Password
-                                    </Label>
-                                    <Input
-                                        id="create-password"
-                                        type="password"
-                                        value={createForm.password}
-                                        onChange={(event) =>
-                                            setCreateForm((current) => ({
-                                                ...current,
-                                                password: event.target.value,
-                                            }))
-                                        }
-                                        placeholder="Min. 8 characters"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="create-role">Role</Label>
-                                    <Select
-                                        value={createForm.role}
-                                        onValueChange={(value) =>
-                                            setCreateForm((current) => ({
-                                                ...current,
-                                                role: value as UserRole,
-                                            }))
-                                        }
-                                    >
-                                        <SelectTrigger id="create-role">
-                                            <SelectValue>
-                                                {
-                                                    roleOptions.find(
-                                                        (option) =>
-                                                            option.value ===
-                                                            createForm.role,
-                                                    )?.label
-                                                }
-                                            </SelectValue>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {roleOptions.map(
-                                                ({ label, value }) => (
-                                                    <SelectItem
-                                                        key={value}
-                                                        value={value}
-                                                    >
-                                                        {label}
-                                                    </SelectItem>
-                                                ),
-                                            )}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-                        </DialogPanel>
-                        <DialogFooter>
-                            <DialogClose render={<Button variant="ghost" />}>
-                                Cancel
-                            </DialogClose>
-                            <Button
-                                onClick={() => createMutation.mutate()}
-                                disabled={createDisabled}
-                            >
-                                {createMutation.isPending && (
-                                    <FontAwesomeIcon
-                                        icon={faSpinner}
-                                        className="mr-2 h-4 w-4 animate-spin"
-                                    />
-                                )}
-                                Create User
-                            </Button>
-                        </DialogFooter>
-                    </DialogPopup>
-                </Dialog>
-                <div className="relative w-full sm:w-64">
-                    <FontAwesomeIcon
-                        icon={faMagnifyingGlass}
-                        className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
-                    />
-                    <Input
-                        placeholder="Search by name or email"
-                        className="pl-8"
-                        value={searchQuery}
-                        onChange={(event) => setSearchQuery(event.target.value)}
-                    />
-                </div>
-                <Select
-                    value={roleFilter}
-                    onValueChange={(value) => {
-                        setRoleFilter(value as "all" | "admin" | "user");
-                        setPage(1);
-                    }}
-                >
-                    <SelectTrigger className="w-[130px]">
-                        <SelectValue>
-                            {
-                                roleFilterOptions.find(
-                                    (option) => option.value === roleFilter,
-                                )?.label
-                            }
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {roleFilterOptions.map(({ label, value }) => (
-                            <SelectItem key={value} value={value}>
-                                {label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <Select
-                    value={statusFilter}
-                    onValueChange={(value) => {
-                        setStatusFilter(value as "all" | "active" | "banned");
-                        setPage(1);
-                    }}
-                >
-                    <SelectTrigger className="w-[130px]">
-                        <SelectValue>
-                            {
-                                statusFilterOptions.find(
-                                    (option) => option.value === statusFilter,
-                                )?.label
-                            }
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {statusFilterOptions.map(({ label, value }) => (
-                            <SelectItem key={value} value={value}>
-                                {label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-        </div>
+                            )}
+                            Create User
+                        </Button>
+                    </DialogFooter>
+                </DialogPopup>
+            </Dialog>
+        </ListHeader>
+    );
+}
+
+function UsersFilters({ model }: { model: UsersTableModel }) {
+    const {
+        roleFilter,
+        setRoleFilter,
+        statusFilter,
+        setStatusFilter,
+        setPage,
+    } = model;
+    return (
+        <>
+            <Select
+                value={roleFilter}
+                onValueChange={(value) => {
+                    setRoleFilter(value as "all" | "admin" | "user");
+                    setPage(1);
+                }}
+            >
+                <SelectTrigger className="w-[130px]">
+                    <SelectValue>
+                        {
+                            roleFilterOptions.find(
+                                (option) => option.value === roleFilter,
+                            )?.label
+                        }
+                    </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                    {roleFilterOptions.map(({ label, value }) => (
+                        <SelectItem key={value} value={value}>
+                            {label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <Select
+                value={statusFilter}
+                onValueChange={(value) => {
+                    setStatusFilter(value as "all" | "active" | "banned");
+                    setPage(1);
+                }}
+            >
+                <SelectTrigger className="w-[130px]">
+                    <SelectValue>
+                        {
+                            statusFilterOptions.find(
+                                (option) => option.value === statusFilter,
+                            )?.label
+                        }
+                    </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                    {statusFilterOptions.map(({ label, value }) => (
+                        <SelectItem key={value} value={value}>
+                            {label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </>
     );
 }
 
@@ -602,100 +596,70 @@ function UsersTableDataTable4({ model }: { model: UsersTableModel }) {
     } = model;
     return (
         <TableBody>
-            {isLoading ? (
-                <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                        Loading...
-                    </TableCell>
-                </TableRow>
-            ) : users.length === 0 ? (
-                <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                        <div className="flex flex-col items-center justify-center gap-2 py-6">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                <FontAwesomeIcon
-                                    icon={faMagnifyingGlass}
-                                    className="h-6 w-6 text-muted-foreground"
-                                />
-                            </div>
-                            <p className="font-medium text-lg">
-                                No users found
-                            </p>
-                            <p className="text-muted-foreground text-sm">
-                                {searchQuery ||
-                                roleFilter !== "all" ||
-                                statusFilter !== "all"
-                                    ? "No users matching your search."
-                                    : "No users registered yet."}
-                            </p>
-                        </div>
-                    </TableCell>
-                </TableRow>
+            {isLoading || users.length === 0 ? (
+                <TablePlaceholder colSpan={4} isLoading={isLoading}>
+                    <EmptyList
+                        icon={faUsers}
+                        title="No users found"
+                        description="Try another search or fewer filters."
+                    />
+                </TablePlaceholder>
             ) : (
                 users.map((user) => (
-                    <TableRow
-                        key={user.id}
-                        className="group h-[72px] hover:bg-muted/40"
-                    >
-                        <TableCell className="w-[50px] pl-6">
-                            <Avatar className="h-10 w-10">
-                                <AvatarImage
-                                    src={user.image || ""}
-                                    alt={user.name}
-                                />
-                                <AvatarFallback>
-                                    {getInitials(user)}
-                                </AvatarFallback>
-                            </Avatar>
-                        </TableCell>
-                        <TableCell>
-                            <div className="grid gap-1">
-                                <span className="flex flex-wrap items-center gap-2 font-semibold leading-none">
-                                    {user.name}
-                                    {user.role === "admin" && (
-                                        <Badge
-                                            variant="secondary"
-                                            className="text-xs"
-                                        >
-                                            <FontAwesomeIcon
-                                                icon={faShieldHalved}
-                                                className="mr-1 h-3 w-3"
-                                            />
-                                            Admin
-                                        </Badge>
-                                    )}
-                                    {user.banned && (
-                                        <Badge
-                                            variant="destructive"
-                                            className="text-xs"
-                                        >
-                                            <FontAwesomeIcon
-                                                icon={faBan}
-                                                className="mr-1 h-3 w-3"
-                                            />
-                                            Banned
-                                        </Badge>
-                                    )}
-                                </span>
-                                <span className="text-muted-foreground text-sm">
-                                    {user.email}
-                                </span>
+                    <TableRow key={user.id}>
+                        <TableCell className="min-w-56">
+                            <div className="flex items-center gap-3">
+                                <Avatar className="size-9 rounded-lg">
+                                    <AvatarImage
+                                        src={user.image || ""}
+                                        alt=""
+                                    />
+                                    <AvatarFallback className="overflow-hidden rounded-[inherit]">
+                                        <NameAvatar name={user.name} />
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0 leading-5">
+                                    <div className="font-medium">
+                                        {user.name}
+                                    </div>
+                                    <div className="text-muted-foreground text-xs">
+                                        {user.email}
+                                    </div>
+                                </div>
                             </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                            Joined{" "}
+                        <TableCell>
+                            <div className="flex gap-1.5">
+                                <Badge
+                                    variant={
+                                        user.role === "admin"
+                                            ? "info"
+                                            : "secondary"
+                                    }
+                                >
+                                    {user.role === "admin" ? "Admin" : "User"}
+                                </Badge>
+                                {user.banned && (
+                                    <Badge variant="error">
+                                        <FontAwesomeIcon icon={faBan} />
+                                        Banned
+                                    </Badge>
+                                )}
+                            </div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
                             {formatDistanceToNow(new Date(user.createdAt), {
                                 addSuffix: true,
                             })}
                         </TableCell>
-                        <TableCell className="w-[50px] pr-4">
+                        <TableCell className="w-px">
                             <DropdownMenu>
                                 <DropdownMenuTrigger
                                     render={
                                         <Button
                                             variant="ghost"
-                                            size="icon"
-                                            className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                                            size="icon-sm"
+                                            className="text-muted-foreground"
                                         />
                                     }
                                 >
@@ -703,7 +667,9 @@ function UsersTableDataTable4({ model }: { model: UsersTableModel }) {
                                         icon={faEllipsis}
                                         className="h-4 w-4"
                                     />
-                                    <span className="sr-only">Open menu</span>
+                                    <span className="sr-only">
+                                        Actions for {user.name}
+                                    </span>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                     <DropdownMenuItem
@@ -796,7 +762,17 @@ function UsersTableDataTable4({ model }: { model: UsersTableModel }) {
 
 function UsersTableDataTable3({ model }: { model: UsersTableModel }) {
     return (
-        <Table>
+        <Table variant="card">
+            <TableHeader>
+                <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Joined</TableHead>
+                    <TableHead>
+                        <span className="sr-only">Actions</span>
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
             <UsersTableDataTable4 model={model} />
         </Table>
     );
@@ -805,89 +781,20 @@ function UsersTableDataTable3({ model }: { model: UsersTableModel }) {
 function UsersTableDataTable2({ model }: { model: UsersTableModel }) {
     const { page, setPage, total, totalPages } = model;
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" />
-                Users ({total})
-            </div>
+        <Frame>
+            <FrameHeader>
+                {total === 1 ? "1 user" : `${total} users`}
+            </FrameHeader>
             <UsersTableDataTable3 model={model} />
 
             {totalPages > 1 && (
-                <div className="flex items-center justify-end border-t bg-muted/20 px-4 py-3">
-                    <Pagination className="mx-0 w-auto">
-                        <PaginationContent>
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={page === 1}
-                                    onClick={() => setPage(page - 1)}
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronLeft}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                            {Array.from(
-                                { length: totalPages },
-                                (_, index) => index + 1,
-                            ).map((pageNumber) => {
-                                if (
-                                    totalPages > 7 &&
-                                    (pageNumber < page - 2 ||
-                                        pageNumber > page + 2) &&
-                                    pageNumber !== 1 &&
-                                    pageNumber !== totalPages
-                                ) {
-                                    if (
-                                        pageNumber === page - 3 ||
-                                        pageNumber === page + 3
-                                    ) {
-                                        return (
-                                            <PaginationItem key={pageNumber}>
-                                                <PaginationEllipsis />
-                                            </PaginationItem>
-                                        );
-                                    }
-                                    return null;
-                                }
-
-                                return (
-                                    <PaginationItem key={pageNumber}>
-                                        <Button
-                                            variant={
-                                                pageNumber === page
-                                                    ? "outline"
-                                                    : "ghost"
-                                            }
-                                            size="icon"
-                                            onClick={() => setPage(pageNumber)}
-                                            className="h-8 w-8"
-                                        >
-                                            {pageNumber}
-                                        </Button>
-                                    </PaginationItem>
-                                );
-                            })}
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setPage(page + 1)}
-                                    disabled={page === totalPages}
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronRight}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                        </PaginationContent>
-                    </Pagination>
-                </div>
+                <DataPagination
+                    page={page}
+                    totalPages={totalPages}
+                    setPage={setPage}
+                />
             )}
-        </div>
+        </Frame>
     );
 }
 
@@ -1102,7 +1009,7 @@ function UsersTableDialog5({ model }: { model: UsersTableModel }) {
 function UsersTableView({ model }: { model: UsersTableModel }) {
     const { page, deletingUser, setDeletingUser, deleteMutation } = model;
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
+        <div className="space-y-5">
             <UsersTableDialog1 model={model} />
 
             <UsersTableDataTable2 model={model} />

@@ -1,17 +1,12 @@
 "use client";
 
-import {
-    faCheck,
-    faCopy,
-    faPlus,
-    faSpinner,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { sileo } from "sileo";
 import { z } from "zod";
+import { faCheck, faCopy, faPlus, faSpinner } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,

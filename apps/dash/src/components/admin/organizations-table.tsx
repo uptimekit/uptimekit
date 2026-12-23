@@ -1,24 +1,20 @@
 "use client";
 
-import {
-    faBuilding,
-    faChevronDown,
-    faChevronLeft,
-    faChevronRight,
-    faEllipsis,
-    faMagnifyingGlass,
-    faPen,
-    faPlus,
-    faSignal,
-    faSpinner,
-    faTrash,
-    faUsers,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import {
+    faBuilding,
+    faEllipsis,
+    faPen,
+    faPlus,
+    faSpinner,
+    faTrash,
+} from "@/components/icons";
+import { NameAvatar } from "@/components/name-avatar";
+import { EmptyList } from "@/components/status";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -30,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/ui/data-pagination";
 import {
     Dialog,
     DialogClose,
@@ -48,15 +45,19 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Frame, FrameHeader } from "@/components/ui/frame";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListHeader } from "@/components/ui/list-header";
 import {
-    Pagination,
-    PaginationContent,
-    PaginationEllipsis,
-    PaginationItem,
-} from "@/components/ui/pagination";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TablePlaceholder,
+    TableRow,
+} from "@/components/ui/table";
 import { client, orpc } from "@/utils/orpc";
 
 interface OrganizationRow {
@@ -130,10 +131,6 @@ function hasValidLimits(
     }
 
     return true;
-}
-
-function getInitials(org: OrganizationRow) {
-    return org.name.slice(0, 2).toUpperCase();
 }
 
 function getUsageText(result: {
@@ -342,126 +339,82 @@ function OrganizationsTableDataTable3({
         openEditDialog,
     } = model;
     return (
-        <Table>
+        <Table variant="card">
+            <TableHeader>
+                <TableRow>
+                    <TableHead>Organization</TableHead>
+                    <TableHead className="text-right">Members</TableHead>
+                    <TableHead className="text-right">Monitors</TableHead>
+                    <TableHead>Limits</TableHead>
+                    <TableHead>
+                        <span className="sr-only">Actions</span>
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
             <TableBody>
-                {isLoading ? (
-                    <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
-                            Loading...
-                        </TableCell>
-                    </TableRow>
-                ) : organizations.length === 0 ? (
-                    <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
-                            <div className="flex flex-col items-center justify-center gap-2 py-6">
-                                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                    <FontAwesomeIcon
-                                        icon={faBuilding}
-                                        className="h-6 w-6 text-muted-foreground"
-                                    />
-                                </div>
-                                <p className="font-medium text-lg">
-                                    No organizations found
-                                </p>
-                                <p className="text-muted-foreground text-sm">
-                                    {searchQuery
-                                        ? "No organizations matching your search."
-                                        : "No organizations created yet."}
-                                </p>
-                            </div>
-                        </TableCell>
-                    </TableRow>
+                {isLoading || organizations.length === 0 ? (
+                    <TablePlaceholder colSpan={5} isLoading={isLoading}>
+                        <EmptyList
+                            icon={faBuilding}
+                            title="No organizations found"
+                            description={
+                                searchQuery
+                                    ? "Try another search."
+                                    : "Create one to start adding monitors."
+                            }
+                        />
+                    </TablePlaceholder>
                 ) : (
                     organizations.map((org) => (
-                        <TableRow
-                            key={org.id}
-                            className="group h-[88px] hover:bg-muted/40"
-                        >
-                            <TableCell className="w-[56px] pl-6">
-                                <Avatar className="h-10 w-10 rounded-lg">
-                                    <AvatarImage
-                                        src={org.logo || ""}
-                                        alt={org.name}
-                                    />
-                                    <AvatarFallback className="rounded-lg bg-primary/10 text-primary">
-                                        {getInitials(org)}
-                                    </AvatarFallback>
-                                </Avatar>
-                            </TableCell>
-                            <TableCell>
-                                <div className="grid gap-1">
-                                    <span className="font-semibold leading-none">
-                                        {org.name}
-                                    </span>
-                                    <span className="text-muted-foreground text-sm">
-                                        /{org.slug}
-                                    </span>
-                                    <span className="text-muted-foreground text-xs">
-                                        Created{" "}
-                                        {formatDistanceToNow(
-                                            new Date(org.createdAt),
-                                            {
-                                                addSuffix: true,
-                                            },
-                                        )}
-                                    </span>
-                                </div>
-                            </TableCell>
-                            <TableCell>
-                                <div className="flex flex-col gap-1 text-muted-foreground text-sm">
-                                    <span className="flex items-center gap-1.5">
-                                        <FontAwesomeIcon
-                                            icon={faUsers}
-                                            className="h-4 w-4"
+                        <TableRow key={org.id}>
+                            <TableCell className="min-w-56">
+                                <div className="flex items-center gap-3">
+                                    <Avatar className="size-9 rounded-lg">
+                                        <AvatarImage
+                                            src={org.logo || ""}
+                                            alt=""
                                         />
-                                        <span className="text-foreground">
-                                            {org.memberCount}
-                                        </span>{" "}
-                                        members
-                                    </span>
-                                    <span className="flex items-center gap-1.5">
-                                        <FontAwesomeIcon
-                                            icon={faSignal}
-                                            className="h-4 w-4"
-                                        />
-                                        <span className="text-foreground">
-                                            {org.activeMonitorCount}
-                                        </span>{" "}
-                                        active /{" "}
-                                        <span className="text-foreground">
-                                            {org.totalMonitorCount}
-                                        </span>{" "}
-                                        total
-                                    </span>
+                                        <AvatarFallback className="overflow-hidden rounded-[inherit]">
+                                            <NameAvatar name={org.name} />
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div className="min-w-0 leading-5">
+                                        <div className="font-medium">
+                                            {org.name}
+                                        </div>
+                                        <div className="text-muted-foreground text-xs">
+                                            {org.slug}, created{" "}
+                                            {formatDistanceToNow(
+                                                new Date(org.createdAt),
+                                                { addSuffix: true },
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             </TableCell>
-                            <TableCell>
-                                <div className="grid gap-1 text-sm">
-                                    <span className="text-muted-foreground">
-                                        Active monitor limit:{" "}
-                                        <span className="font-medium text-foreground">
-                                            {formatLimit(
-                                                org.activeMonitorLimit,
-                                            )}
-                                        </span>
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        Regions per monitor:{" "}
-                                        <span className="font-medium text-foreground">
-                                            {formatLimit(
-                                                org.regionsPerMonitorLimit,
-                                            )}
-                                        </span>
-                                    </span>
-                                </div>
+                            <TableCell className="text-right tabular-nums">
+                                {org.memberCount}
                             </TableCell>
-                            <TableCell className="w-[60px] pr-6 text-right">
+                            <TableCell className="text-right tabular-nums">
+                                {org.activeMonitorCount} active
+                                <span className="text-muted-foreground">
+                                    {" "}
+                                    of {org.totalMonitorCount}
+                                </span>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                                {formatLimit(org.activeMonitorLimit)} active,{" "}
+                                {formatLimit(org.regionsPerMonitorLimit)}{" "}
+                                regions each
+                            </TableCell>
+                            <TableCell className="w-px">
                                 <DropdownMenu>
                                     <DropdownMenuTrigger
                                         render={
                                             <Button
                                                 variant="ghost"
-                                                size="icon"
+                                                size="icon-sm"
+                                                className="text-muted-foreground"
                                             />
                                         }
                                     >
@@ -469,6 +422,9 @@ function OrganizationsTableDataTable3({
                                             icon={faEllipsis}
                                             className="h-4 w-4"
                                         />
+                                        <span className="sr-only">
+                                            Actions for {org.name}
+                                        </span>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuItem
@@ -509,88 +465,20 @@ function OrganizationsTableDataTable2({
 }) {
     const { page, setPage, total, totalPages } = model;
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" />
-                Organizations ({total})
-            </div>
+        <Frame>
+            <FrameHeader>
+                {total === 1 ? "1 organization" : `${total} organizations`}
+            </FrameHeader>
             <OrganizationsTableDataTable3 model={model} />
 
             {totalPages > 1 && (
-                <div className="flex items-center justify-end border-t bg-muted/20 px-4 py-3">
-                    <Pagination className="mx-0 w-auto">
-                        <PaginationContent>
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={page === 1}
-                                    onClick={() => setPage(page - 1)}
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronLeft}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                            {Array.from(
-                                { length: totalPages },
-                                (_, index) => index + 1,
-                            ).map((pageNumber) => {
-                                if (
-                                    totalPages > 7 &&
-                                    (pageNumber < page - 2 ||
-                                        pageNumber > page + 2) &&
-                                    pageNumber !== 1 &&
-                                    pageNumber !== totalPages
-                                ) {
-                                    if (
-                                        pageNumber === page - 3 ||
-                                        pageNumber === page + 3
-                                    ) {
-                                        return (
-                                            <PaginationItem key={pageNumber}>
-                                                <PaginationEllipsis />
-                                            </PaginationItem>
-                                        );
-                                    }
-                                    return null;
-                                }
-
-                                return (
-                                    <PaginationItem key={pageNumber}>
-                                        <Button
-                                            variant={
-                                                pageNumber === page
-                                                    ? "outline"
-                                                    : "ghost"
-                                            }
-                                            size="icon"
-                                            onClick={() => setPage(pageNumber)}
-                                        >
-                                            {pageNumber}
-                                        </Button>
-                                    </PaginationItem>
-                                );
-                            })}
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={page === totalPages}
-                                    onClick={() => setPage(page + 1)}
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronRight}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                        </PaginationContent>
-                    </Pagination>
-                </div>
+                <DataPagination
+                    page={page}
+                    totalPages={totalPages}
+                    setPage={setPage}
+                />
             )}
-        </div>
+        </Frame>
     );
 }
 
@@ -610,128 +498,110 @@ function OrganizationsTableDialog1({
         createCanSave,
     } = model;
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <h1 className="font-bold text-2xl tracking-tight">
-                    Organizations
-                </h1>
-                <div className="flex flex-wrap items-center gap-2">
-                    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                        <DialogTrigger render={<Button />}>
-                            <FontAwesomeIcon
-                                icon={faPlus}
-                                className="mr-2 h-4 w-4"
-                            />
-                            Create Organization
-                        </DialogTrigger>
-                        <DialogPopup className="sm:max-w-lg">
-                            <DialogHeader>
-                                <DialogTitle>Create Organization</DialogTitle>
-                                <DialogDescription>
-                                    Create an organization for an existing owner
-                                    user.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <DialogPanel className="grid gap-4">
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="create-org-name">
-                                            Name
-                                        </Label>
-                                        <Input
-                                            id="create-org-name"
-                                            value={createForm.name}
-                                            onChange={(event) => {
-                                                const name = event.target.value;
-                                                setCreateForm((current) => ({
-                                                    ...current,
-                                                    name,
-                                                    slug: slugFromName(name),
-                                                }));
-                                            }}
-                                            placeholder="Acme Corp"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="create-org-slug">
-                                            Slug
-                                        </Label>
-                                        <Input
-                                            id="create-org-slug"
-                                            value={createForm.slug}
-                                            onChange={(event) =>
-                                                setCreateForm((current) => ({
-                                                    ...current,
-                                                    slug: event.target.value,
-                                                }))
-                                            }
-                                            placeholder="acme-corp"
-                                        />
-                                    </div>
-                                </div>
+        <div className="space-y-5">
+            <ListHeader
+                title="Organizations"
+                search={searchQuery}
+                onSearchChange={setSearchQuery}
+            >
+                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                    <DialogTrigger render={<Button />}>
+                        <FontAwesomeIcon
+                            icon={faPlus}
+                            className="mr-2 h-4 w-4"
+                        />
+                        Create Organization
+                    </DialogTrigger>
+                    <DialogPopup className="sm:max-w-lg">
+                        <DialogHeader>
+                            <DialogTitle>Create Organization</DialogTitle>
+                            <DialogDescription>
+                                Create an organization for an existing owner
+                                user.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogPanel className="grid gap-4">
+                            <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
-                                    <Label htmlFor="create-owner-email">
-                                        Owner Email
+                                    <Label htmlFor="create-org-name">
+                                        Name
                                     </Label>
                                     <Input
-                                        id="create-owner-email"
-                                        type="email"
-                                        value={createForm.ownerEmail}
+                                        id="create-org-name"
+                                        value={createForm.name}
+                                        onChange={(event) => {
+                                            const name = event.target.value;
+                                            setCreateForm((current) => ({
+                                                ...current,
+                                                name,
+                                                slug: slugFromName(name),
+                                            }));
+                                        }}
+                                        placeholder="Acme Corp"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-org-slug">
+                                        Slug
+                                    </Label>
+                                    <Input
+                                        id="create-org-slug"
+                                        value={createForm.slug}
                                         onChange={(event) =>
                                             setCreateForm((current) => ({
                                                 ...current,
-                                                ownerEmail: event.target.value,
+                                                slug: event.target.value,
                                             }))
                                         }
-                                        placeholder="owner@example.com"
+                                        placeholder="acme-corp"
                                     />
                                 </div>
-                                <OrganizationFields
-                                    form={createForm}
-                                    idPrefix="create"
-                                    setForm={setCreateForm}
-                                />
-                            </DialogPanel>
-                            <DialogFooter>
-                                <DialogClose
-                                    render={<Button variant="ghost" />}
-                                >
-                                    Cancel
-                                </DialogClose>
-                                <Button
-                                    onClick={() => createMutation.mutate()}
-                                    disabled={
-                                        !createCanSave ||
-                                        createMutation.isPending
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="create-owner-email">
+                                    Owner Email
+                                </Label>
+                                <Input
+                                    id="create-owner-email"
+                                    type="email"
+                                    value={createForm.ownerEmail}
+                                    onChange={(event) =>
+                                        setCreateForm((current) => ({
+                                            ...current,
+                                            ownerEmail: event.target.value,
+                                        }))
                                     }
-                                >
-                                    {createMutation.isPending && (
-                                        <FontAwesomeIcon
-                                            icon={faSpinner}
-                                            className="mr-2 h-4 w-4 animate-spin"
-                                        />
-                                    )}
-                                    Create Organization
-                                </Button>
-                            </DialogFooter>
-                        </DialogPopup>
-                    </Dialog>
-                    <div className="relative w-full sm:w-64">
-                        <FontAwesomeIcon
-                            icon={faMagnifyingGlass}
-                            className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
-                        />
-                        <Input
-                            placeholder="Search by name or slug"
-                            className="pl-8"
-                            value={searchQuery}
-                            onChange={(event) =>
-                                setSearchQuery(event.target.value)
-                            }
-                        />
-                    </div>
-                </div>
-            </div>
+                                    placeholder="owner@example.com"
+                                />
+                            </div>
+                            <OrganizationFields
+                                form={createForm}
+                                idPrefix="create"
+                                setForm={setCreateForm}
+                            />
+                        </DialogPanel>
+                        <DialogFooter>
+                            <DialogClose render={<Button variant="ghost" />}>
+                                Cancel
+                            </DialogClose>
+                            <Button
+                                onClick={() => createMutation.mutate()}
+                                disabled={
+                                    !createCanSave || createMutation.isPending
+                                }
+                            >
+                                {createMutation.isPending && (
+                                    <FontAwesomeIcon
+                                        icon={faSpinner}
+                                        className="mr-2 h-4 w-4 animate-spin"
+                                    />
+                                )}
+                                Create Organization
+                            </Button>
+                        </DialogFooter>
+                    </DialogPopup>
+                </Dialog>
+            </ListHeader>
 
             <OrganizationsTableDataTable2 model={model} />
         </div>

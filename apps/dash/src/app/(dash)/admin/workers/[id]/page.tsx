@@ -1,4 +1,3 @@
-import { faChevronLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { db } from "@uptimekit/db";
 import { worker, workerApiKey } from "@uptimekit/db/schema/workers";
@@ -8,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WorkerApiKeyManager } from "@/components/admin/worker-api-key-manager";
 import { WorkerGeneralInfoForm } from "@/components/admin/worker-general-info-form";
+import { faChevronLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
     Card,
@@ -51,7 +51,7 @@ export default async function EditWorkerPage({
     const { worker: w, apiKey: k } = data;
 
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
+        <div className="space-y-5">
             <div className="flex items-center gap-4">
                 <Button
                     aria-label="Back to workers"
@@ -62,9 +62,7 @@ export default async function EditWorkerPage({
                     <FontAwesomeIcon icon={faChevronLeft} className="h-4 w-4" />
                 </Button>
                 <div className="flex flex-col">
-                    <h1 className="font-bold text-2xl tracking-tight">
-                        Edit Worker
-                    </h1>
+                    <h1 className="font-semibold text-2xl">Edit Worker</h1>
                     <p className="text-muted-foreground text-sm">{w.id}</p>
                 </div>
             </div>

@@ -1,13 +1,5 @@
 "use client";
 
-import {
-    faChevronDown,
-    faGrip,
-    faImage,
-    faList,
-    faSpinner,
-    faUpRightFromSquare,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -37,6 +29,14 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { sileo as toast } from "sileo";
 import * as z from "zod";
+import {
+    faChevronDown,
+    faGrip,
+    faImage,
+    faList,
+    faSpinner,
+    faUpRightFromSquare,
+} from "@/components/icons";
 import { useStatusPageDomain } from "@/components/providers/status-page-domain-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";

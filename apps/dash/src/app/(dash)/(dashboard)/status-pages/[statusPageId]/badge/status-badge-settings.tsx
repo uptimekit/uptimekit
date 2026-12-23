@@ -1,10 +1,10 @@
 "use client";
 
-import { faCopy, faExternalLink } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { sileo as toast } from "sileo";
+import { faCopy, faExternalLink } from "@/components/icons";
 import { useStatusPageDomain } from "@/components/providers/status-page-domain-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";

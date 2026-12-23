@@ -1,23 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: integration configs are provider-specific */
 "use client";
 
-import {
-    faArrowRight,
-    faCheck,
-    faChevronDown,
-    faChevronLeft,
-    faChevronRight,
-    faCodeBranch,
-    faEllipsis,
-    faEnvelope,
-    faFilter,
-    faGear,
-    faMagnifyingGlass,
-    faPaperPlane,
-    faPlus,
-    faSpinner,
-    faTrash,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { alertManagerIntegrationMeta } from "@uptimekit/api/pkg/integrations/definitions/alertmanager-meta";
@@ -42,6 +25,22 @@ import { useEffect, useState } from "react";
 import { sileo } from "sileo";
 import { z } from "zod";
 import {
+    faBell,
+    faCheck,
+    faCircleCheck,
+    faCodeBranch,
+    faEllipsis,
+    faEnvelope,
+    faFilter,
+    faGear,
+    faMagnifyingGlass,
+    faPaperPlane,
+    faPause,
+    faPlus,
+    faTrash,
+} from "@/components/icons";
+import { EmptyList, StatusBadge } from "@/components/status";
+import {
     AlertDialog,
     AlertDialogCancel,
     AlertDialogContent,
@@ -52,6 +51,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/ui/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -67,13 +67,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import {
-    Pagination,
-    PaginationContent,
-    PaginationEllipsis,
-    PaginationItem,
-} from "@/components/ui/pagination";
+import { Frame, FrameHeader } from "@/components/ui/frame";
+import { ListHeader } from "@/components/ui/list-header";
 import {
     Select,
     SelectContent,
@@ -87,9 +82,9 @@ import {
     TableCell,
     TableHead,
     TableHeader,
+    TablePlaceholder,
     TableRow,
 } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
 import { client } from "@/utils/orpc";
 
 const ConfigDialog = dynamic(() =>
@@ -242,7 +237,6 @@ function matchesSearch(
 
 function useNotificationsTableModel() {
     const [providerDialogOpen, setProviderDialogOpen] = useState(false);
-    const [searchOpen, setSearchOpen] = useState(false);
     const [selectedIntegration, setSelectedIntegration] =
         useState<IntegrationDefinition | null>(null);
     const [selectedConfig, setSelectedConfig] =
@@ -418,8 +412,6 @@ function useNotificationsTableModel() {
     return {
         providerDialogOpen,
         setProviderDialogOpen,
-        searchOpen,
-        setSearchOpen,
         selectedIntegration,
         setSelectedIntegration,
         selectedConfig,
@@ -765,68 +757,6 @@ function NotificationsTableFiltersSection3({
     );
 }
 
-function NotificationsTableContentSection2({
-    model,
-}: {
-    model: NotificationsTableModel;
-}) {
-    const {
-        setProviderDialogOpen,
-        setSearchOpen,
-        search,
-        searchInput,
-        setSearchInput,
-    } = model;
-    return (
-        <div className="flex items-center gap-2">
-            <div className="relative hidden w-64 md:block">
-                <FontAwesomeIcon
-                    icon={faMagnifyingGlass}
-                    className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
-                />
-                <Input
-                    placeholder="Search notifications..."
-                    className="pl-8"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                />
-            </div>
-            <Button
-                variant="outline"
-                size="icon"
-                className="relative md:hidden"
-                onClick={() => setSearchOpen(true)}
-            >
-                <FontAwesomeIcon icon={faMagnifyingGlass} className="h-4 w-4" />
-                {search && (
-                    <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary" />
-                )}
-            </Button>
-            <NotificationsTableFiltersSection3 model={model} />
-            <Button
-                className="w-9 gap-2 border-none bg-white p-0 text-black shadow-md shadow-white/10 hover:bg-gray-100 md:w-auto md:px-4"
-                onClick={() => setProviderDialogOpen(true)}
-            >
-                <FontAwesomeIcon icon={faPlus} className="h-4 w-4" />
-                <span className="hidden md:inline">Add notification</span>
-            </Button>
-        </div>
-    );
-}
-
-function NotificationsTableContentSection1({
-    model,
-}: {
-    model: NotificationsTableModel;
-}) {
-    return (
-        <div className="flex items-center justify-between gap-4">
-            <h1 className="font-bold text-2xl tracking-tight">Notifications</h1>
-            <NotificationsTableContentSection2 model={model} />
-        </div>
-    );
-}
-
 function NotificationsTableDataTable9({
     model,
 }: {
@@ -846,47 +776,26 @@ function NotificationsTableDataTable9({
     } = model;
     return (
         <TableBody>
-            {isLoadingConfigured ? (
-                <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                        <FontAwesomeIcon
-                            icon={faSpinner}
-                            className="mx-auto h-6 w-6 animate-spin text-muted-foreground"
+            {isLoadingConfigured || paginatedNotifications.length === 0 ? (
+                <TablePlaceholder colSpan={5} isLoading={isLoadingConfigured}>
+                    {hasActiveSearchOrFilters ? (
+                        <EmptyList
+                            icon={faMagnifyingGlass}
+                            title="No notifications found"
+                            description="Try another search or fewer filters."
                         />
-                    </TableCell>
-                </TableRow>
-            ) : paginatedNotifications.length === 0 ? (
-                <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                        <div className="flex flex-col items-center justify-center gap-2 py-6">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                <FontAwesomeIcon
-                                    icon={faPaperPlane}
-                                    className="h-6 w-6 text-muted-foreground"
-                                />
-                            </div>
-                            <p className="font-medium text-lg">
-                                No notifications found
-                            </p>
-                            <p className="text-muted-foreground text-sm">
-                                {hasActiveSearchOrFilters
-                                    ? "Try adjusting your filters"
-                                    : "Add a notification channel before assigning it to monitors."}
-                            </p>
-                            {!hasActiveSearchOrFilters && (
-                                <div className="mt-2">
-                                    <Button
-                                        onClick={() =>
-                                            setProviderDialogOpen(true)
-                                        }
-                                    >
-                                        Add notification
-                                    </Button>
-                                </div>
-                            )}
-                        </div>
-                    </TableCell>
-                </TableRow>
+                    ) : (
+                        <EmptyList
+                            icon={faBell}
+                            title="No notifications yet"
+                            description="Add a channel, then assign it to monitors."
+                        >
+                            <Button onClick={() => setProviderDialogOpen(true)}>
+                                Add notification
+                            </Button>
+                        </EmptyList>
+                    )}
+                </TablePlaceholder>
             ) : (
                 paginatedNotifications.map((config) => {
                     const integration = getIntegrationDefinition({
@@ -894,80 +803,62 @@ function NotificationsTableDataTable9({
                     });
 
                     return (
-                        <TableRow
-                            key={config.id}
-                            className="group h-[72px] hover:bg-muted/40"
-                        >
-                            <TableCell className="min-w-[280px] pl-4">
-                                <div className="flex items-center gap-4">
+                        <TableRow key={config.id}>
+                            <TableCell className="min-w-56">
+                                <div className="flex items-center gap-3">
                                     <IntegrationIcon
                                         integration={integration}
                                     />
-                                    <div className="grid min-w-0 gap-1">
-                                        <span className="truncate font-semibold leading-none transition-colors group-hover:text-primary">
+                                    <div className="min-w-0 leading-5">
+                                        <div className="flex items-center gap-2 font-medium">
                                             {config.name}
-                                        </span>
-                                        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-                                            <span>{integration.name}</span>
                                             {config.isDefault && (
-                                                <Badge
-                                                    variant="warning"
-                                                    className="h-5 px-1.5 text-[10px]"
-                                                >
+                                                <Badge variant="secondary">
                                                     Default
                                                 </Badge>
                                             )}
+                                        </div>
+                                        <div className="text-muted-foreground text-xs">
+                                            {integration.name}
                                         </div>
                                     </div>
                                 </div>
                             </TableCell>
                             <TableCell>
-                                <Badge
-                                    variant={
-                                        integration.type === "export"
-                                            ? "info"
-                                            : "secondary"
-                                    }
-                                    className="capitalize"
-                                >
-                                    {integration.type}
-                                </Badge>
+                                {integration.type === "export"
+                                    ? "Sends alerts"
+                                    : "Receives alerts"}
                             </TableCell>
-                            <TableCell className="font-medium text-muted-foreground text-sm">
+                            <TableCell className="text-muted-foreground">
                                 {formatMonitorAssignmentCount(
                                     config.assignedMonitorCount,
                                 )}
                             </TableCell>
                             <TableCell>
-                                <div className="flex items-center gap-2">
-                                    <div
-                                        className={cn(
-                                            "h-2 w-2 rounded-full",
-                                            config.active
-                                                ? "bg-emerald-500"
-                                                : "bg-muted-foreground/30",
-                                        )}
-                                    />
-                                    <span
-                                        className={cn(
-                                            "font-medium text-sm",
-                                            config.active
-                                                ? "text-emerald-500"
-                                                : "text-muted-foreground",
-                                        )}
-                                    >
-                                        {config.active ? "Active" : "Inactive"}
-                                    </span>
-                                </div>
+                                <StatusBadge
+                                    look={
+                                        config.active
+                                            ? {
+                                                  label: "Active",
+                                                  tone: "success",
+                                                  icon: faCircleCheck,
+                                              }
+                                            : {
+                                                  label: "Inactive",
+                                                  tone: "secondary",
+                                                  icon: faPause,
+                                              }
+                                    }
+                                />
                             </TableCell>
-                            <TableCell className="w-[52px] pr-4">
+                            <TableCell className="w-px">
                                 <DropdownMenu>
                                     <DropdownMenuTrigger
                                         render={
                                             <Button
                                                 variant="ghost"
-                                                size="icon"
-                                                className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                                                size="icon-sm"
+                                                className="text-muted-foreground"
                                             />
                                         }
                                     >
@@ -976,7 +867,7 @@ function NotificationsTableDataTable9({
                                             className="h-4 w-4"
                                         />
                                         <span className="sr-only">
-                                            Open menu
+                                            Actions for {config.name}
                                         </span>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
@@ -1042,18 +933,14 @@ function NotificationsTableDataTable8({
     model: NotificationsTableModel;
 }) {
     return (
-        <Table>
+        <Table variant="card">
             <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                    <TableHead className="min-w-[280px] pl-4">
-                        Notification
-                    </TableHead>
-                    <TableHead className="w-[140px]">Direction</TableHead>
-                    <TableHead className="w-[170px]">
-                        Monitor Assignments
-                    </TableHead>
-                    <TableHead className="w-[150px]">Status</TableHead>
-                    <TableHead className="w-[52px] pr-4 text-right">
+                <TableRow>
+                    <TableHead>Channel</TableHead>
+                    <TableHead>Direction</TableHead>
+                    <TableHead>Used by</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>
                         <span className="sr-only">Actions</span>
                     </TableHead>
                 </TableRow>
@@ -1071,102 +958,29 @@ function NotificationsTableContentSection7({
     const { setFilters, page, total, totalPages, visibleStart, visibleEnd } =
         model;
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex min-h-12 items-center gap-3 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" />
-                <span>Notifications</span>
-                {total > 0 && (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
-                        {visibleStart}-{visibleEnd} of {total}
-                    </span>
-                )}
-            </div>
+        <Frame>
+            <FrameHeader>
+                {total > 0
+                    ? `${visibleStart} to ${visibleEnd} of ${total}`
+                    : "All notifications"}
+            </FrameHeader>
             <NotificationsTableDataTable8 model={model} />
 
             {totalPages > 1 && (
-                <div className="flex items-center justify-end border-t bg-muted/20 px-4 py-3">
-                    <Pagination className="mx-0 w-auto">
-                        <PaginationContent>
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={page === 1}
-                                    onClick={() =>
-                                        void setFilters({ page: page - 1 })
-                                    }
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronLeft}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                            {Array.from(
-                                { length: totalPages },
-                                (_, i) => i + 1,
-                            ).map((p) => {
-                                if (
-                                    totalPages > 7 &&
-                                    (p < page - 2 || p > page + 2) &&
-                                    p !== 1 &&
-                                    p !== totalPages
-                                ) {
-                                    if (p === page - 3 || p === page + 3) {
-                                        return (
-                                            <PaginationItem key={p}>
-                                                <PaginationEllipsis />
-                                            </PaginationItem>
-                                        );
-                                    }
-                                    return null;
-                                }
-
-                                return (
-                                    <PaginationItem key={p}>
-                                        <Button
-                                            variant={
-                                                p === page ? "outline" : "ghost"
-                                            }
-                                            size="icon"
-                                            onClick={() =>
-                                                void setFilters({ page: p })
-                                            }
-                                            className="h-8 w-8"
-                                        >
-                                            {p}
-                                        </Button>
-                                    </PaginationItem>
-                                );
-                            })}
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() =>
-                                        void setFilters({ page: page + 1 })
-                                    }
-                                    disabled={page === totalPages}
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronRight}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                        </PaginationContent>
-                    </Pagination>
-                </div>
+                <DataPagination
+                    page={page}
+                    totalPages={totalPages}
+                    setPage={(next) => void setFilters({ page: next })}
+                />
             )}
-        </div>
+        </Frame>
     );
 }
+
 function NotificationsTableView({ model }: { model: NotificationsTableModel }) {
     const {
         providerDialogOpen,
         setProviderDialogOpen,
-        searchOpen,
-        setSearchOpen,
         selectedIntegration,
         setSelectedIntegration,
         selectedConfig,
@@ -1180,38 +994,18 @@ function NotificationsTableView({ model }: { model: NotificationsTableModel }) {
         testMutation,
     } = model;
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-            <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-                <DialogContent className="flex items-center justify-center border-none bg-transparent p-0 shadow-none sm:max-w-[425px]">
-                    <DialogTitle className="sr-only">Search</DialogTitle>
-                    <div className="relative w-full">
-                        <Input
-                            autoFocus
-                            placeholder="Search notifications..."
-                            className="h-12 rounded-full border-muted bg-background pr-12 pl-6 shadow-lg"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    setSearchOpen(false);
-                                }
-                            }}
-                        />
-                        <Button
-                            size="icon"
-                            className="absolute top-1 right-1 h-10 w-10 rounded-full"
-                            onClick={() => setSearchOpen(false)}
-                        >
-                            <FontAwesomeIcon
-                                icon={faArrowRight}
-                                className="h-4 w-4"
-                            />
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
-
-            <NotificationsTableContentSection1 model={model} />
+        <div className="space-y-5">
+            <ListHeader
+                title="Notifications"
+                search={searchInput}
+                onSearchChange={setSearchInput}
+            >
+                <NotificationsTableFiltersSection3 model={model} />
+                <Button onClick={() => setProviderDialogOpen(true)}>
+                    <FontAwesomeIcon icon={faPlus} />
+                    Add notification
+                </Button>
+            </ListHeader>
 
             <NotificationsTableContentSection7 model={model} />
 

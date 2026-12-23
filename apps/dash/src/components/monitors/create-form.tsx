@@ -1,17 +1,6 @@
 "use client";
 
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import {
-    faBell,
-    faChevronRight,
-    faCode,
-    faGlobe,
-    faMagnifyingGlass,
-    faNetworkWired,
-    faPlus,
-    faServer,
-    faSignal,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +20,17 @@ import {
 } from "react-hook-form";
 import { sileo } from "sileo";
 import * as z from "zod";
+import {
+    faBell,
+    faChevronRight,
+    faCode,
+    faGlobe,
+    faMagnifyingGlass,
+    faNetworkWired,
+    faPlus,
+    faServer,
+    faSignal,
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";

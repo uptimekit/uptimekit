@@ -22,6 +22,10 @@ import {
     verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { sileo } from "sileo";
 import {
     faCircleInfo,
     faGear,
@@ -31,11 +35,7 @@ import {
     faPlus,
     faSpinner,
     faTrash,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { sileo } from "sileo";
+} from "@/components/icons";
 import { groupMonitorOptions } from "@/components/monitors/group-tree";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -135,6 +135,13 @@ function toGroupItems(structure: any): GroupItem[] {
             description: monitor.description,
         })),
     }));
+}
+
+// Instance ids are random for each render, so they say nothing about changes.
+function serializeGroups(groups: GroupItem[]) {
+    return JSON.stringify(groups, (key, value) =>
+        key === "instanceId" ? undefined : value,
+    );
 }
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
@@ -468,7 +475,7 @@ function useStructureEditorState(statusPageId: string) {
     };
 
     const isDirty =
-        JSON.stringify(groups) !== JSON.stringify(toGroupItems(structure));
+        serializeGroups(groups) !== serializeGroups(toGroupItems(structure));
 
     const handleDiscard = () => {
         setGroups(toGroupItems(structure));
@@ -561,7 +568,7 @@ export function StructureEditor({ statusPageId }: StructureEditorProps) {
 
     return (
         <>
-            <div className="flex flex-col gap-8 pb-20">
+            <div className="flex flex-col gap-8">
                 {/* Header / Intro */}
                 <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
                     <div>

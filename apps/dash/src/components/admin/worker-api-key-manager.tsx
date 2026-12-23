@@ -1,17 +1,17 @@
 "use client";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { sileo } from "sileo";
 import {
     faCheck,
     faCopy,
     faEye,
     faEyeSlash,
     faSpinner,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { sileo } from "sileo";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,

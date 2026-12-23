@@ -1,10 +1,10 @@
 "use client";
 
-import { faPencil, faTrash, faUser } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 import { sileo } from "sileo";
 import { z } from "zod";
+import { faPencil, faTrash, faUser } from "@/components/icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

@@ -1,14 +1,5 @@
 "use client";
 
-import {
-    faAnglesLeft,
-    faAnglesRight,
-    faChevronLeft,
-    faChevronRight,
-    faEllipsis,
-    faGlobe,
-    faUpDown,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -21,6 +12,15 @@ import {
 } from "nuqs";
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import {
+    faAnglesLeft,
+    faAnglesRight,
+    faChevronLeft,
+    faChevronRight,
+    faEllipsis,
+    faGlobe,
+    faUpDown,
+} from "@/components/icons";
 import { RechartsBoundary } from "@/components/monitors/recharts-boundary";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

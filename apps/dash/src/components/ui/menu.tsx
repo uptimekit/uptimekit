@@ -1,9 +1,9 @@
 "use client";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
+import { faChevronRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type MenuActivationEvent = React.MouseEvent<HTMLElement> & {
@@ -379,6 +379,8 @@ export {
     MenuLabel as DropdownMenuLabel,
     MenuPopup as DropdownMenuContent,
     MenuPrimitive,
+    MenuRadioGroup as DropdownMenuRadioGroup,
+    MenuRadioItem as DropdownMenuRadioItem,
     MenuSeparator as DropdownMenuSeparator,
     MenuTrigger as DropdownMenuTrigger,
 };

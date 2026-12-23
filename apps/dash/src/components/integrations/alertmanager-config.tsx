@@ -1,5 +1,7 @@
 "use client";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useState } from "react";
 import {
     faCheck,
     faChevronDown,
@@ -7,9 +9,7 @@ import {
     faEye,
     faEyeSlash,
     faRotateRight,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useState } from "react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
     Collapsible,

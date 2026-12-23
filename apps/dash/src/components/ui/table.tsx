@@ -1,20 +1,27 @@
 import type * as React from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
+/** `card` is for lists of records: put it straight inside a Frame. */
 export function Table({
     className,
+    variant = "default",
     ...props
-}: React.ComponentProps<"table">): React.ReactElement {
+}: React.ComponentProps<"table"> & {
+    variant?: "default" | "card";
+}): React.ReactElement {
     return (
         <div
-            className="relative w-full overflow-x-auto"
+            className={cn(
+                "relative w-full overflow-x-auto",
+                variant === "card" &&
+                    "rounded-xl border bg-card bg-clip-padding shadow-xs/5 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+            )}
             data-slot="table-container"
+            data-variant={variant}
         >
             <table
-                className={cn(
-                    "w-full caption-bottom in-data-[slot=frame]:border-separate in-data-[slot=frame]:border-spacing-0 text-sm",
-                    className,
-                )}
+                className={cn("w-full caption-bottom text-sm", className)}
                 data-slot="table"
                 {...props}
             />
@@ -28,10 +35,7 @@ export function TableHeader({
 }: React.ComponentProps<"thead">): React.ReactElement {
     return (
         <thead
-            className={cn(
-                "[&_tr]:border-b in-data-[slot=frame]:**:[th]:h-9 in-data-[slot=frame]:*:[tr]:border-none in-data-[slot=frame]:*:[tr]:hover:bg-transparent",
-                className,
-            )}
+            className={cn("[&_tr]:border-b", className)}
             data-slot="table-header"
             {...props}
         />
@@ -44,27 +48,8 @@ export function TableBody({
 }: React.ComponentProps<"tbody">): React.ReactElement {
     return (
         <tbody
-            className={cn(
-                "relative in-data-[slot=frame]:rounded-xl in-data-[slot=frame]:shadow-xs/5 before:pointer-events-none before:absolute before:inset-px not-in-data-[slot=frame]:before:hidden before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/8%)] [&_tr:last-child]:border-0 in-data-[slot=frame]:*:[tr]:border-0 in-data-[slot=frame]:*:[tr]:*:[td]:border-b in-data-[slot=frame]:*:[tr]:*:[td]:bg-background in-data-[slot=frame]:*:[tr]:*:[td]:bg-clip-padding in-data-[slot=frame]:*:[tr]:first:*:[td]:first:rounded-ss-xl in-data-[slot=frame]:*:[tr]:*:[td]:first:border-s in-data-[slot=frame]:*:[tr]:first:*:[td]:border-t in-data-[slot=frame]:*:[tr]:last:*:[td]:last:rounded-ee-xl in-data-[slot=frame]:*:[tr]:*:[td]:last:border-e in-data-[slot=frame]:*:[tr]:first:*:[td]:last:rounded-se-xl in-data-[slot=frame]:*:[tr]:last:*:[td]:first:rounded-es-xl in-data-[slot=frame]:*:[tr]:hover:*:[td]:bg-transparent in-data-[slot=frame]:*:[tr]:data-[state=selected]:*:[td]:bg-muted/72",
-                className,
-            )}
+            className={cn("relative [&_tr:last-child]:border-0", className)}
             data-slot="table-body"
-            {...props}
-        />
-    );
-}
-
-function TableFooter({
-    className,
-    ...props
-}: React.ComponentProps<"tfoot">): React.ReactElement {
-    return (
-        <tfoot
-            className={cn(
-                "border-t in-data-[slot=frame]:border-none bg-muted/72 in-data-[slot=frame]:bg-transparent font-medium [&>tr]:last:border-b-0 in-data-[slot=frame]:*:[tr]:hover:bg-transparent",
-                className,
-            )}
-            data-slot="table-footer"
             {...props}
         />
     );
@@ -77,7 +62,7 @@ export function TableRow({
     return (
         <tr
             className={cn(
-                "border-b transition-colors hover:bg-muted/72 in-data-[slot=frame]:hover:bg-transparent data-[state=selected]:bg-muted/72 in-data-[slot=frame]:data-[state=selected]:bg-transparent",
+                "relative border-b transition-colors not-in-data-[slot=table-header]:hover:bg-foreground/2 data-[state=selected]:bg-foreground/4",
                 className,
             )}
             data-slot="table-row"
@@ -93,7 +78,7 @@ export function TableHead({
     return (
         <th
             className={cn(
-                "h-10 whitespace-nowrap px-2.5 text-left align-middle font-medium text-muted-foreground leading-none has-[[role=checkbox]]:w-px has-[[role=checkbox]]:pe-0",
+                "h-10 whitespace-nowrap in-data-[variant=card]:px-3.5 px-2.5 text-left align-middle font-medium text-muted-foreground leading-none has-[[role=checkbox]]:w-px has-[[role=checkbox]]:pe-0",
                 className,
             )}
             data-slot="table-head"
@@ -109,7 +94,7 @@ export function TableCell({
     return (
         <td
             className={cn(
-                "whitespace-nowrap p-2.5 align-middle leading-none in-data-[slot=frame]:first:p-[calc(--spacing(2.5)-1px)] in-data-[slot=frame]:last:p-[calc(--spacing(2.5)-1px)] has-[[role=checkbox]]:pe-0",
+                "whitespace-nowrap p-2.5 in-data-[variant=card]:px-3.5 in-data-[variant=card]:py-3 align-middle leading-none has-[[role=checkbox]]:w-px has-[[role=checkbox]]:pe-0",
                 className,
             )}
             data-slot="table-cell"
@@ -118,18 +103,35 @@ export function TableCell({
     );
 }
 
-function TableCaption({
-    className,
-    ...props
-}: React.ComponentProps<"caption">): React.ReactElement {
+/** Opens a record from anywhere on its row, except from the row's own links and controls. */
+export function onRowClick(open: () => void) {
+    return (event: React.MouseEvent<HTMLElement>) => {
+        const target = event.target as Element;
+        // A menu or dialog opened from the row still bubbles here through React.
+        const isInRow = event.currentTarget.contains(target);
+        if (isInRow && !target.closest("a, button, [role=checkbox]")) open();
+    };
+}
+
+/** The only row of a table that is loading or has nothing to show. */
+export function TablePlaceholder({
+    colSpan,
+    isLoading,
+    children,
+}: {
+    colSpan: number;
+    isLoading: boolean;
+    children: React.ReactNode;
+}) {
     return (
-        <caption
-            className={cn(
-                "in-data-[slot=frame]:my-4 mt-4 text-muted-foreground text-sm",
-                className,
-            )}
-            data-slot="table-caption"
-            {...props}
-        />
+        <TableRow className="hover:bg-transparent!">
+            <TableCell colSpan={colSpan}>
+                {isLoading ? (
+                    <Spinner className="mx-auto my-12 size-5 text-muted-foreground" />
+                ) : (
+                    children
+                )}
+            </TableCell>
+        </TableRow>
     );
 }
