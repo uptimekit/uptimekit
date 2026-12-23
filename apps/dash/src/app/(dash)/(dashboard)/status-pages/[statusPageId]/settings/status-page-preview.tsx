@@ -73,7 +73,7 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
     }, [draft]);
 
     return (
-        <section className="@5xl:sticky @5xl:top-6 flex @5xl:h-[calc(100dvh-8rem)] h-180 @5xl:min-h-96 min-w-0 flex-col gap-4">
+        <section className="@5xl:sticky @5xl:top-6 @5xl:col-start-2 @5xl:row-start-1 flex @5xl:h-[calc(100dvh-8rem)] h-180 @5xl:min-h-96 min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto space-y-2">
                     <h2 className="font-semibold text-lg leading-none tracking-tight">

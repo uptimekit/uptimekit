@@ -363,8 +363,8 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
     return (
         <Form {...form}>
             <div data-full-width className="@container">
-                <div className="grid @5xl:grid-cols-[32rem_minmax(0,1fr)] @7xl:grid-cols-[36rem_minmax(0,1fr)] grid-cols-1 gap-x-8 gap-y-10">
-                    <div className="@container min-w-0">
+                <div className="@5xl:grid @5xl:grid-cols-[32rem_minmax(0,1fr)] @7xl:grid-cols-[36rem_minmax(0,1fr)] gap-x-8 @5xl:space-y-0 space-y-10">
+                    <div className="@container @5xl:col-start-1 @5xl:row-start-1 min-w-0 @5xl:pb-16">
                         <form
                             onSubmit={form.handleSubmit(submitSettings)}
                             className="mb-10 space-y-10"
@@ -426,14 +426,16 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
                                 baseDomain={statusPageBaseDomain}
                             />
                         </form>
-                        <SaveBar
-                            visible={form.formState.isDirty}
-                            isPending={updateStatusPage.isPending}
-                            onSave={handleSaveChanges}
-                            onDiscard={handleDiscard}
-                        />
                     </div>
                     <StatusPagePreview form={form} />
+                    {/* Last, so it stays in view over the preview below the form too. Beside it, it shares the form's cell. */}
+                    <SaveBar
+                        className="@5xl:col-start-1 @5xl:row-start-1 @5xl:self-end"
+                        visible={form.formState.isDirty}
+                        isPending={updateStatusPage.isPending}
+                        onSave={handleSaveChanges}
+                        onDiscard={handleDiscard}
+                    />
                 </div>
             </div>
         </Form>
