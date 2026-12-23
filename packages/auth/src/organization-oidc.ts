@@ -101,8 +101,19 @@ export function toGenericOAuthConfig(
         discoveryUrl: provider.discoveryUrl,
         scopes: provider.scopes,
         pkce: true,
-        mapProfileToUser: (profile) => {
-            const email = getStringProfileValue(profile, "email");
+        mapProfileToUser: async (profile) => {
+            const claimedEmail = getStringProfileValue(profile, "email");
+            // Read per sign-in: the auth context keeps this config after edits.
+            const currentProvider = await getProviderById(provider.id);
+            const domain = claimedEmail && getEmailDomain(claimedEmail);
+            // Without an email Better Auth rejects the sign-in, so a provider
+            // can only vouch for the domains it was set up for.
+            const email =
+                domain &&
+                currentProvider &&
+                normalizeOidcDomains(currentProvider.domains).includes(domain)
+                    ? claimedEmail
+                    : undefined;
             const name =
                 getStringProfileValue(profile, "name") ??
                 getStringProfileValue(profile, "preferred_username") ??
@@ -113,7 +124,7 @@ export function toGenericOAuthConfig(
                 profile.email_verified ?? profile.emailVerified;
 
             return {
-                ...(email ? { email: email.toLowerCase() } : {}),
+                email: email?.toLowerCase(),
                 emailVerified:
                     emailVerified === true || emailVerified === "true",
                 name,

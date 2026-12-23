@@ -7,7 +7,10 @@ import {
     incidentStatusPage,
 } from "@uptimekit/db/schema/incidents";
 import { monitor } from "@uptimekit/db/schema/monitors";
-import { statusPageMonitor } from "@uptimekit/db/schema/status-pages";
+import {
+    statusPage,
+    statusPageMonitor,
+} from "@uptimekit/db/schema/status-pages";
 import { worker } from "@uptimekit/db/schema/workers";
 import { and, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
 import { type AppEventPayload, publishAppEvent } from "../../lib/events";
@@ -1147,7 +1150,19 @@ async function processMonitorEventGroup(input: {
                         statusPageId: statusPageMonitor.statusPageId,
                     })
                     .from(statusPageMonitor)
-                    .where(eq(statusPageMonitor.monitorId, monitorId));
+                    .innerJoin(
+                        statusPage,
+                        eq(statusPageMonitor.statusPageId, statusPage.id),
+                    )
+                    .where(
+                        and(
+                            eq(statusPageMonitor.monitorId, monitorId),
+                            eq(
+                                statusPage.organizationId,
+                                monitorConfig.organizationId,
+                            ),
+                        ),
+                    );
 
                 for (const { statusPageId } of statusPages) {
                     result.incidentStatusPagesToInsert.push({

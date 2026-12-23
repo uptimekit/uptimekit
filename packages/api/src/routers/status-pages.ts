@@ -9,7 +9,6 @@ import {
     uppiesSurfaces,
 } from "@uptimekit/config/status-page-themes";
 import { db } from "@uptimekit/db";
-import { monitor } from "@uptimekit/db/schema/monitors";
 import {
     statusPage,
     statusPageGroup,
@@ -20,6 +19,7 @@ import { statusPageEmailSubscribers } from "@uptimekit/db/schema/status-updates"
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
+import { getOrganizationMonitorsOrThrow } from "../lib/organization-monitors";
 import { hashPassword } from "../lib/password";
 import { normalizeStatusPageDomain } from "../lib/status-page-domain";
 import {
@@ -567,28 +567,12 @@ export const statusPagesRouter = {
             });
             if (!existing) throw new ORPCError("NOT_FOUND");
 
-            const monitorIds = [
-                ...new Set(
-                    input.groups.flatMap((group) =>
-                        group.monitors.map((m) => m.id),
-                    ),
+            const monitorTypes = await getOrganizationMonitorsOrThrow(
+                existing.organizationId,
+                input.groups.flatMap((group) =>
+                    group.monitors.map((m) => m.id),
                 ),
-            ];
-            const monitorTypes =
-                monitorIds.length > 0
-                    ? await db
-                          .select({ id: monitor.id, type: monitor.type })
-                          .from(monitor)
-                          .where(
-                              and(
-                                  eq(
-                                      monitor.organizationId,
-                                      existing.organizationId,
-                                  ),
-                                  inArray(monitor.id, monitorIds),
-                              ),
-                          )
-                    : [];
+            );
             const monitorTypeById = new Map(
                 monitorTypes.map((monitorRecord) => [
                     monitorRecord.id,

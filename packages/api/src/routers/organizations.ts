@@ -463,14 +463,16 @@ export const organizationsRouter = {
             return provider ? toOidcProviderResponse(provider) : null;
         }),
 
-    upsertActiveOidcProvider: writeProcedure
+    // Admin only: a provider decides who signs in for an email domain, and
+    // nothing proves that an organization owns the domains it enters.
+    upsertActiveOidcProvider: adminProcedure
         .route({
             method: "PUT",
             path: "/organizations/active/oidc-provider",
             tags: ["Organizations"],
             summary: "Update active organization OIDC provider",
             description:
-                "Create or update the active organization's OIDC single sign-on provider settings.",
+                "Create or update the active organization's OIDC single sign-on provider settings. Admin only.",
         })
         .input(oidcProviderInputSchema)
         .handler(async ({ context, input }) => {

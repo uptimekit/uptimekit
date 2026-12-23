@@ -1,9 +1,23 @@
 import { createHash } from "node:crypto";
 import { db, rateLimitBucket } from "@uptimekit/db";
-import { lte, sql } from "drizzle-orm";
+import { eq, lte, sql } from "drizzle-orm";
 
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_ATTEMPTS = 5;
+
+function hashBucketKey(namespace: string, identifier: string) {
+    return createHash("sha256")
+        .update(`${namespace}:${identifier}`)
+        .digest("hex");
+}
+
+/** Give back an attempt, for limits that should only count failures. */
+export async function refundRateLimit(identifier: string, namespace: string) {
+    await db
+        .update(rateLimitBucket)
+        .set({ attempts: sql`greatest(${rateLimitBucket.attempts} - 1, 0)` })
+        .where(eq(rateLimitBucket.key, hashBucketKey(namespace, identifier)));
+}
 
 export async function checkRateLimit(
     identifier: string,
@@ -19,9 +33,7 @@ export async function checkRateLimit(
     const now = Date.now();
     const currentTime = new Date(now);
     const expiresAt = new Date(now + windowMs);
-    const key = createHash("sha256")
-        .update(`${namespace}:${identifier}`)
-        .digest("hex");
+    const key = hashBucketKey(namespace, identifier);
 
     const currentTimeSql = sql`${currentTime.toISOString()}::timestamp`;
     const expiresAtSql = sql`${expiresAt.toISOString()}::timestamp`;

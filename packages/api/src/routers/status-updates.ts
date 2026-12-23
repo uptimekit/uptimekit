@@ -10,6 +10,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
 import { getAuditUserId } from "../lib/audit-user";
+import { getOrganizationMonitorsOrThrow } from "../lib/organization-monitors";
 
 const reportUpdateOrder = [
     desc(statusPageReportUpdate.createdAt),
@@ -182,6 +183,11 @@ export const statusUpdatesRouter = {
             }
 
             const reportId = crypto.randomUUID();
+            await getOrganizationMonitorsOrThrow(
+                activeOrganizationId,
+                input.monitors.map((m) => m.id),
+            );
+
             const now = new Date();
 
             await db.transaction(async (tx) => {
@@ -283,6 +289,11 @@ export const statusUpdatesRouter = {
                     message: "Report not found",
                 });
             }
+
+            await getOrganizationMonitorsOrThrow(
+                activeOrganizationId,
+                input.monitors.map((m) => m.id),
+            );
 
             const now = new Date();
 
@@ -428,6 +439,11 @@ export const statusUpdatesRouter = {
                     message: "Update does not belong to this status page",
                 });
             }
+
+            await getOrganizationMonitorsOrThrow(
+                activeOrganizationId,
+                input.monitors.map((m) => m.id),
+            );
 
             const now = new Date();
 

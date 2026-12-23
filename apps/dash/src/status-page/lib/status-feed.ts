@@ -1,5 +1,8 @@
 import type { Incident } from "@/status-page/themes/types";
-import { canAccessStatusPage } from "./access-check";
+import {
+    canAccessStatusPage,
+    isStatusPagePubliclyAccessible,
+} from "./access-check";
 import type { StatusPageRecord } from "./db-queries";
 import { getFeedLinks } from "./feed-links";
 import { getRequestOrigin } from "./route-utils";
@@ -46,7 +49,10 @@ export async function renderStatusFeed({
 
     return new Response(xml, {
         headers: {
-            "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+            // A feed unlocked by a password cookie must not reach a shared cache.
+            "Cache-Control": isStatusPagePubliclyAccessible(pageConfig)
+                ? "public, s-maxage=60, stale-while-revalidate=300"
+                : "private, no-store",
             "Content-Type": `application/${format === "rss" ? "rss" : "atom"}+xml; charset=utf-8`,
         },
     });
