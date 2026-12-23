@@ -169,24 +169,7 @@ function CreateIncidentFormContentSection2({
 }: {
     model: CreateIncidentFormModel;
 }) {
-    const {
-        router,
-        form,
-        severity,
-        monitorIds,
-        statusPageIds,
-        monitorsData,
-        statusPagesData,
-        monitors,
-        statusPages,
-        createIncident,
-        submitForm,
-        handleSave,
-        selectedMonitorIds,
-        selectedMonitors,
-        selectedStatusPageIds,
-        selectedStatusPages,
-    } = model;
+    const { form, severity } = model;
     return (
         <div className="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
             <div className="col-span-1">
@@ -386,19 +369,14 @@ function CreateIncidentFormFormSection1({
     const {
         router,
         form,
-        severity,
         monitorIds,
         statusPageIds,
-        monitorsData,
-        statusPagesData,
         monitors,
         statusPages,
         createIncident,
         submitForm,
         handleSave,
-        selectedMonitorIds,
         selectedMonitors,
-        selectedStatusPageIds,
         selectedStatusPages,
     } = model;
     return (
@@ -540,24 +518,7 @@ function CreateIncidentFormFormSection1({
     );
 }
 function CreateIncidentFormView({ model }: { model: CreateIncidentFormModel }) {
-    const {
-        router,
-        form,
-        severity,
-        monitorIds,
-        statusPageIds,
-        monitorsData,
-        statusPagesData,
-        monitors,
-        statusPages,
-        createIncident,
-        submitForm,
-        handleSave,
-        selectedMonitorIds,
-        selectedMonitors,
-        selectedStatusPageIds,
-        selectedStatusPages,
-    } = model;
+    const { form } = model;
     return (
         <Form {...form}>
             <CreateIncidentFormFormSection1 model={model} />

@@ -1082,21 +1082,7 @@ function EditIncidentDialogContentSection6({
 }: {
     model: EditIncidentDialogModel;
 }) {
-    const {
-        incident,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        statusPagesData,
-        monitorIds,
-        severity,
-        statusPageIds,
-        selectedMonitorIdSet,
-        selectedMonitors,
-        updateIncident,
-    } = model;
+    const { form } = model;
     return (
         <div className="grid gap-4 md:grid-cols-2">
             <FormField
@@ -1160,18 +1146,13 @@ function EditIncidentDialogContentSection5({
 }) {
     const {
         incident,
-        open,
-        onOpenChange,
-        queryClient,
         form,
         monitorsData,
         statusPagesData,
         monitorIds,
         severity,
         statusPageIds,
-        selectedMonitorIdSet,
         selectedMonitors,
-        updateIncident,
     } = model;
     return (
         <div className="space-y-4">
@@ -1321,21 +1302,7 @@ function EditIncidentDialogDialog4({
 }: {
     model: EditIncidentDialogModel;
 }) {
-    const {
-        incident,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        statusPagesData,
-        monitorIds,
-        severity,
-        statusPageIds,
-        selectedMonitorIdSet,
-        selectedMonitors,
-        updateIncident,
-    } = model;
+    const { onOpenChange, updateIncident } = model;
     return (
         <DialogPanel className="">
             <EditIncidentDialogContentSection5 model={model} />
@@ -1362,17 +1329,10 @@ function EditIncidentDialogFormSection3({
 }) {
     const {
         incident,
-        open,
-        onOpenChange,
-        queryClient,
         form,
-        monitorsData,
-        statusPagesData,
         monitorIds,
         severity,
         statusPageIds,
-        selectedMonitorIdSet,
-        selectedMonitors,
         updateIncident,
     } = model;
     return (
@@ -1401,21 +1361,7 @@ function EditIncidentDialogFormSection2({
 }: {
     model: EditIncidentDialogModel;
 }) {
-    const {
-        incident,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        statusPagesData,
-        monitorIds,
-        severity,
-        statusPageIds,
-        selectedMonitorIdSet,
-        selectedMonitors,
-        updateIncident,
-    } = model;
+    const { form } = model;
     return (
         <Form {...form}>
             <EditIncidentDialogFormSection3 model={model} />
@@ -1428,21 +1374,7 @@ function EditIncidentDialogDialog1({
 }: {
     model: EditIncidentDialogModel;
 }) {
-    const {
-        incident,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        statusPagesData,
-        monitorIds,
-        severity,
-        statusPageIds,
-        selectedMonitorIdSet,
-        selectedMonitors,
-        updateIncident,
-    } = model;
+    const { incident } = model;
     return (
         <DialogPopup className="sm:max-w-[720px]">
             <DialogHeader>
@@ -1454,21 +1386,7 @@ function EditIncidentDialogDialog1({
     );
 }
 function EditIncidentDialogView({ model }: { model: EditIncidentDialogModel }) {
-    const {
-        incident,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        statusPagesData,
-        monitorIds,
-        severity,
-        statusPageIds,
-        selectedMonitorIdSet,
-        selectedMonitors,
-        updateIncident,
-    } = model;
+    const { open, onOpenChange } = model;
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <EditIncidentDialogDialog1 model={model} />

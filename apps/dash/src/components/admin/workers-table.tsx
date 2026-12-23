@@ -188,29 +188,11 @@ type WorkersTableModel = ReturnType<typeof useWorkersTableModel>;
 function WorkersDataTable({ model }: { model: WorkersTableModel }) {
     const {
         searchQuery,
-        setSearchQuery,
-        debouncedSearch,
-        setDebouncedSearch,
         statusFilter,
-        setStatusFilter,
-        page,
-        setPage,
-        deleteDialogOpen,
-        setDeleteDialogOpen,
-        workerToDelete,
-        setWorkerToDelete,
         currentTime,
-        setCurrentTime,
-        pageSize,
-        queryClient,
-        data,
         isLoading,
-        deleteMutation,
         handleDeleteClick,
-        confirmDelete,
         workers,
-        total,
-        totalPages,
     } = model;
     return (
         <Table>
@@ -390,32 +372,7 @@ function WorkersDataTable({ model }: { model: WorkersTableModel }) {
 }
 
 function WorkersListSection({ model }: { model: WorkersTableModel }) {
-    const {
-        searchQuery,
-        setSearchQuery,
-        debouncedSearch,
-        setDebouncedSearch,
-        statusFilter,
-        setStatusFilter,
-        page,
-        setPage,
-        deleteDialogOpen,
-        setDeleteDialogOpen,
-        workerToDelete,
-        setWorkerToDelete,
-        currentTime,
-        setCurrentTime,
-        pageSize,
-        queryClient,
-        data,
-        isLoading,
-        deleteMutation,
-        handleDeleteClick,
-        confirmDelete,
-        workers,
-        total,
-        totalPages,
-    } = model;
+    const { page, setPage, totalPages } = model;
     return (
         <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
             <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
@@ -500,28 +457,13 @@ function WorkersTableView({ model }: { model: WorkersTableModel }) {
     const {
         searchQuery,
         setSearchQuery,
-        debouncedSearch,
-        setDebouncedSearch,
         statusFilter,
         setStatusFilter,
-        page,
         setPage,
         deleteDialogOpen,
         setDeleteDialogOpen,
         workerToDelete,
-        setWorkerToDelete,
-        currentTime,
-        setCurrentTime,
-        pageSize,
-        queryClient,
-        data,
-        isLoading,
-        deleteMutation,
-        handleDeleteClick,
         confirmDelete,
-        workers,
-        total,
-        totalPages,
     } = model;
     return (
         <div className="mx-auto w-full max-w-6xl space-y-4">
