@@ -114,7 +114,7 @@ interface StructureEditorProps {
     statusPageId: string;
 }
 
-function toGroupItems(structure: any): GroupItem[] {
+export function toGroupItems(structure: any): GroupItem[] {
     if (!structure) return [];
 
     return structure.groups.map((group: any) => ({
@@ -137,11 +137,24 @@ function toGroupItems(structure: any): GroupItem[] {
     }));
 }
 
-// Instance ids are random for each render, so they say nothing about changes.
-function serializeGroups(groups: GroupItem[]) {
-    return JSON.stringify(groups, (key, value) =>
-        key === "instanceId" ? undefined : value,
-    );
+// Without section ids: the server ignores them and makes new ones on every save.
+function toGroupsInput(groups: GroupItem[]) {
+    return groups.map((g) => ({
+        name: g.name || "Untitled Section",
+        collapsible: g.collapsible,
+        defaultCollapsed: g.collapsible ? g.defaultCollapsed : false,
+        monitors: g.monitors.map((m) => ({
+            id: m.id,
+            style: getMonitorStyle(m),
+            displayName: normalizeMonitorDisplayName(m.displayName),
+            description: m.description || null,
+        })),
+    }));
+}
+
+// Two structures are the same when saving them would store the same thing.
+export function serializeGroups(groups: GroupItem[]) {
+    return JSON.stringify(toGroupsInput(groups));
 }
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
@@ -493,20 +506,7 @@ function useStructureEditorState(statusPageId: string) {
         updateStructureMutation.mutate(
             {
                 id: statusPageId,
-                groups: groups.map((g) => ({
-                    id: g.id.startsWith("temp-") ? undefined : g.id,
-                    name: g.name || "Untitled Section",
-                    collapsible: g.collapsible,
-                    defaultCollapsed: g.collapsible
-                        ? g.defaultCollapsed
-                        : false,
-                    monitors: g.monitors.map((m) => ({
-                        id: m.id,
-                        style: getMonitorStyle(m),
-                        displayName: normalizeMonitorDisplayName(m.displayName),
-                        description: m.description,
-                    })),
-                })),
+                groups: toGroupsInput(groups),
             },
             { onSuccess: () => setSavedGroups(submittedGroups) },
         );
