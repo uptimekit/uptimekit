@@ -35,13 +35,28 @@ export function isIncidentOver(incident: Incident): boolean {
     return incident.endedAt !== null;
 }
 
-const BOOKKEEPING = /^Incident (created|acknowledged|resolved) by /;
-
-/** What people wrote for visitors, without the log of who did what in the dashboard. */
-export function getWrittenUpdates(incident: Incident): IncidentActivity[] {
-    return incident.activities.filter(
-        ({ type, message }) => type !== "event" && !BOOKKEEPING.test(message),
+/**
+ * Whether the dashboard wrote this line itself, like "Incident resolved by Sam".
+ * Older ones were saved as comments, so only the author's name tells them apart
+ * from "Incident resolved by rolling back". Without an author (deleted, or an API
+ * key) the wording has to do: better to hide a line than to show a name.
+ */
+export function isDashboardLog(
+    { type, message }: { type: string; message: string },
+    authorName: string | undefined,
+): boolean {
+    if (type !== "comment") return type === "event";
+    const [, name] =
+        message.match(/^Incident (?:created|acknowledged|resolved) by (.+)$/) ??
+        [];
+    return (
+        name !== undefined && (authorName === undefined || name === authorName)
     );
+}
+
+/** What people wrote for visitors. */
+export function getWrittenUpdates(incident: Incident): IncidentActivity[] {
+    return incident.activities.filter(({ type }) => type !== "event");
 }
 
 export function maintenanceToIncident(maintenance: Maintenance): Incident {

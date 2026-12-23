@@ -528,7 +528,7 @@ export const incidentsRouter = {
                     id: crypto.randomUUID(),
                     incidentId: id,
                     message: `Incident created by ${context.session.user.name}`,
-                    type: "comment",
+                    type: "event",
                     createdAt: now,
                     userId: getAuditUserId(context),
                 });
@@ -810,7 +810,7 @@ export const incidentsRouter = {
                     id: crypto.randomUUID(),
                     incidentId: input.id,
                     message: `Incident acknowledged by ${context.session.user.name}`,
-                    type: "comment",
+                    type: "event",
                     createdAt: now,
                     userId: getAuditUserId(context),
                 });
@@ -881,7 +881,7 @@ export const incidentsRouter = {
                     id: crypto.randomUUID(),
                     incidentId: input.id,
                     message: `Incident resolved by ${context.session.user.name}`,
-                    type: "comment",
+                    type: "event",
                     createdAt: now,
                     userId: getAuditUserId(context),
                 });
