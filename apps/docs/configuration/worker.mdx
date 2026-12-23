@@ -50,7 +50,9 @@ To connect a worker instance to your UptimeKit dashboard, you need to first crea
 
 ## Offline Worker Alerts
 
-The dashboard tracks each worker's heartbeat. A worker that has not sent a heartbeat for 5 minutes is shown as offline:
+The dashboard tracks each worker's heartbeat. A worker that has not sent a heartbeat for 5 minutes is shown as offline. Offline detection and alerts start only after a worker's first heartbeat, so they won't catch a worker that never connected.
+
+While a worker is offline:
 
 - Admins see a banner at the top of the dashboard and the admin panel listing the offline workers, with a **View workers** link.
 - Monitors whose assigned workers have all stopped reporting show as pending, with a note that those workers have not reported recently, instead of keeping their last status.
