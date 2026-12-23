@@ -94,7 +94,14 @@ async function handlePost(request: NextRequest) {
             namespace: HOP_LIMIT_NAMESPACE,
             maxAttempts: MAX_FAILURES_PER_HOP,
         });
+        const refundHopLimit = () =>
+            refundRateLimit(hopLimitKey, {
+                namespace: HOP_LIMIT_NAMESPACE,
+                resetAt: hopLimit.resetAt,
+            });
         if (!hopLimit.allowed) {
+            // Not a failed password, so it must not fill the limit either.
+            await refundHopLimit();
             return tooManyAttempts(hopLimit.resetAt, hopLimit.remaining);
         }
 
@@ -113,7 +120,7 @@ async function handlePost(request: NextRequest) {
             );
         }
 
-        await refundRateLimit(hopLimitKey, HOP_LIMIT_NAMESPACE);
+        await refundHopLimit();
 
         // Generate access token and set cookie
         const token = generateAccessToken(statusPageId);

@@ -90,6 +90,7 @@ async function handlePost(
             where: and(
                 eq(sslCertificateNotification.monitorId, monitorId),
                 eq(sslCertificateNotification.domain, body.domain),
+                eq(sslCertificateNotification.validTo, body.validTo ?? ""),
             ),
             orderBy: (table, { desc }) => [desc(table.lastNotifiedAt)],
         });
@@ -124,6 +125,7 @@ async function handlePost(
                     id: crypto.randomUUID(),
                     monitorId: monitorRecord.id,
                     domain: body.domain,
+                    validTo: body.validTo ?? "",
                     lastNotifiedAt: now,
                     daysUntilExpiryAtNotification:
                         body.daysUntilExpiry.toString(),

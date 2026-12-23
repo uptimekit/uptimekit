@@ -101,17 +101,14 @@ export function toGenericOAuthConfig(
         discoveryUrl: provider.discoveryUrl,
         scopes: provider.scopes,
         pkce: true,
-        mapProfileToUser: async (profile) => {
+        mapProfileToUser: (profile) => {
             const claimedEmail = getStringProfileValue(profile, "email");
-            // Read per sign-in: the auth context keeps this config after edits.
-            const currentProvider = await getProviderById(provider.id);
             const domain = claimedEmail && getEmailDomain(claimedEmail);
             // Without an email Better Auth rejects the sign-in, so a provider
             // can only vouch for the domains it was set up for.
             const email =
                 domain &&
-                currentProvider &&
-                normalizeOidcDomains(currentProvider.domains).includes(domain)
+                normalizeOidcDomains(provider.domains).includes(domain)
                     ? claimedEmail
                     : undefined;
             const name =
@@ -150,26 +147,51 @@ function upsertGenericOAuthConfig(provider: OrganizationOidcProvider) {
     return config.providerId;
 }
 
-async function ensureProviderInAuthContext(
+const loadedProviderSettings = new WeakMap<object, string>();
+
+function getProviderSettingsKey(provider: OrganizationOidcProvider) {
+    return JSON.stringify([
+        provider.clientId,
+        provider.clientSecret,
+        provider.discoveryUrl,
+        provider.domains,
+        provider.scopes,
+    ]);
+}
+
+/** Load the provider, replacing one that was built from older settings. */
+export async function ensureProviderInAuthContext(
     context: AuthContext,
-    config: GenericOAuthConfig,
+    provider: OrganizationOidcProvider,
 ) {
-    if (
-        context.socialProviders.some(
-            (provider) => provider.id === config.providerId,
-        )
-    ) {
+    const config = toGenericOAuthConfig(provider);
+    const settingsKey = getProviderSettingsKey(provider);
+    const isLoaded = context.socialProviders.some(
+        (candidate) =>
+            candidate.id === config.providerId &&
+            loadedProviderSettings.get(candidate) === settingsKey,
+    );
+    if (isLoaded) {
         return;
     }
 
-    const initialized = await genericOAuth({ config: [config] }).init(context);
-    const provider = initialized.context?.socialProviders?.find(
+    const initialized = await genericOAuth({ config: [config] }).init({
+        ...context,
+        socialProviders: [],
+    });
+    const loaded = initialized.context?.socialProviders?.find(
         (candidate) => candidate.id === config.providerId,
     );
 
-    if (provider) {
-        context.socialProviders.push(provider);
+    // Even when loading failed, the retired settings must not be used again.
+    const others = context.socialProviders.filter(
+        (candidate) => candidate.id !== config.providerId,
+    );
+    if (loaded) {
+        loadedProviderSettings.set(loaded, settingsKey);
+        others.push(loaded);
     }
+    context.socialProviders.splice(0, Number.POSITIVE_INFINITY, ...others);
 }
 
 async function getProviderById(providerId: string) {
@@ -222,23 +244,6 @@ export async function getOrganizationOidcProviderForEmail(email: string) {
             normalizeOidcDomains(provider.domains).includes(domain),
         ) ?? null
     );
-}
-
-export async function ensureOrganizationOidcProviderConfig(
-    betterAuthProviderId: string,
-) {
-    const providerId =
-        getProviderIdFromOrganizationOidcProviderId(betterAuthProviderId);
-    if (!providerId) {
-        return null;
-    }
-
-    const provider = await getProviderById(providerId);
-    if (!provider) {
-        return null;
-    }
-
-    return upsertGenericOAuthConfig(provider);
 }
 
 export async function getOrganizationIdForOidcProviderId(
@@ -430,30 +435,21 @@ export function organizationOidcPlugin(): BetterAuthPlugin {
                 return;
             }
 
-            if (!getProviderIdFromOrganizationOidcProviderId(providerId)) {
+            const organizationProviderId =
+                getProviderIdFromOrganizationOidcProviderId(providerId);
+            if (!organizationProviderId) {
                 return;
             }
 
-            const registeredProviderId =
-                await ensureOrganizationOidcProviderConfig(providerId);
-
-            if (!registeredProviderId) {
+            const provider = await getProviderById(organizationProviderId);
+            if (!provider) {
                 throw new APIError("NOT_FOUND", {
                     message: "OIDC provider not found",
                 });
             }
 
-            const config = organizationOidcOAuthConfigs.find(
-                (candidate) => candidate.providerId === registeredProviderId,
-            );
-
-            if (!config) {
-                throw new APIError("INTERNAL_SERVER_ERROR", {
-                    message: "OIDC provider configuration could not be loaded",
-                });
-            }
-
-            await ensureProviderInAuthContext(ctx, config);
+            upsertGenericOAuthConfig(provider);
+            await ensureProviderInAuthContext(ctx, provider);
         },
         hooks: {
             before: [

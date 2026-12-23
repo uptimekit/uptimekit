@@ -19,7 +19,7 @@ import {
 import { monitor } from "@uptimekit/db/schema/monitors";
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { adminProcedure, protectedProcedure, writeProcedure } from "../index";
+import { adminProcedure, protectedProcedure } from "../index";
 import {
     applyOrganizationLimitChanges,
     getOrganizationQuotaState,
@@ -438,14 +438,16 @@ export const organizationsRouter = {
             return getOrganizationQuotaState(organizationId);
         }),
 
-    getActiveOidcProvider: writeProcedure
+    // Admin only: a provider decides who signs in for an email domain, and
+    // nothing proves that an organization owns the domains it enters.
+    getActiveOidcProvider: adminProcedure
         .route({
             method: "GET",
             path: "/organizations/active/oidc-provider",
             tags: ["Organizations"],
             summary: "Get active organization OIDC provider",
             description:
-                "Return the active organization's OIDC single sign-on provider settings.",
+                "Return the active organization's OIDC single sign-on provider settings. Admin only.",
         })
         .handler(async ({ context }) => {
             const organizationId = getActiveOrganizationIdOrThrow(
@@ -463,8 +465,6 @@ export const organizationsRouter = {
             return provider ? toOidcProviderResponse(provider) : null;
         }),
 
-    // Admin only: a provider decides who signs in for an email domain, and
-    // nothing proves that an organization owns the domains it enters.
     upsertActiveOidcProvider: adminProcedure
         .route({
             method: "PUT",
@@ -545,14 +545,14 @@ export const organizationsRouter = {
             return toOidcProviderResponse(createdProvider);
         }),
 
-    deleteActiveOidcProvider: writeProcedure
+    deleteActiveOidcProvider: adminProcedure
         .route({
             method: "DELETE",
             path: "/organizations/active/oidc-provider",
             tags: ["Organizations"],
             summary: "Delete active organization OIDC provider",
             description:
-                "Remove the active organization's OIDC single sign-on provider settings.",
+                "Remove the active organization's OIDC single sign-on provider settings. Admin only.",
         })
         .handler(async ({ context }) => {
             const organizationId = getActiveOrganizationIdOrThrow(

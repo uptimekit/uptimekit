@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useBrowserOrigin } from "@/hooks/use-browser-origin";
-import { authClient } from "@/lib/auth-client";
 import { client, orpc } from "@/utils/orpc";
 
 const emptyForm = {
@@ -84,8 +83,6 @@ function OidcSettingsContent({
     isLoading: boolean;
 }) {
     const queryClient = useQueryClient();
-    const { data: session } = authClient.useSession();
-    const isInstanceAdmin = session?.user.role === "admin";
     const origin = useBrowserOrigin();
     const [form, setForm] = useState(() =>
         provider
@@ -154,7 +151,6 @@ function OidcSettingsContent({
     });
 
     const canSave =
-        isInstanceAdmin &&
         form.name.trim().length >= 2 &&
         form.issuer.trim().length > 0 &&
         form.clientId.trim().length > 0 &&
@@ -181,12 +177,6 @@ function OidcSettingsContent({
 
             <Card className="md:col-span-2">
                 <CardContent className="grid gap-6 p-6">
-                    {session && !isInstanceAdmin && (
-                        <p className="text-muted-foreground text-sm">
-                            Only an instance admin can change these settings.
-                            Ask them to set up sign-in for your email domains.
-                        </p>
-                    )}
                     <div className="flex items-center justify-between gap-4">
                         <div>
                             <Label htmlFor="oidc-enabled">OIDC sign-in</Label>

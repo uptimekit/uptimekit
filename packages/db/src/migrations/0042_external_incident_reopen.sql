@@ -1,2 +1,0 @@
-DROP INDEX "incident_external_unique_idx";--> statement-breakpoint
-CREATE UNIQUE INDEX "incident_external_unique_idx" ON "incident" USING btree ("organization_id","external_source","external_id") WHERE "incident"."external_source" IS NOT NULL AND "incident"."external_id" IS NOT NULL AND "incident"."ended_at" IS NULL;

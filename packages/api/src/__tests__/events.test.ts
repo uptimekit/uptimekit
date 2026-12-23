@@ -46,13 +46,7 @@ describe("publishAppEvent", () => {
             createdAt: expect.anything(),
             eventName: "incident.created",
             organizationId: "org-1",
-            payload: {
-                incidentId: "incident-1",
-                organizationId: "org-1",
-                title: "API down",
-                description: "The API is unavailable",
-                severity: "major",
-            },
+            payload: expect.anything(),
         });
         expect(mocks.execute).toHaveBeenCalledTimes(1);
     });

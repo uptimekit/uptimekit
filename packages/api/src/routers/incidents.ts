@@ -286,33 +286,6 @@ async function assertOrganizationResources(
     }
 }
 
-async function assertNoOpenIncidentForAlert(item: {
-    organizationId: string;
-    externalId: string | null;
-    externalSource: string | null;
-}) {
-    if (!item.externalId || !item.externalSource) {
-        return;
-    }
-
-    const openIncident = await db.query.incident.findFirst({
-        where: and(
-            eq(incident.organizationId, item.organizationId),
-            eq(incident.externalSource, item.externalSource),
-            eq(incident.externalId, item.externalId),
-            isNull(incident.endedAt),
-        ),
-        columns: { id: true },
-    });
-
-    if (openIncident) {
-        throw new ORPCError("CONFLICT", {
-            message:
-                "This alert already has a newer open incident. Merge the two instead of reopening this one.",
-        });
-    }
-}
-
 export const incidentsRouter = {
     list: protectedProcedure
         .route({
@@ -628,9 +601,6 @@ export const incidentsRouter = {
             }
 
             const endedAt = input.endedAt ?? null;
-            if (existing.endedAt && !endedAt) {
-                await assertNoOpenIncidentForAlert(existing);
-            }
             ensureValidTimeline(
                 input.startedAt,
                 endedAt,
@@ -1039,6 +1009,18 @@ export const incidentsRouter = {
             const mergedCount = sources.length;
 
             await db.transaction(async (tx) => {
+                await tx
+                    .update(incident)
+                    .set({
+                        startedAt,
+                        endedAt,
+                        status,
+                        severity,
+                        resolvedAt: endedAt,
+                        updatedAt: now,
+                    })
+                    .where(eq(incident.id, target.id));
+
                 if (monitorLinksToInsert.length > 0) {
                     await tx
                         .insert(incidentMonitor)
@@ -1075,20 +1057,6 @@ export const incidentsRouter = {
                 await tx
                     .delete(incident)
                     .where(inArray(incident.id, input.sourceIncidentIds));
-
-                // After the sources are gone: reopening the target could clash
-                // with a source that is open for the same external alert.
-                await tx
-                    .update(incident)
-                    .set({
-                        startedAt,
-                        endedAt,
-                        status,
-                        severity,
-                        resolvedAt: endedAt,
-                        updatedAt: now,
-                    })
-                    .where(eq(incident.id, target.id));
 
                 await publishAppEvent(
                     "incident.merged",

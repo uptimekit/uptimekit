@@ -124,6 +124,25 @@ interface PublishAppEventOptions {
     delaySeconds?: number;
 }
 
+/**
+ * Incident events keep the status pages the incident is on right now. Delivery
+ * happens later, when a page may have been unlinked or the incident merged.
+ */
+function getStoredPayload(payload: AppEvents[AppEventName]) {
+    if (!("incidentId" in payload)) {
+        return payload as unknown as Record<string, unknown>;
+    }
+
+    return sql`${JSON.stringify(payload)}::jsonb || jsonb_build_object(
+        'statusPageIds',
+        (
+            select coalesce(jsonb_agg(status_page_id), '[]'::jsonb)
+            from incident_status_page
+            where incident_id = ${payload.incidentId}
+        )
+    )`;
+}
+
 export async function publishAppEvent<K extends AppEventName>(
     eventName: K,
     payload: AppEvents[K],
@@ -136,7 +155,7 @@ export async function publishAppEvent<K extends AppEventName>(
         id,
         eventName,
         organizationId: payload.organizationId,
-        payload: payload as unknown as Record<string, unknown>,
+        payload: getStoredPayload(payload),
         // now() is the same for a whole transaction, which would hide the order
         // of events published in one.
         createdAt: sql`clock_timestamp()`,

@@ -42,8 +42,8 @@ vi.mock("@/status-page/lib/rate-limit", () => ({
             resetAt: Date.now(),
         };
     },
-    refundRateLimit: async (id: string, namespace: string) => {
-        const key = `${namespace}:${id}`;
+    refundRateLimit: async (id: string, window: { namespace: string }) => {
+        const key = `${window.namespace}:${id}`;
         buckets.set(key, (buckets.get(key) ?? 0) - 1);
     },
 }));

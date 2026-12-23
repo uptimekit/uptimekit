@@ -20,13 +20,14 @@ import {
     type MonitorLocationStatus,
     recordMonitorLocationStatuses,
 } from "../../lib/monitor-location-state";
+import { lockMonitor } from "../../lib/monitor-lock";
 import {
     type AutomaticIncidentOpenEvaluation,
     type ConfiguredWorkerStateResult,
     getAggregateMonitorStatus,
-    getAggregateMonitorStatusesForMonitors,
     getConfiguredWorkerStates,
     getEffectiveMonitorWorkers,
+    getEffectiveWorkersForMonitors,
     getReportingWorkerIds,
     getWorkerStatusSince,
     isAutomaticIncidentOpenEligible,
@@ -312,9 +313,7 @@ async function withMonitorEventLock<T>(
 
     try {
         const result = await db.transaction(async (tx) => {
-            await tx.execute(
-                sql`select pg_advisory_xact_lock(hashtextextended(${monitorId}, 0))`,
-            );
+            await lockMonitor(tx, monitorId);
             return fn(tx);
         });
 
@@ -623,23 +622,26 @@ function getLatestReportTime(statuses: MonitorLocationStatus[]) {
 }
 
 /**
- * An incident merged from several monitors ends when the last of them recovers.
+ * An incident merged from several monitors ends when the last of them recovers,
+ * each by the same rules as on its own. Monitors that cannot recover because
+ * nothing checks them are left out.
  *
  * Reports of the linked monitors are processed side by side, so the incident is
  * locked: only one of them resolves it, and each sees what the other stored.
  */
 async function getSharedIncidentState(input: {
-    incidentId: string;
+    activeIncident: { id: string };
     monitorId: string;
+    eventTime: Date;
     tx: TransactionLike;
 }): Promise<"recovered" | "ongoing" | "closed"> {
-    const { incidentId, monitorId, tx } = input;
+    const { activeIncident, monitorId, eventTime, tx } = input;
 
     // Opened earlier in this batch, so it is not stored yet and has one monitor.
     const [stored] = await tx
         .select({ endedAt: incident.endedAt })
         .from(incident)
-        .where(eq(incident.id, incidentId))
+        .where(eq(incident.id, activeIncident.id))
         .for("update");
     if (!stored) {
         return "recovered";
@@ -657,12 +659,13 @@ async function getSharedIncidentState(input: {
             timeout: monitor.timeout,
             retries: monitor.retries,
             retryInterval: monitor.retryInterval,
+            incidentRecoveryDuration: monitor.incidentRecoveryDuration,
         })
         .from(incidentMonitor)
         .innerJoin(monitor, eq(incidentMonitor.monitorId, monitor.id))
         .where(
             and(
-                eq(incidentMonitor.incidentId, incidentId),
+                eq(incidentMonitor.incidentId, activeIncident.id),
                 ne(incidentMonitor.monitorId, monitorId),
                 eq(monitor.active, true),
             ),
@@ -671,13 +674,51 @@ async function getSharedIncidentState(input: {
         return "recovered";
     }
 
-    const statuses = await getAggregateMonitorStatusesForMonitors(
+    const workersByMonitorId = await getEffectiveWorkersForMonitors(
         otherMonitors,
         { database: tx },
     );
-    const hasFailingMonitor = [...statuses.values()].some(
-        ({ status }) => status === "down" || status === "degraded",
+    // Read only: storing rows of a monitor whose lock is not held can deadlock.
+    const latestStatuses = await getLatestMonitorLocationStatuses(
+        otherMonitors.map(({ id }) => id),
+        { database: tx, seed: false },
     );
+
+    const hasFailingMonitor = otherMonitors.some((other) => {
+        const statuses = latestStatuses.filter(
+            (status) => status.monitorId === other.id,
+        );
+        const workerIds = (workersByMonitorId.get(other.id) ?? []).map(
+            ({ id }) => id,
+        );
+        if (statuses.length === 0 || workerIds.length === 0) {
+            return false;
+        }
+
+        const workerStatusById = new Map<string, WorkerStatusSnapshot>(
+            statuses.map((status) => [
+                status.location,
+                {
+                    status: normalizeMonitorStatus(status.status),
+                    timestamp: status.timestamp,
+                    since: status.statusSince ?? status.timestamp,
+                },
+            ]),
+        );
+
+        return !isAutomaticIncidentResolveEligible({
+            configuredWorkerIds: getReportingWorkerIds({
+                workerIds,
+                workerStatusById,
+                at: getLatestReportTime(statuses),
+                timing: other,
+            }),
+            workerStatusById,
+            activeIncident,
+            eventTime,
+            incidentRecoveryDurationSeconds: other.incidentRecoveryDuration,
+        });
+    });
 
     return hasFailingMonitor ? "ongoing" : "recovered";
 }
@@ -966,8 +1007,9 @@ async function processMonitorEventGroup(input: {
             }
 
             const sharedState = await getSharedIncidentState({
-                incidentId: resolvedIncident.id,
+                activeIncident: resolvedIncident,
                 monitorId,
+                eventTime,
                 tx,
             });
             if (sharedState === "ongoing") {

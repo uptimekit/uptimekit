@@ -43,11 +43,10 @@ export const incident = pgTable(
         index("incident_status_idx").on(table.status),
         index("incident_started_at_idx").on(table.startedAt),
         index("incident_ended_at_idx").on(table.endedAt),
-        // Only one open incident per alert; a repeat alert opens a new one.
         uniqueIndex("incident_external_unique_idx")
             .on(table.organizationId, table.externalSource, table.externalId)
             .where(
-                sql`${table.externalSource} IS NOT NULL AND ${table.externalId} IS NOT NULL AND ${table.endedAt} IS NULL`,
+                sql`${table.externalSource} IS NOT NULL AND ${table.externalId} IS NOT NULL`,
             ),
     ],
 );

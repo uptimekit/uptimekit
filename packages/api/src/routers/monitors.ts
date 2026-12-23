@@ -36,6 +36,7 @@ import { getAuditUserId } from "../lib/audit-user";
 import { calculateAvailabilityStats } from "../lib/availability";
 import { insertMonitor } from "../lib/insert-monitor";
 import { monitorConfigSchema } from "../lib/monitor-config";
+import { lockMonitor } from "../lib/monitor-lock";
 import {
     compareByProblem,
     getAggregateMonitorStatusesForMonitors,
@@ -1131,32 +1132,70 @@ export const monitorsRouter = {
             const otherMonitorLink = alias(incidentMonitor, "other_link");
 
             await db.transaction(async (tx) => {
-                // Maintenance and incidents shared with other monitors go on.
-                const ownIncidents = await tx
+                // Waits for results of this monitor that are being processed.
+                await lockMonitor(tx, input.id);
+
+                // Locked first and checked for other monitors afterwards, so of
+                // two monitors deleted at once the second sees the first gone.
+                const openIncidents = await tx
                     .select({ id: incident.id })
-                    .from(incidentMonitor)
-                    .innerJoin(
-                        incident,
-                        eq(incidentMonitor.incidentId, incident.id),
-                    )
+                    .from(incident)
                     .where(
                         and(
-                            eq(incidentMonitor.monitorId, input.id),
+                            inArray(
+                                incident.id,
+                                tx
+                                    .select({ id: incidentMonitor.incidentId })
+                                    .from(incidentMonitor)
+                                    .where(
+                                        eq(incidentMonitor.monitorId, input.id),
+                                    ),
+                            ),
                             isNull(incident.endedAt),
                             ne(incident.severity, "maintenance"),
+                        ),
+                    )
+                    .orderBy(asc(incident.id))
+                    .for("update");
+
+                // An automatic incident only goes on if another monitor can
+                // still end it; people end the manual ones.
+                const ownIncidents = await tx
+                    .select({ id: incident.id })
+                    .from(incident)
+                    .where(
+                        and(
+                            inArray(
+                                incident.id,
+                                openIncidents.map(({ id }) => id),
+                            ),
                             notExists(
                                 tx
                                     .select({ id: otherMonitorLink.monitorId })
                                     .from(otherMonitorLink)
+                                    .innerJoin(
+                                        monitor,
+                                        eq(
+                                            otherMonitorLink.monitorId,
+                                            monitor.id,
+                                        ),
+                                    )
                                     .where(
                                         and(
                                             eq(
                                                 otherMonitorLink.incidentId,
                                                 incident.id,
                                             ),
-                                            ne(
-                                                otherMonitorLink.monitorId,
-                                                input.id,
+                                            ne(monitor.id, input.id),
+                                            or(
+                                                ne(incident.type, "automatic"),
+                                                and(
+                                                    eq(monitor.active, true),
+                                                    ne(
+                                                        monitor.type,
+                                                        "instatus",
+                                                    ),
+                                                ),
                                             ),
                                         ),
                                     ),

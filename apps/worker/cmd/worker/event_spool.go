@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/uptimekit/worker/internal/monitor"
 )
@@ -53,6 +54,20 @@ func (s *eventSpool) load() ([]monitor.Result, error) {
 	}
 
 	return decodeEventSpool(data), nil
+}
+
+// setAside keeps a file that could not be read, so that a new spool does not
+// replace the results in it.
+func (s *eventSpool) setAside() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	backup := fmt.Sprintf("%s.unreadable-%d", s.path, time.Now().UnixNano())
+	if err := os.Rename(s.path, backup); err != nil {
+		log.Printf("Could not set the unreadable event spool aside: %v", err)
+		return
+	}
+	log.Printf("Kept the unreadable event spool as %s", backup)
 }
 
 // decodeEventSpool skips lines it cannot read. A crash or a full disk can leave

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -18,6 +19,7 @@ const (
 	// A backlog is sent in larger requests. The dashboard accepts 1000 events
 	// and 2 MB per request.
 	eventBacklogBatchFactor = 10
+	eventBatchMaxBytes      = 1 << 20
 	// The dashboard keeps no more of an error than this.
 	eventMaxErrorBytes = 2000
 	// Bounds memory and disk while the dashboard is unreachable.
@@ -95,6 +97,10 @@ func (b *eventBatcher) loadSpool() {
 	persisted, err := b.spool.load()
 	if err != nil {
 		log.Printf("Could not load persisted monitor events: %v", err)
+		b.spool.setAside()
+	}
+	for i := range persisted {
+		persisted[i].Error = truncateError(persisted[i].Error)
 	}
 	b.pending = persisted
 	b.spooled = len(persisted)
@@ -118,9 +124,7 @@ func (b *eventBatcher) signal() {
 // Close it is only stored for the next start. An error means the result is only
 // in memory and would not survive a restart.
 func (b *eventBatcher) Enqueue(result monitor.Result) error {
-	if len(result.Error) > eventMaxErrorBytes {
-		result.Error = strings.ToValidUTF8(result.Error[:eventMaxErrorBytes], "")
-	}
+	result.Error = truncateError(result.Error)
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -147,6 +151,33 @@ func (b *eventBatcher) Enqueue(result monitor.Result) error {
 	}
 	b.spooled++
 	return nil
+}
+
+func truncateError(message string) string {
+	if len(message) <= eventMaxErrorBytes {
+		return message
+	}
+	return strings.ToValidUTF8(message[:eventMaxErrorBytes], "")
+}
+
+// nextBatch copies the oldest results that fit in one request. The caller
+// holds mu.
+func (b *eventBatcher) nextBatch() []monitor.Result {
+	limit := min(len(b.pending), b.maxBatchSize*eventBacklogBatchFactor)
+	bytes := 0
+	for i, result := range b.pending[:limit] {
+		encoded, err := json.Marshal(result)
+		if err != nil {
+			continue
+		}
+		bytes += len(encoded) + 1
+		// One result always goes out, or it would block the rest forever.
+		if bytes > eventBatchMaxBytes && i > 0 {
+			limit = i
+			break
+		}
+	}
+	return append([]monitor.Result(nil), b.pending[:limit]...)
 }
 
 // removeOldest takes results off the front of pending. The caller holds mu.
@@ -195,12 +226,11 @@ func (b *eventBatcher) pushBatch(results []monitor.Result) error {
 // deliverNext sends the oldest results and reports how many are left.
 func (b *eventBatcher) deliverNext() (int, error) {
 	b.mu.Lock()
-	size := min(len(b.pending), b.maxBatchSize*eventBacklogBatchFactor)
-	batch := append([]monitor.Result(nil), b.pending[:size]...)
-	end := b.removed + size
+	batch := b.nextBatch()
+	end := b.removed + len(batch)
 	b.mu.Unlock()
 
-	if size == 0 {
+	if len(batch) == 0 {
 		return 0, nil
 	}
 	err := b.pushBatch(batch)

@@ -1,5 +1,5 @@
 {
-    "id": "25397083-598f-4f60-b4ef-40ba7c345d44",
+    "id": "29f628d9-fb20-43d7-8af6-6f64681cf6ac",
     "prevId": "e76ccfef-4e02-47ef-9efe-a75f07da0259",
     "version": "7",
     "dialect": "postgresql",
@@ -1538,7 +1538,7 @@
                         }
                     ],
                     "isUnique": true,
-                    "where": "\"incident\".\"external_source\" IS NOT NULL AND \"incident\".\"external_id\" IS NOT NULL AND \"incident\".\"ended_at\" IS NULL",
+                    "where": "\"incident\".\"external_source\" IS NOT NULL AND \"incident\".\"external_id\" IS NOT NULL",
                     "concurrently": false,
                     "method": "btree",
                     "with": {}
@@ -2866,6 +2866,12 @@
                     "type": "text",
                     "primaryKey": false,
                     "notNull": true
+                },
+                "valid_to": {
+                    "name": "valid_to",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
                 },
                 "last_notified_at": {
                     "name": "last_notified_at",

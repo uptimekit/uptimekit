@@ -121,8 +121,8 @@ export async function dispatchPersistedAppEvent(event: PersistedAppEvent) {
 }
 
 /**
- * Claim the next event, if any. An event waits while an earlier one of the same
- * incident is being delivered or is due, so "resolved" cannot overtake
+ * Claim the next event, if any. An event waits until earlier ones of the same
+ * incident are delivered or given up on, so "resolved" cannot overtake
  * "created".
  */
 export async function claimNextEvent(input: {
@@ -149,15 +149,17 @@ export async function claimNextEvent(input: {
 			and not exists (
 				select 1
 				from app_event_outbox earlier
-				where (
-					earlier.status = 'processing'
+				where earlier.status in ('pending', 'processing')
+				and earlier.payload->>'incidentId' = candidate.payload->>'incidentId'
+				and (
+					earlier.created_at < candidate.created_at
+					-- Older versions gave events of one transaction the same time.
 					or (
-						earlier.status = 'pending'
-						and earlier.available_at <= now()
+						earlier.created_at = candidate.created_at
+						and earlier.event_name = 'incident.created'
+						and candidate.event_name <> 'incident.created'
 					)
 				)
-				and earlier.payload->>'incidentId' = candidate.payload->>'incidentId'
-				and earlier.created_at < candidate.created_at
 			)
 			order by candidate.available_at asc, candidate.created_at asc
 			limit 1

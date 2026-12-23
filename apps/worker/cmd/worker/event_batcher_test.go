@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -507,7 +510,13 @@ func waitForSpoolCount(t *testing.T, spoolPath string, want int) {
 
 func TestEventBatcherDeliversWhenSpoolFails(t *testing.T) {
 	pusher := &recordingEventPusher{pushed: make(chan struct{}, 1)}
-	batcher := newEventBatcherWithSpool(pusher, 1, time.Hour, 1, time.Millisecond, t.TempDir())
+	notADirectory := testSpoolPath(t)
+	if err := os.WriteFile(notADirectory, nil, 0o600); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	batcher := newEventBatcherWithSpool(
+		pusher, 1, time.Hour, 1, time.Millisecond, filepath.Join(notADirectory, "events.json"),
+	)
 
 	if err := batcher.Enqueue(monitor.Result{MonitorID: "monitor-1"}); err == nil {
 		t.Fatal("Enqueue() error = nil, want durable queue failure")
@@ -517,5 +526,67 @@ func TestEventBatcherDeliversWhenSpoolFails(t *testing.T) {
 	}
 	if delivered := pusher.delivered(); len(delivered) != 1 {
 		t.Fatalf("delivered = %#v, want the result that could not be stored", delivered)
+	}
+}
+
+func TestEventBatcherSplitsBacklogByRequestSize(t *testing.T) {
+	spoolPath := testSpoolPath(t)
+	// JSON encodes "&" as six bytes, and older versions stored whole errors.
+	results := make([]monitor.Result, 250)
+	for i := range results {
+		results[i] = monitor.Result{MonitorID: strconv.Itoa(i), Error: strings.Repeat("&", 10_000)}
+	}
+	if err := newEventSpool(spoolPath).replace(results); err != nil {
+		t.Fatalf("replace() error = %v", err)
+	}
+
+	pusher := &recordingEventPusher{pushed: make(chan struct{}, 1)}
+	batcher := newEventBatcherWithSpool(pusher, 25, time.Hour, 1, 0, spoolPath)
+	if err := batcher.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	if delivered := pusher.delivered(); len(delivered) != len(results) {
+		t.Fatalf("delivered %d results, want %d", len(delivered), len(results))
+	}
+	for _, batch := range pusher.snapshot() {
+		encoded, err := json.Marshal(batch)
+		if err != nil {
+			t.Fatalf("Marshal() error = %v", err)
+		}
+		if len(encoded) > 2*1024*1024 {
+			t.Fatalf("request of %d bytes exceeds what the dashboard accepts", len(encoded))
+		}
+	}
+}
+
+func TestEventBatcherKeepsUnreadableSpool(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can read every file")
+	}
+	spoolPath := testSpoolPath(t)
+	if err := os.WriteFile(spoolPath, []byte(`{"monitorId":"kept"}`), 0o000); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+
+	batcher := newEventBatcherWithSpool(
+		&recordingEventPusher{pushed: make(chan struct{}, 1)}, 1, time.Hour, 1, 0, spoolPath,
+	)
+	if err := batcher.Enqueue(monitor.Result{MonitorID: "new"}); err != nil {
+		t.Fatalf("Enqueue() error = %v", err)
+	}
+	if err := batcher.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	kept, err := filepath.Glob(spoolPath + ".unreadable-*")
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("kept = %v, %v, want the unreadable spool", kept, err)
+	}
+	if err := os.Chmod(kept[0], 0o600); err != nil {
+		t.Fatalf("Chmod() error = %v", err)
+	}
+	if results, err := newEventSpool(kept[0]).load(); err != nil || len(results) != 1 {
+		t.Fatalf("load() = %v, %v, want the kept result", results, err)
 	}
 }
