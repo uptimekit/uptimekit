@@ -861,6 +861,8 @@ export const monitorsRouter = {
                                               .activeOrganizationId!,
                                       ),
                                       isNull(incident.endedAt),
+                                      // Not maintenance that is still to come.
+                                      lte(incident.startedAt, new Date()),
                                   ),
                               ),
                           loadMonitorState(),
