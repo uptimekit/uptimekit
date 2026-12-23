@@ -947,6 +947,20 @@ function IncidentsTableFiltersSection5({
             <DropdownMenuItem
                 onClick={() => {
                     void setFilters({
+                        severity: "not-maintenance",
+                        page: 1,
+                    });
+                }}
+                className="flex justify-between"
+            >
+                All except maintenance
+                {severityFilter === "not-maintenance" && (
+                    <FontAwesomeIcon icon={faCheck} className="h-4 w-4" />
+                )}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                onClick={() => {
+                    void setFilters({
                         severity: "minor",
                         page: 1,
                     });

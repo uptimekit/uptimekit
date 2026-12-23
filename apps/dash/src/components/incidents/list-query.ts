@@ -7,6 +7,7 @@ export const INCIDENT_SEVERITY_FILTERS = [
     "major",
     "critical",
     "maintenance",
+    "not-maintenance",
 ] as const;
 export const INCIDENT_TYPE_FILTERS = ["manual", "automatic"] as const;
 
@@ -39,7 +40,9 @@ export function getIncidentsListInput(filters: {
         limit: pageSize,
         offset: (Math.max(filters.page, 1) - 1) * pageSize,
         q: filters.search || undefined,
-        severity: filters.severity ?? undefined,
+        ...(filters.severity === "not-maintenance"
+            ? { excludeMaintenance: true }
+            : { severity: filters.severity ?? undefined }),
         type: filters.type ?? undefined,
         monitorId: filters.monitorId ?? undefined,
         statusPageId: filters.statusPageId ?? undefined,

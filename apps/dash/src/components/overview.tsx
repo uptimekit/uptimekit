@@ -445,7 +445,7 @@ export function Overview() {
                                             size="sm"
                                             variant="ghost"
                                             render={
-                                                <Link href="/incidents?status=open" />
+                                                <Link href="/incidents?status=open&severity=not-maintenance" />
                                             }
                                         >
                                             View all open incidents
