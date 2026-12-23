@@ -12,6 +12,7 @@ import {
     faGaugeHigh,
     faPlus,
     faSignal,
+    faTriangleExclamation,
 } from "@/components/icons";
 import { LocalizedDateTime } from "@/components/localized-date-time";
 import { LatencySparkline } from "@/components/monitors/latency-sparkline";
@@ -38,6 +39,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useCanManage } from "@/hooks/use-can-manage";
 import { useOpenIncidents } from "@/hooks/use-open-incidents";
 import { authClient } from "@/lib/auth-client";
 import { getStatusPageUrl } from "@/lib/status-page-url";
@@ -45,11 +47,10 @@ import { client, orpc } from "@/utils/orpc";
 
 const MONITOR_ROWS = 8;
 const PAGE_ROWS = 5;
-const statusOrder = ["down", "degraded", "maintenance", "pending", "up"];
 
 type Incident = NonNullable<
     ReturnType<typeof useOpenIncidents>["data"]
->[number];
+>["items"][number];
 
 function joinNames(names: string[]) {
     if (names.length === 0) return "No monitors";
@@ -57,8 +58,26 @@ function joinNames(names: string[]) {
     return `${names[0]} and ${names.length - 1} more`;
 }
 
-function ListSkeleton() {
-    return (
+/** A list that has nothing yet: still loading, or failed and worth another try. */
+function PendingList({
+    query,
+}: {
+    query: { isError: boolean; isFetching: boolean; refetch: () => unknown };
+}) {
+    return query.isError ? (
+        <FramePanel className="flex items-center gap-3 p-3 text-sm">
+            <StatusWell icon={faTriangleExclamation} tone="error" />
+            <span className="flex-1">Could not load this.</span>
+            <Button
+                size="sm"
+                variant="outline"
+                loading={query.isFetching}
+                onClick={() => query.refetch()}
+            >
+                Retry
+            </Button>
+        </FramePanel>
+    ) : (
         <FramePanel className="space-y-3">
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />
@@ -66,7 +85,13 @@ function ListSkeleton() {
     );
 }
 
-function OpenIncidentRow({ incident }: { incident: Incident }) {
+function OpenIncidentRow({
+    incident,
+    canManage,
+}: {
+    incident: Incident;
+    canManage: boolean;
+}) {
     const queryClient = useQueryClient();
     const isAcknowledged = Boolean(incident.acknowledgedAt);
     const { mutate, isPending } = useMutation({
@@ -109,36 +134,36 @@ function OpenIncidentRow({ incident }: { incident: Incident }) {
                     {!isAcknowledged && ". Nobody has picked this up."}
                 </span>
             </Link>
-            <Button
-                size="sm"
-                variant={isAcknowledged ? "outline" : "default"}
-                loading={isPending}
-                onClick={() => mutate()}
-            >
-                {isAcknowledged ? "Resolve" : "Acknowledge"}
-            </Button>
+            {canManage && (
+                <Button
+                    size="sm"
+                    variant={isAcknowledged ? "outline" : "default"}
+                    loading={isPending}
+                    onClick={() => mutate()}
+                >
+                    {isAcknowledged ? "Resolve" : "Acknowledge"}
+                </Button>
+            )}
         </li>
     );
 }
 
-function MonitorsFrame() {
+function MonitorsFrame({ canManage }: { canManage: boolean }) {
     const router = useRouter();
-    const { data } = useQuery({
-        ...orpc.monitors.list.queryOptions({ input: { limit: 1000 } }),
+    const query = useQuery({
+        ...orpc.monitors.list.queryOptions({
+            input: { active: true, sort: "problems", limit: MONITOR_ROWS },
+        }),
         refetchInterval: 60_000,
     });
-    const monitors = (data?.items ?? [])
-        .filter((monitor) => monitor.active)
-        .sort(
-            (a, b) =>
-                statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status),
-        )
-        .slice(0, MONITOR_ROWS);
+    const { data } = query;
+    const monitors = data?.items ?? [];
     const { data: latencies } = useQuery({
         ...orpc.monitors.getBatchLatencySparkline.queryOptions({
             input: { monitorIds: monitors.map((monitor) => monitor.id) },
         }),
         enabled: monitors.length > 0,
+        refetchInterval: 60_000,
     });
 
     return (
@@ -147,7 +172,7 @@ function MonitorsFrame() {
                 Monitors
                 {data && (
                     <span className="font-normal text-muted-foreground text-xs">
-                        {data.total}, problems first
+                        {data.total} active, problems first
                     </span>
                 )}
                 <Button
@@ -160,7 +185,7 @@ function MonitorsFrame() {
                 </Button>
             </FrameHeader>
             {!data ? (
-                <ListSkeleton />
+                <PendingList query={query} />
             ) : monitors.length === 0 ? (
                 <FramePanel className="p-0">
                     <EmptyList
@@ -168,9 +193,11 @@ function MonitorsFrame() {
                         title="No active monitors"
                         description="Create one to start checking a website or service."
                     >
-                        <Button render={<Link href="/monitors/new" />}>
-                            Create monitor
-                        </Button>
+                        {canManage && (
+                            <Button render={<Link href="/monitors/new" />}>
+                                Create monitor
+                            </Button>
+                        )}
                     </EmptyList>
                 </FramePanel>
             ) : (
@@ -231,9 +258,10 @@ function MonitorsFrame() {
 
 function StatusPagesFrame() {
     const domain = useStatusPageDomain();
-    const { data } = useQuery(
+    const query = useQuery(
         orpc.statusPages.list.queryOptions({ input: { limit: PAGE_ROWS } }),
     );
+    const { data } = query;
 
     return (
         <Frame>
@@ -249,7 +277,7 @@ function StatusPagesFrame() {
                 </Button>
             </FrameHeader>
             {!data ? (
-                <ListSkeleton />
+                <PendingList query={query} />
             ) : (
                 <FramePanel className="p-0">
                     {data.items.length === 0 ? (
@@ -311,14 +339,13 @@ function StatusPagesFrame() {
 }
 
 function MaintenanceFrame() {
-    const { data } = useQuery(
+    const query = useQuery(
         orpc.incidents.list.queryOptions({
-            input: { status: "open", severity: "maintenance", limit: 50 },
+            // shortcut: only the 200 furthest ahead, sort by date in the API if anyone plans more
+            input: { status: "open", severity: "maintenance", limit: 200 },
         }),
     );
-    if (!data) return <Skeleton className="h-40 rounded-2xl" />;
-
-    const planned = data.items
+    const planned = (query.data?.items ?? [])
         .filter((incident) => getIncidentStatus(incident) !== "completed")
         .reverse()
         .slice(0, PAGE_ROWS);
@@ -326,48 +353,54 @@ function MaintenanceFrame() {
     return (
         <Frame className="self-start">
             <FrameHeader>Maintenance</FrameHeader>
-            <FramePanel className="p-0">
-                {planned.length === 0 ? (
-                    <p className="p-4 text-muted-foreground text-sm">
-                        Nothing planned.
-                    </p>
-                ) : (
-                    <ul>
-                        {planned.map((incident) => (
-                            <li
-                                key={incident.id}
-                                className="flex items-center gap-3 not-last:border-b p-3"
-                            >
-                                <IncidentWell incident={incident} />
-                                <Link
-                                    href={`/incidents/${incident.id}`}
-                                    className="min-w-0 flex-1 text-sm"
+            {!query.data ? (
+                <PendingList query={query} />
+            ) : (
+                <FramePanel className="p-0">
+                    {planned.length === 0 ? (
+                        <p className="p-4 text-muted-foreground text-sm">
+                            Nothing planned.
+                        </p>
+                    ) : (
+                        <ul>
+                            {planned.map((incident) => (
+                                <li
+                                    key={incident.id}
+                                    className="flex items-center gap-3 not-last:border-b p-3"
                                 >
-                                    <span className="block truncate font-medium">
-                                        {incident.title}
-                                    </span>
-                                    <span className="mt-0.5 block text-muted-foreground text-xs">
-                                        <LocalizedDateTime
-                                            value={incident.startedAt}
-                                        />
-                                    </span>
-                                </Link>
-                                <StatusBadge
-                                    look={getIncidentStatusLook(incident)}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </FramePanel>
+                                    <IncidentWell incident={incident} />
+                                    <Link
+                                        href={`/incidents/${incident.id}`}
+                                        className="min-w-0 flex-1 text-sm"
+                                    >
+                                        <span className="block truncate font-medium">
+                                            {incident.title}
+                                        </span>
+                                        <span className="mt-0.5 block text-muted-foreground text-xs">
+                                            <LocalizedDateTime
+                                                value={incident.startedAt}
+                                            />
+                                        </span>
+                                    </Link>
+                                    <StatusBadge
+                                        look={getIncidentStatusLook(incident)}
+                                    />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </FramePanel>
+            )}
         </Frame>
     );
 }
 
 export function Overview() {
     const { data: organization } = authClient.useActiveOrganization();
-    const { data: incidents } = useOpenIncidents();
-    const count = incidents?.length ?? 0;
+    const query = useOpenIncidents();
+    const incidents = query.data?.items;
+    const count = query.data?.total ?? 0;
+    const canManage = useCanManage();
 
     return (
         <>
@@ -380,20 +413,24 @@ export function Overview() {
                           : `${count} things need you`
                 }
             >
-                <Button
-                    variant="outline"
-                    render={<Link href="/monitors/new" />}
-                >
-                    <FontAwesomeIcon icon={faPlus} />
-                    Create monitor
-                </Button>
-                <Button render={<Link href="/incidents/new" />}>
-                    Report incident
-                </Button>
+                {canManage && (
+                    <>
+                        <Button
+                            variant="outline"
+                            render={<Link href="/monitors/new" />}
+                        >
+                            <FontAwesomeIcon icon={faPlus} />
+                            Create monitor
+                        </Button>
+                        <Button render={<Link href="/incidents/new" />}>
+                            Report incident
+                        </Button>
+                    </>
+                )}
             </ListHeader>
             {!incidents ? (
                 <Frame>
-                    <ListSkeleton />
+                    <PendingList query={query} />
                 </Frame>
             ) : (
                 <Frame>
@@ -412,14 +449,28 @@ export function Overview() {
                                     <OpenIncidentRow
                                         key={incident.id}
                                         incident={incident}
+                                        canManage={canManage}
                                     />
                                 ))}
+                                {count > incidents.length && (
+                                    <li className="p-2">
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            render={
+                                                <Link href="/incidents?status=open" />
+                                            }
+                                        >
+                                            View all open incidents
+                                        </Button>
+                                    </li>
+                                )}
                             </ul>
                         )}
                     </FramePanel>
                 </Frame>
             )}
-            <MonitorsFrame />
+            <MonitorsFrame canManage={canManage} />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
                 <StatusPagesFrame />
                 <MaintenanceFrame />

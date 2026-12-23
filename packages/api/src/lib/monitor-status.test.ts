@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    compareByProblem,
     getAggregateMonitorStatus,
     getReportingWorkerIds,
     getWorkerStatusSince,
@@ -14,6 +15,16 @@ function toMap(
 ) {
     return new Map(entries);
 }
+
+describe("compareByProblem", () => {
+    it("puts problems before everything else", () => {
+        expect(
+            ["up", "pending", "down", "maintenance", "degraded"].sort(
+                compareByProblem,
+            ),
+        ).toEqual(["down", "degraded", "maintenance", "pending", "up"]);
+    });
+});
 
 describe("aggregate monitor status", () => {
     it("marks a monitor down only when every configured worker is down", () => {

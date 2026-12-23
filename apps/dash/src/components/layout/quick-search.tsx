@@ -3,10 +3,10 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import {
     faBell,
     faGaugeHigh,
@@ -19,12 +19,18 @@ import {
 } from "@/components/icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { useCanManage } from "@/hooks/use-can-manage";
 import { orpc } from "@/utils/orpc";
+
+const TYPING_PAUSE_MS = 150;
+const RESULTS_PER_GROUP = 20;
 
 interface SearchItem {
     label: string;
     href: string;
     icon: IconDefinition;
+    /** Members can only look, so they do not get these. */
+    managersOnly?: boolean;
 }
 
 const pages: SearchItem[] = [
@@ -32,28 +38,65 @@ const pages: SearchItem[] = [
     { label: "Monitors", href: "/monitors", icon: faSignal },
     { label: "Incidents", href: "/incidents", icon: faSiren },
     { label: "Status pages", href: "/status-pages", icon: faGaugeHigh },
-    { label: "Notifications", href: "/integrations", icon: faBell },
+    {
+        label: "Notifications",
+        href: "/integrations",
+        icon: faBell,
+        managersOnly: true,
+    },
     { label: "Settings", href: "/settings", icon: faGear },
-    { label: "Create monitor", href: "/monitors/new", icon: faPlus },
-    { label: "Report incident", href: "/incidents/new", icon: faPlus },
+    {
+        label: "Create monitor",
+        href: "/monitors/new",
+        icon: faPlus,
+        managersOnly: true,
+    },
+    {
+        label: "Report incident",
+        href: "/incidents/new",
+        icon: faPlus,
+        managersOnly: true,
+    },
 ];
 
 function SearchList({ onClose }: { onClose: () => void }) {
-    const { data: monitors } = useQuery(
-        orpc.monitors.list.queryOptions({ input: { limit: 1000 } }),
-    );
-    const { data: incidents } = useQuery(
-        orpc.incidents.list.queryOptions({ input: { limit: 50 } }),
-    );
-    const { data: statusPages } = useQuery(
-        orpc.statusPages.list.queryOptions({ input: { limit: 50 } }),
-    );
+    const canManage = useCanManage();
+    const [text, setText] = useState("");
+    const [query, setQuery] = useState("");
+
+    useEffect(() => {
+        const timer = setTimeout(() => setQuery(text.trim()), TYPING_PAUSE_MS);
+        return () => clearTimeout(timer);
+    }, [text]);
+
+    // The server searches everything; the list below narrows it while you type.
+    const input = { q: query || undefined, limit: RESULTS_PER_GROUP };
+    const [monitors, incidents, statusPages] = [
+        useQuery({
+            ...orpc.monitors.list.queryOptions({ input }),
+            placeholderData: keepPreviousData,
+        }),
+        useQuery({
+            ...orpc.incidents.list.queryOptions({ input }),
+            placeholderData: keepPreviousData,
+        }),
+        useQuery({
+            ...orpc.statusPages.list.queryOptions({ input }),
+            placeholderData: keepPreviousData,
+        }),
+    ];
+    const isSearching =
+        text.trim() !== query ||
+        [monitors, incidents, statusPages].some(({ isFetching }) => isFetching);
 
     const groups = [
-        { value: "Go to", items: pages },
+        {
+            value: "Go to",
+            items: pages.filter((page) => canManage || !page.managersOnly),
+        },
         {
             value: "Monitors",
-            items: (monitors?.items ?? []).map(
+            items: (monitors.data?.items ?? []).map(
                 (monitor): SearchItem => ({
                     label: monitor.name,
                     href: `/monitors/${monitor.id}`,
@@ -63,7 +106,7 @@ function SearchList({ onClose }: { onClose: () => void }) {
         },
         {
             value: "Status pages",
-            items: (statusPages?.items ?? []).map(
+            items: (statusPages.data?.items ?? []).map(
                 (page): SearchItem => ({
                     label: page.name,
                     href: `/status-pages/${page.id}/settings`,
@@ -73,7 +116,7 @@ function SearchList({ onClose }: { onClose: () => void }) {
         },
         {
             value: "Incidents",
-            items: (incidents?.items ?? []).map(
+            items: (incidents.data?.items ?? []).map(
                 (incident): SearchItem => ({
                     label: incident.title,
                     href: `/incidents/${incident.id}`,
@@ -90,6 +133,8 @@ function SearchList({ onClose }: { onClose: () => void }) {
             autoHighlight="always"
             keepHighlight
             items={groups}
+            value={text}
+            onValueChange={setText}
             itemToStringValue={(item: SearchItem) => item.label}
         >
             <div className="flex items-center gap-2.5 border-b px-4">
@@ -105,7 +150,7 @@ function SearchList({ onClose }: { onClose: () => void }) {
                 />
             </div>
             <Autocomplete.Empty className="p-8 text-center text-muted-foreground text-sm empty:p-0">
-                Nothing found.
+                {isSearching ? "Searching..." : "Nothing found."}
             </Autocomplete.Empty>
             <Autocomplete.List className="max-h-[min(24rem,60svh)] scroll-py-2 overflow-y-auto p-2 empty:p-0">
                 {(group: (typeof groups)[number]) => (
@@ -139,26 +184,13 @@ function SearchList({ onClose }: { onClose: () => void }) {
     );
 }
 
-export function QuickSearch() {
-    const [isOpen, setIsOpen] = useState(false);
-
-    useEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                setIsOpen((open) => !open);
-            }
-        };
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, []);
-
+export function QuickSearchButton({ onClick }: { onClick: () => void }) {
     return (
         <SidebarMenuItem>
             <SidebarMenuButton
                 tooltip="Search"
                 aria-keyshortcuts="Control+K Meta+K"
-                onClick={() => setIsOpen(true)}
+                onClick={onClick}
             >
                 <FontAwesomeIcon icon={faMagnifyingGlass} />
                 <span className="flex-1">Search</span>
@@ -166,15 +198,39 @@ export function QuickSearch() {
                     Ctrl K
                 </kbd>
             </SidebarMenuButton>
-            <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent
-                    className="max-w-xl overflow-hidden"
-                    showCloseButton={false}
-                >
-                    <DialogTitle className="sr-only">Search</DialogTitle>
-                    <SearchList onClose={() => setIsOpen(false)} />
-                </DialogContent>
-            </Dialog>
         </SidebarMenuItem>
+    );
+}
+
+export function QuickSearch({
+    open,
+    onOpenChange,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+        if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            onOpenChange(!open);
+        }
+    });
+
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => handleShortcut(event);
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, []);
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                className="max-w-xl overflow-hidden"
+                showCloseButton={false}
+            >
+                <DialogTitle className="sr-only">Search</DialogTitle>
+                <SearchList onClose={() => onOpenChange(false)} />
+            </DialogContent>
+        </Dialog>
     );
 }

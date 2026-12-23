@@ -24,7 +24,10 @@ import {
     faSirenFill,
 } from "@/components/icons";
 import { CreateOrganizationDialog } from "@/components/layout/create-organization-dialog";
-import { QuickSearch } from "@/components/layout/quick-search";
+import {
+    QuickSearch,
+    QuickSearchButton,
+} from "@/components/layout/quick-search";
 import { type NavItem, SidebarNav } from "@/components/layout/sidebar-nav";
 import { SidebarUserFooter } from "@/components/layout/sidebar-user-menu";
 import { Logo } from "@/components/logo";
@@ -50,6 +53,7 @@ import {
     SidebarSeparator,
     useSidebar,
 } from "@/components/ui/sidebar";
+import { useCanManage } from "@/hooks/use-can-manage";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useOpenIncidents } from "@/hooks/use-open-incidents";
 import { authClient } from "@/lib/auth-client";
@@ -72,11 +76,9 @@ function OrganizationPicture({
     );
 }
 
-function OrganizationSwitcher({ isAdmin }: { isAdmin: boolean }) {
+function OrganizationSwitcher({ onCreate }: { onCreate?: () => void }) {
     const router = useRouter();
     const queryClient = useQueryClient();
-    const { setOpenMobile } = useSidebar();
-    const [isCreating, setIsCreating] = useState(false);
     const { data: organizations } = authClient.useListOrganizations();
     const isMounted = useHydrated();
     const { data } = authClient.useActiveOrganization();
@@ -96,94 +98,78 @@ function OrganizationSwitcher({ isAdmin }: { isAdmin: boolean }) {
         );
 
     return (
-        <>
-            <SidebarMenuItem>
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={
-                            <SidebarMenuButton
-                                size="lg"
-                                tooltip={name}
-                                className="data-popup-open:bg-sidebar-accent group-data-[collapsible=icon]:justify-center"
-                            />
-                        }
-                    >
-                        <OrganizationPicture
-                            organization={{ name, logo: active?.logo }}
-                            className="rounded-lg group-data-[collapsible=icon]:size-6"
+        <SidebarMenuItem>
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={
+                        <SidebarMenuButton
+                            size="lg"
+                            tooltip={name}
+                            className="data-popup-open:bg-sidebar-accent group-data-[collapsible=icon]:justify-center"
                         />
-                        <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                            <span className="truncate font-semibold">
-                                {name}
-                            </span>
-                            <span className="truncate text-xs">
-                                {active?.slug ?? "Organization"}
-                            </span>
+                    }
+                >
+                    <OrganizationPicture
+                        organization={{ name, logo: active?.logo }}
+                        className="rounded-lg group-data-[collapsible=icon]:size-6"
+                    />
+                    <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                        <span className="truncate font-semibold">{name}</span>
+                        <span className="truncate text-xs">
+                            {active?.slug ?? "Organization"}
                         </span>
-                        <FontAwesomeIcon
-                            icon={faChevronDown}
-                            className="group-data-[collapsible=icon]:hidden! size-4!"
-                        />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                        className="w-(--anchor-width) min-w-56"
-                        align="start"
-                    >
-                        <DropdownMenuGroup>
-                            <DropdownMenuGroupLabel>
-                                Organizations
-                            </DropdownMenuGroupLabel>
-                            {organizations?.map((organization) => (
-                                <DropdownMenuItem
-                                    key={organization.id}
-                                    onClick={() => switchTo(organization.id)}
-                                >
-                                    <OrganizationPicture
-                                        organization={organization}
-                                        className="size-5 rounded-sm"
+                    </span>
+                    <FontAwesomeIcon
+                        icon={faChevronDown}
+                        className="group-data-[collapsible=icon]:hidden! size-4!"
+                    />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                    className="w-(--anchor-width) min-w-56"
+                    align="start"
+                >
+                    <DropdownMenuGroup>
+                        <DropdownMenuGroupLabel>
+                            Organizations
+                        </DropdownMenuGroupLabel>
+                        {organizations?.map((organization) => (
+                            <DropdownMenuItem
+                                key={organization.id}
+                                onClick={() => switchTo(organization.id)}
+                            >
+                                <OrganizationPicture
+                                    organization={organization}
+                                    className="size-5 rounded-sm"
+                                />
+                                <span className="truncate">
+                                    {organization.name}
+                                </span>
+                                {organization.id === active?.id && (
+                                    <FontAwesomeIcon
+                                        icon={faCheck}
+                                        className="ml-auto"
+                                        title="Active"
                                     />
-                                    <span className="truncate">
-                                        {organization.name}
-                                    </span>
-                                    {organization.id === active?.id && (
-                                        <FontAwesomeIcon
-                                            icon={faCheck}
-                                            className="ml-auto"
-                                            title="Active"
-                                        />
-                                    )}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuGroup>
-                        {isAdmin && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    onSelect={() => {
-                                        setOpenMobile(false);
-                                        setIsCreating(true);
-                                    }}
-                                >
-                                    <FontAwesomeIcon icon={faPlus} />
-                                    Add organization
-                                </DropdownMenuItem>
-                            </>
-                        )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </SidebarMenuItem>
-            {isAdmin && (
-                <CreateOrganizationDialog
-                    open={isCreating}
-                    setOpen={setIsCreating}
-                />
-            )}
-        </>
+                                )}
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuGroup>
+                    {onCreate && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={onCreate}>
+                                <FontAwesomeIcon icon={faPlus} />
+                                Add organization
+                            </DropdownMenuItem>
+                        </>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </SidebarMenuItem>
     );
 }
 
 export function AppSidebar() {
-    const { data: organization } = authClient.useActiveOrganization();
     const { data: session } = authClient.useSession();
     const { data: appVersion } = useQuery(orpc.getVersion.queryOptions());
     const { data: openIncidents } = useOpenIncidents();
@@ -191,9 +177,15 @@ export function AppSidebar() {
     // The server has no session here, so the first render must not use it either.
     const user = useHydrated() ? session?.user : undefined;
     const isAdmin = user?.role === "admin";
-    const role = organization?.members?.find(
-        (member) => member.userId === user?.id,
-    )?.role;
+    const canManage = useCanManage();
+    const { setOpenMobile } = useSidebar();
+    const [openDialog, setOpenDialog] = useState<"organization" | "search">();
+
+    // On phones the sidebar closes first: a dialog inside it would close too.
+    const showDialog = (dialog: "organization" | "search") => {
+        setOpenMobile(false);
+        setOpenDialog(dialog);
+    };
 
     const mainNav: NavItem[] = [
         {
@@ -214,7 +206,7 @@ export function AppSidebar() {
             url: "/incidents",
             icon: faSiren,
             activeIcon: faSirenFill,
-            count: openIncidents?.length,
+            count: openIncidents?.total,
         },
         {
             title: "Status pages",
@@ -231,7 +223,7 @@ export function AppSidebar() {
             activeIcon: faGearFill,
         },
     ];
-    if (role === "owner" || role === "admin") {
+    if (canManage) {
         configurationNav.unshift({
             title: "Notifications",
             url: "/integrations",
@@ -249,37 +241,64 @@ export function AppSidebar() {
     }
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
-                <SidebarMenu>
-                    <OrganizationSwitcher isAdmin={isAdmin} />
-                    <QuickSearch />
-                </SidebarMenu>
-            </SidebarHeader>
-            <SidebarContent className="overflow-x-hidden">
-                <SidebarNav label="Main" items={mainNav} />
-                <SidebarSeparator />
-                <SidebarNav label="Configuration" items={configurationNav} />
-            </SidebarContent>
-            <SidebarUserFooter>
-                {appVersion && (
-                    <div className="flex items-center justify-between border-sidebar-border border-t px-2 pt-3 pb-1 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
-                        <span className="flex items-center gap-1.5">
-                            <Logo className="h-4" />
-                            UptimeKit
-                        </span>
-                        <span>
-                            {appVersion.isLatest === false && (
-                                <span className="me-2 text-warning-foreground">
-                                    Update available
-                                </span>
-                            )}
-                            v{appVersion.version}
-                        </span>
-                    </div>
-                )}
-            </SidebarUserFooter>
-            <SidebarRail />
-        </Sidebar>
+        <>
+            <Sidebar collapsible="icon" variant="inset">
+                <SidebarHeader>
+                    <SidebarMenu>
+                        <OrganizationSwitcher
+                            onCreate={
+                                isAdmin
+                                    ? () => showDialog("organization")
+                                    : undefined
+                            }
+                        />
+                        <QuickSearchButton
+                            onClick={() => showDialog("search")}
+                        />
+                    </SidebarMenu>
+                </SidebarHeader>
+                <SidebarContent className="overflow-x-hidden">
+                    <SidebarNav label="Main" items={mainNav} />
+                    <SidebarSeparator />
+                    <SidebarNav
+                        label="Configuration"
+                        items={configurationNav}
+                    />
+                </SidebarContent>
+                <SidebarUserFooter>
+                    {appVersion && (
+                        <div className="flex items-center justify-between border-sidebar-border border-t px-2 pt-3 pb-1 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
+                            <span className="flex items-center gap-1.5">
+                                <Logo className="h-4" />
+                                UptimeKit
+                            </span>
+                            <span>
+                                {appVersion.isLatest === false && (
+                                    <span className="me-2 text-warning-foreground">
+                                        Update available
+                                    </span>
+                                )}
+                                v{appVersion.version}
+                            </span>
+                        </div>
+                    )}
+                </SidebarUserFooter>
+                <SidebarRail />
+            </Sidebar>
+            <QuickSearch
+                open={openDialog === "search"}
+                onOpenChange={(open) =>
+                    setOpenDialog(open ? "search" : undefined)
+                }
+            />
+            {isAdmin && (
+                <CreateOrganizationDialog
+                    open={openDialog === "organization"}
+                    setOpen={(open) =>
+                        setOpenDialog(open ? "organization" : undefined)
+                    }
+                />
+            )}
+        </>
     );
 }
