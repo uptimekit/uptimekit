@@ -1,15 +1,10 @@
 "use client";
 
-import {
-    faEllipsis,
-    faPencil,
-    faPlus,
-    faTrash,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { sileo } from "sileo";
+import { faEllipsis, faPencil, faPlus, faTrash } from "@/components/icons";
 import {
     AlertDialog,
     AlertDialogCancel,

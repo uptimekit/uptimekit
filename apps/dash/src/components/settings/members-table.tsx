@@ -1,10 +1,10 @@
 "use client";
 
-import { faEllipsis, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { format } from "date-fns";
 import { useState } from "react";
 import { sileo } from "sileo";
+import { faEllipsis, faTrash } from "@/components/icons";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -123,8 +123,8 @@ export function MembersTable({ canManageMembers }: MembersTableProps) {
 
     return (
         <>
-            <div className="rounded-md border">
-                <Table>
+            <div>
+                <Table variant="card">
                     <TableHeader>
                         <TableRow>
                             <TableHead>User</TableHead>

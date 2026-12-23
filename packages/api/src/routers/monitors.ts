@@ -16,6 +16,7 @@ import { monitorTag, tag } from "@uptimekit/db/schema/tags";
 import { worker } from "@uptimekit/db/schema/workers";
 import {
     and,
+    asc,
     desc,
     eq,
     gte,
@@ -23,6 +24,7 @@ import {
     inArray,
     isNull,
     lte,
+    ne,
     or,
     sql,
 } from "drizzle-orm";
@@ -31,6 +33,7 @@ import { protectedProcedure, writeProcedure } from "../index";
 import { calculateAvailabilityStats } from "../lib/availability";
 import { insertMonitor } from "../lib/insert-monitor";
 import {
+    compareByProblem,
     getAggregateMonitorStatusesForMonitors,
     getAggregateMonitorStatusForMonitor,
 } from "../lib/monitor-status";
@@ -608,6 +611,7 @@ export const monitorsRouter = {
                         .optional(),
                     groupId: z.string().optional(),
                     tagId: z.string().optional(),
+                    sort: z.enum(["newest", "problems"]).default("newest"),
                     limit: z.number().int().min(1).max(1000).default(50),
                     offset: z.number().int().min(0).default(0),
                 })
@@ -670,7 +674,9 @@ export const monitorsRouter = {
                 .where(and(...filters))
                 .orderBy(desc(monitor.createdAt), desc(monitor.id))
                 .$dynamic();
-            const paginatedMonitorQuery = input?.status
+            const needsEveryStatus =
+                Boolean(input?.status) || input?.sort === "problems";
+            const paginatedMonitorQuery = needsEveryStatus
                 ? monitorQuery
                 : monitorQuery
                       .limit(input?.limit ?? 50)
@@ -731,7 +737,7 @@ export const monitorsRouter = {
                 return statuses;
             };
 
-            // Status is derived per monitor, so a status filter must evaluate
+            // Status is derived per monitor, so filtering or sorting by it must evaluate
             // every matching monitor; the per-row enrichment below then only
             // runs for the page that is actually returned.
             let monitors = matchingMonitors;
@@ -741,16 +747,24 @@ export const monitorsRouter = {
                 AggregateStatusSummary
             > | null = null;
 
-            if (input?.status) {
+            if (input && needsEveryStatus) {
                 precomputedStatuses =
                     await loadAggregateStatuses(matchingMonitors);
-                const statusFilteredMonitors = matchingMonitors.filter(
-                    (row) =>
-                        (precomputedStatuses?.get(row.monitor.id)?.status ??
-                            "pending") === input.status,
-                );
-                total = statusFilteredMonitors.length;
-                monitors = statusFilteredMonitors.slice(
+                const getStatus = (row: (typeof matchingMonitors)[number]) =>
+                    precomputedStatuses?.get(row.monitor.id)?.status ??
+                    "pending";
+                const selected = input.status
+                    ? matchingMonitors.filter(
+                          (row) => getStatus(row) === input.status,
+                      )
+                    : [...matchingMonitors];
+                if (input.sort === "problems") {
+                    selected.sort((a, b) =>
+                        compareByProblem(getStatus(a), getStatus(b)),
+                    );
+                }
+                total = selected.length;
+                monitors = selected.slice(
                     input.offset,
                     input.offset + input.limit,
                 );
@@ -861,8 +875,11 @@ export const monitorsRouter = {
                                               .activeOrganizationId!,
                                       ),
                                       isNull(incident.endedAt),
+                                      ne(incident.severity, "maintenance"),
                                   ),
-                              ),
+                              )
+                              // The last one wins in the map below: the newest.
+                              .orderBy(asc(incident.startedAt)),
                           loadMonitorState(),
                       ])
                     : [[], [], [], [], createEmptyMonitorState()];
@@ -1538,8 +1555,10 @@ export const monitorsRouter = {
                                         .activeOrganizationId!,
                                 ),
                                 isNull(incident.endedAt),
+                                ne(incident.severity, "maintenance"),
                             ),
                         )
+                        .orderBy(desc(incident.startedAt))
                         .limit(1),
                 ]);
 

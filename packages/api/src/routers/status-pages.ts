@@ -16,6 +16,7 @@ import {
     statusPageLink,
     statusPageMonitor,
 } from "@uptimekit/db/schema/status-pages";
+import { statusPageEmailSubscribers } from "@uptimekit/db/schema/status-updates";
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
@@ -120,24 +121,47 @@ export const statusPagesRouter = {
                 db.$count(statusPage, and(...filters)),
             ]);
 
-            const monitorCounts =
-                pages.length > 0
-                    ? await db
-                          .select({
-                              statusPageId: statusPageMonitor.statusPageId,
-                              count: sql<number>`count(*)`.mapWith(Number),
-                          })
-                          .from(statusPageMonitor)
-                          .where(
-                              inArray(
-                                  statusPageMonitor.statusPageId,
-                                  pages.map((page) => page.id),
-                              ),
-                          )
-                          .groupBy(statusPageMonitor.statusPageId)
-                    : [];
+            const pageIds = pages.map((page) => page.id);
+            const [monitorCounts, subscriberCounts] =
+                pageIds.length > 0
+                    ? await Promise.all([
+                          db
+                              .select({
+                                  statusPageId: statusPageMonitor.statusPageId,
+                                  count: sql<number>`count(*)`.mapWith(Number),
+                              })
+                              .from(statusPageMonitor)
+                              .where(
+                                  inArray(
+                                      statusPageMonitor.statusPageId,
+                                      pageIds,
+                                  ),
+                              )
+                              .groupBy(statusPageMonitor.statusPageId),
+                          db
+                              .select({
+                                  statusPageId:
+                                      statusPageEmailSubscribers.statusPageId,
+                                  count: sql<number>`count(*)`.mapWith(Number),
+                              })
+                              .from(statusPageEmailSubscribers)
+                              .where(
+                                  inArray(
+                                      statusPageEmailSubscribers.statusPageId,
+                                      pageIds,
+                                  ),
+                              )
+                              .groupBy(statusPageEmailSubscribers.statusPageId),
+                      ])
+                    : [[], []];
             const monitorCountByPageId = new Map(
                 monitorCounts.map(({ statusPageId, count }) => [
+                    statusPageId,
+                    count,
+                ]),
+            );
+            const subscriberCountByPageId = new Map(
+                subscriberCounts.map(({ statusPageId, count }) => [
                     statusPageId,
                     count,
                 ]),
@@ -148,7 +172,7 @@ export const statusPagesRouter = {
                     ...pageData,
                     hasPassword: !!password,
                     monitorsCount: monitorCountByPageId.get(page.id) ?? 0,
-                    subscribers: 0,
+                    subscribers: subscriberCountByPageId.get(page.id) ?? 0,
                 };
             });
 

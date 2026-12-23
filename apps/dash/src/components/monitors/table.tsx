@@ -1,28 +1,5 @@
 "use client";
 
-import {
-    faArrowRight,
-    faBomb,
-    faCaretDown,
-    faCheck,
-    faChevronDown,
-    faChevronRight,
-    faCirclePlay,
-    faEdit,
-    faEllipsis,
-    faEye,
-    faFilter,
-    faFolder,
-    faMagnifyingGlass,
-    faPause,
-    faPlay,
-    faPlus,
-    faServer,
-    faShieldHalved,
-    faSpinner,
-    faTrash,
-    faXmark,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -34,8 +11,33 @@ import {
     parseAsStringEnum,
     useQueryStates,
 } from "nuqs";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { sileo } from "sileo";
+import {
+    faBomb,
+    faCaretDown,
+    faCheck,
+    faChevronRight,
+    faEdit,
+    faEllipsis,
+    faEye,
+    faFilter,
+    faFolder,
+    faMagnifyingGlass,
+    faPause,
+    faPlay,
+    faPlus,
+    faServer,
+    faSignal,
+    faSiren,
+    faTrash,
+    faXmark,
+} from "@/components/icons";
+import {
+    EmptyList,
+    getMonitorStatusLook,
+    StatusBadge,
+} from "@/components/status";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -45,6 +47,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -66,19 +69,24 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import { Frame, FrameHeader } from "@/components/ui/frame";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { ListHeader } from "@/components/ui/list-header";
+import {
+    onRowClick,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TablePlaceholder,
+    TableRow,
+} from "@/components/ui/table";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
 import { GroupCreationDialog } from "./group-creation-dialog";
-import {
-    buildGroupPaths,
-    buildGroupTree,
-    type GroupNodeInput,
-    type GroupTreeNode,
-} from "./group-tree";
+import { buildGroupPaths, GROUP_PATH_SEPARATOR } from "./group-tree";
 import { LatencySparkline } from "./latency-sparkline";
 import { TagCreationDialog } from "./tag-creation-dialog";
 
@@ -105,56 +113,106 @@ export interface Monitor {
     name: string;
     url: string;
     status: MonitorStatus;
-    statusText: string;
     statusReason?: string | null;
     duration: string;
     usedOn: number;
     frequency: string;
     type: string;
-    hasIncident: boolean;
     activeIncidentId?: string | null;
     active: boolean;
     pauseReason?: string | null;
     tags?: Array<{ id: string; name: string; color: string }>;
 }
 
-function getPauseLabel(pauseReason?: string | null) {
-    switch (pauseReason) {
-        case "org_active_monitor_limit":
-            return "PAUSED BY MONITOR LIMIT";
-        case "org_region_limit":
-            return "PAUSED BY REGION LIMIT";
-        case "worker_deleted":
-            return "PAUSED BY WORKER REMOVAL";
-        default:
-            return "PAUSED";
+/** Why the monitor is in its state, or for how long it has been. */
+function getMonitorNote(monitor: Monitor) {
+    if (!monitor.active) {
+        switch (monitor.pauseReason) {
+            case "org_active_monitor_limit":
+                return "paused by the monitor limit";
+            case "org_region_limit":
+                return "paused by the region limit";
+            case "worker_deleted":
+                return "paused because its worker was removed";
+            default:
+                return null;
+        }
     }
+    if (monitor.type === "instatus") return null;
+    if (monitor.status === "degraded" || monitor.status === "pending") {
+        if (monitor.statusReason)
+            return monitor.statusReason.replace(/\.$/, "");
+    }
+    return `unchanged for ${monitor.duration}`;
 }
 
-interface MonitorTreeIndentProps {
-    depth: number;
-}
-
-function MonitorTreeIndent({ depth }: MonitorTreeIndentProps) {
-    if (depth <= 0) return null;
+/** Each group is a flat section with its full path, so nesting never shifts the monitors. */
+function GroupRow({
+    path,
+    monitors,
+    isExpanded,
+    onToggle,
+}: {
+    path: string;
+    monitors: Monitor[];
+    isExpanded: boolean;
+    onToggle: () => void;
+}) {
+    const nameStart = path.lastIndexOf(GROUP_PATH_SEPARATOR);
+    const parents = nameStart < 0 ? "" : path.slice(0, nameStart);
+    const name = path.slice(
+        parents ? nameStart + GROUP_PATH_SEPARATOR.length : 0,
+    );
+    // A folded group must not hide that something in it is broken.
+    const worst = ["down", "degraded"]
+        .map((status) =>
+            monitors.find(
+                (monitor) => monitor.active && monitor.status === status,
+            ),
+        )
+        .find(Boolean);
 
     return (
-        <span
-            aria-hidden="true"
-            className="pointer-events-none flex shrink-0 items-center"
-        >
-            {Array.from({ length: depth }, (_, level) => (
-                <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: tree indent slots have no stable data identity
-                    key={level}
-                    className="relative block h-5 w-4 shrink-0"
+        <TableRow className="bg-muted/40">
+            <TableCell colSpan={6} className="py-0!">
+                <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    className="flex h-9 w-full items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={onToggle}
                 >
-                    {level === depth - 1 && (
-                        <span className="absolute top-1/2 left-1/2 h-3 w-2 -translate-y-1/2 rounded-bl-md border-border/40 border-b border-l" />
-                    )}
-                </span>
-            ))}
-        </span>
+                    <FontAwesomeIcon
+                        icon={faChevronRight}
+                        className={cn(
+                            "size-4 shrink-0 p-px text-muted-foreground transition-transform",
+                            isExpanded && "rotate-90",
+                        )}
+                    />
+                    <span className="flex min-w-0 items-center gap-2 leading-5">
+                        {parents && (
+                            <>
+                                <span className="truncate text-muted-foreground">
+                                    {parents}
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="text-muted-foreground/50"
+                                >
+                                    /
+                                </span>
+                            </>
+                        )}
+                        <span className="truncate font-medium">{name}</span>
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                            {monitors.length}
+                        </span>
+                        {!isExpanded && worst && (
+                            <StatusBadge look={getMonitorStatusLook(worst)} />
+                        )}
+                    </span>
+                </button>
+            </TableCell>
+        </TableRow>
     );
 }
 
@@ -167,7 +225,7 @@ function MonitorTreeIndent({ depth }: MonitorTreeIndentProps) {
  * @returns The React element for the monitors management UI.
  */
 function useMonitorsTableModel() {
-    const [searchOpen, setSearchOpen] = useState(false);
+    const router = useRouter();
     const [groupsOpen, setGroupsOpen] = useState(false);
     const [tagsOpen, setTagsOpen] = useState(false);
     const [filters, setFilters] = useQueryStates({
@@ -216,7 +274,7 @@ function useMonitorsTableModel() {
         return () => clearTimeout(timer);
     }, [searchInput, setFilters, search]);
 
-    const { data, isLoading } = useQuery({
+    const listQuery = useQuery({
         ...orpc.monitors.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -231,9 +289,10 @@ function useMonitorsTableModel() {
         }),
         refetchInterval: 60_000,
     });
+    const { data } = listQuery;
 
     // Fetch groups and tags for filters
-    const { data: groups } = useQuery({
+    const { data: groups, isLoading: isLoadingGroups } = useQuery({
         ...orpc.monitors.listGroups.queryOptions(),
     });
 
@@ -261,16 +320,6 @@ function useMonitorsTableModel() {
             name: m.name,
             url: (m.config as { url: string }).url || "",
             status: (m as any).status || "pending",
-            statusText:
-                (m as any).status === "up"
-                    ? "Operational"
-                    : (m as any).status === "down"
-                      ? "Downtime"
-                      : (m as any).status === "degraded"
-                        ? "Degraded"
-                        : (m as any).status === "maintenance"
-                          ? "Maintenance"
-                          : "Pending",
             statusReason: (m as any).statusReason ?? null,
             type: (m as any).type ?? null,
             duration: ((monitor: any) => {
@@ -292,7 +341,6 @@ function useMonitorsTableModel() {
             })(m),
             usedOn: (m as any).usedOn || 0,
             frequency: `${m.interval}s`,
-            hasIncident: Boolean((m as any).activeIncidentId),
             activeIncidentId: (m as any).activeIncidentId ?? null,
             active: m.active,
             pauseReason: (m as any).pauseReason,
@@ -300,9 +348,16 @@ function useMonitorsTableModel() {
             groupId: (m as any).groupId,
         })) ?? [];
 
+    const isLoading = listQuery.isLoading || isLoadingGroups;
+    // A monitor whose group did not load must still be in the list.
+    const knownGroupIds = new Set(groups?.map((group) => group.id));
+
     const monitorsByGroup = tableData.reduce(
         (acc, monitor) => {
-            const groupId = monitor.groupId || "ungrouped";
+            const groupId =
+                monitor.groupId && knownGroupIds.has(monitor.groupId)
+                    ? monitor.groupId
+                    : "ungrouped";
             if (!acc[groupId]) {
                 acc[groupId] = [];
             }
@@ -312,18 +367,7 @@ function useMonitorsTableModel() {
         {} as Record<string, (Monitor & { groupId?: string })[]>,
     );
 
-    const groupTree = buildGroupTree(groups);
     const groupPaths = buildGroupPaths(groups);
-
-    const countSubtreeMonitors = (
-        node: GroupTreeNode<GroupNodeInput>,
-    ): number => {
-        let count = monitorsByGroup[node.group.id]?.length ?? 0;
-        for (const child of node.children) {
-            count += countSubtreeMonitors(child);
-        }
-        return count;
-    };
 
     const toggleGroup = (groupId: string) => {
         setExpandedGroups((prev) => ({
@@ -331,8 +375,6 @@ function useMonitorsTableModel() {
             [groupId]: !(prev[groupId] ?? true),
         }));
     };
-
-    const ungroupedMonitors = monitorsByGroup.ungrouped ?? [];
 
     const allMonitorIds = tableData.map((m) => m.id);
     const monitorScope = allMonitorIds.join(",");
@@ -369,24 +411,16 @@ function useMonitorsTableModel() {
 
     const clearSelection = () => setSelectedMonitorIds(new Set());
 
-    const renderMonitorRow = (
-        monitor: Monitor & { groupId?: string },
-        depth: number,
-    ) => (
+    const renderMonitorRow = (monitor: Monitor & { groupId?: string }) => (
         <TableRow
             key={monitor.id}
-            className={cn(
-                "group relative h-[72px] cursor-pointer hover:bg-muted/40",
-                !monitor.active && "opacity-50 grayscale",
-            )}
+            className="cursor-pointer"
             data-state={
                 selectedMonitorIds.has(monitor.id) ? "selected" : undefined
             }
+            onClick={onRowClick(() => router.push(`/monitors/${monitor.id}`))}
         >
-            <TableCell
-                className="relative z-20 w-10 pr-0 pl-4"
-                onClick={(e) => e.stopPropagation()}
-            >
+            <TableCell className="max-sm:hidden">
                 <Checkbox
                     aria-label={`Select ${monitor.name}`}
                     checked={selectedMonitorIds.has(monitor.id)}
@@ -395,239 +429,70 @@ function useMonitorsTableModel() {
                     }
                 />
             </TableCell>
-
-            <TableCell className="relative py-0" style={{ paddingLeft: 8 }}>
-                <Link
-                    href={`/monitors/${monitor.id}`}
-                    className="absolute inset-0 z-0"
-                    aria-label={`Open ${monitor.name}`}
-                />
-
-                <div className="pointer-events-none relative z-10 flex min-h-[72px] items-center">
-                    <MonitorTreeIndent depth={depth} />
-
-                    <div className="flex items-center gap-3">
-                        <div
-                            className={cn(
-                                "h-2.5 w-2.5 shrink-0 rounded-full shadow-sm",
-                                monitor.status === "up" &&
-                                    "bg-emerald-500 shadow-emerald-500/20",
-                                monitor.status === "down" &&
-                                    "bg-red-500 shadow-red-500/20",
-                                monitor.status === "degraded" &&
-                                    "bg-amber-500 shadow-amber-500/20",
-                                monitor.status === "maintenance" &&
-                                    "bg-blue-500 shadow-blue-500/20",
-                                monitor.status === "pending" &&
-                                    "bg-zinc-500 shadow-zinc-500/20",
-                                monitor.type === "instatus" &&
-                                    "bg-purple-500 shadow-purple-500/20",
-                            )}
-                        />
-
-                        <div className="grid gap-1">
-                            <span className="flex items-center gap-2 font-semibold leading-none transition-colors group-hover:text-primary">
-                                {monitor.name}
-
-                                {!monitor.active && (
-                                    <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-[10px] text-muted-foreground">
-                                        {getPauseLabel(monitor.pauseReason)}
-                                    </span>
-                                )}
-
-                                {monitor.tags && monitor.tags.length > 0 && (
-                                    <div className="flex items-center gap-1">
-                                        {monitor.tags.map((tag) => (
-                                            <span
-                                                key={tag.id}
-                                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[10px]"
-                                                style={{
-                                                    backgroundColor: `${tag.color}20`,
-                                                    color: tag.color,
-                                                }}
-                                            >
-                                                {tag.name}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            </span>
-
-                            <div className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
+            <TableCell className="w-full max-w-0">
+                <div className="min-w-0 leading-5">
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href={`/monitors/${monitor.id}`}
+                            className="truncate font-medium"
+                        >
+                            {monitor.name}
+                        </Link>
+                        {monitor.tags?.map((tag) => (
+                            <Badge
+                                key={tag.id}
+                                variant="secondary"
+                                className="max-lg:hidden"
+                            >
                                 <span
-                                    className={cn(
-                                        monitor.status === "up" &&
-                                            "text-emerald-500",
-                                        monitor.status === "down" &&
-                                            "text-red-500",
-                                        monitor.status === "degraded" &&
-                                            "text-amber-500",
-                                        monitor.status === "maintenance" &&
-                                            "text-blue-500",
-                                        monitor.status === "pending" &&
-                                            "text-zinc-500",
-                                        monitor.type === "instatus" &&
-                                            "text-purple-500",
-                                    )}
-                                >
-                                    {monitor.type === "instatus"
-                                        ? "External"
-                                        : monitor.statusText}
-                                </span>
-                                {!(monitor.type === "instatus") && (
-                                    <>
-                                        <span>·</span>
-                                        <span>{monitor.duration}</span>
-                                    </>
-                                )}
-                                <span>·</span>
-                                <span className="underline decoration-muted-foreground/50 decoration-dashed underline-offset-2 transition-colors hover:text-foreground">
-                                    Used on {monitor.usedOn} status page
-                                    {monitor.usedOn !== 1 ? "s" : ""}
-                                </span>
-                                {(monitor.status === "degraded" ||
-                                    monitor.status === "pending") &&
-                                    monitor.statusReason && (
-                                        <>
-                                            <span>·</span>
-                                            <span
-                                                className={cn(
-                                                    "max-w-[320px] truncate",
-                                                    monitor.status ===
-                                                        "degraded"
-                                                        ? "text-amber-500"
-                                                        : "text-muted-foreground",
-                                                )}
-                                            >
-                                                {monitor.statusReason}
-                                            </span>
-                                        </>
-                                    )}
-                            </div>
-                        </div>
+                                    aria-hidden="true"
+                                    className="size-1.5 rounded-full"
+                                    style={{ backgroundColor: tag.color }}
+                                />
+                                {tag.name}
+                            </Badge>
+                        ))}
+                    </div>
+                    <div className="truncate text-muted-foreground text-xs">
+                        {[
+                            `${monitor.usedOn} status ${monitor.usedOn === 1 ? "page" : "pages"}`,
+                            getMonitorNote(monitor),
+                        ]
+                            .filter(Boolean)
+                            .join(", ")}
                     </div>
                 </div>
             </TableCell>
-
-            <TableCell className="relative w-[200px]">
-                <Link
-                    href={`/monitors/${monitor.id}`}
-                    className="absolute inset-0 z-0"
-                    aria-label={`Open ${monitor.name}`}
-                />
-
-                {monitor.hasIncident && (
-                    <div className="pointer-events-none relative z-10 inline-flex items-center gap-1.5 rounded-md border border-red-500/20 bg-red-500/10 px-2.5 py-1 font-medium text-red-500 text-xs">
-                        <FontAwesomeIcon
-                            icon={faShieldHalved}
-                            className="h-3.5 w-3.5"
-                        />
-                        Ongoing Incident
-                        <FontAwesomeIcon
-                            icon={faChevronRight}
-                            className="ml-1 h-3 w-3 opacity-50"
-                        />
-                    </div>
-                )}
-            </TableCell>
-
-            <TableCell
-                className="relative w-[100px] font-medium text-muted-foreground text-sm"
-                hidden={monitor.type === "instatus"}
-            >
-                <Link
-                    href={`/monitors/${monitor.id}`}
-                    className="absolute inset-0 z-0"
-                    aria-label={`Open ${monitor.name}`}
-                />
-
-                <div className="pointer-events-none relative z-10 flex items-center gap-2">
-                    <FontAwesomeIcon
-                        icon={faCirclePlay}
-                        className="h-4 w-4 opacity-50"
-                    />
-                    {monitor.frequency}
+            <TableCell>
+                <div className="flex items-center gap-1.5">
+                    <StatusBadge look={getMonitorStatusLook(monitor)} />
+                    {monitor.activeIncidentId && (
+                        <Badge
+                            variant="error"
+                            className="max-sm:hidden"
+                            render={
+                                <Link
+                                    href={`/incidents/${monitor.activeIncidentId}`}
+                                />
+                            }
+                        >
+                            <FontAwesomeIcon icon={faSiren} />
+                            Incident
+                        </Badge>
+                    )}
                 </div>
             </TableCell>
-
-            <TableCell className="relative z-20 w-[50px]">
+            <TableCell className="min-w-48 max-lg:hidden">
+                <LatencySparkline data={sparklineData?.[monitor.id] ?? []} />
+            </TableCell>
+            <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                {monitor.type === "instatus" ? "–" : monitor.frequency}
+            </TableCell>
+            <TableCell className="w-px max-sm:hidden">
                 <MonitorActions monitor={monitor} />
-            </TableCell>
-
-            <TableCell className="relative hidden h-[72px] w-[140px] p-0 lg:table-cell">
-                <Link
-                    href={`/monitors/${monitor.id}`}
-                    className="absolute inset-0 z-10"
-                    aria-label={`Open ${monitor.name}`}
-                />
-
-                <div
-                    className="pointer-events-none absolute inset-0 z-20"
-                    hidden={monitor.type === "instatus"}
-                >
-                    <LatencySparkline
-                        data={sparklineData?.[monitor.id] ?? []}
-                    />
-                </div>
             </TableCell>
         </TableRow>
     );
-
-    const renderGroupNode = (
-        node: GroupTreeNode<GroupNodeInput>,
-    ): ReactNode[] => {
-        const subtreeCount = countSubtreeMonitors(node);
-        if (subtreeCount === 0) return [];
-
-        const isExpanded = expandedGroups[node.group.id] ?? true;
-        const directMonitors = monitorsByGroup[node.group.id] ?? [];
-        const visibleChildren = node.children.filter(
-            (child) => countSubtreeMonitors(child) > 0,
-        );
-        const rows: ReactNode[] = [];
-
-        rows.push(
-            <TableRow
-                key={`group-${node.group.id}`}
-                className="cursor-pointer border-b bg-muted/10 hover:bg-muted/20"
-                onClick={() => toggleGroup(node.group.id)}
-            >
-                <TableCell colSpan={6} className="py-0">
-                    <div className="flex min-h-12 select-none items-center font-medium text-sm">
-                        <MonitorTreeIndent depth={node.depth} />
-                        <div className="flex items-center gap-2 rounded-lg bg-muted/20 px-2 py-1.5 transition-colors hover:bg-muted/40">
-                            <FontAwesomeIcon
-                                icon={faChevronRight}
-                                className={cn(
-                                    "h-4 w-4 transition-transform",
-                                    isExpanded && "rotate-90",
-                                )}
-                            />
-                            <FontAwesomeIcon
-                                icon={faFolder}
-                                className="h-4 w-4 text-muted-foreground"
-                            />
-                            <span>{node.group.name}</span>
-                            <span className="text-muted-foreground text-xs">
-                                ({subtreeCount})
-                            </span>
-                        </div>
-                    </div>
-                </TableCell>
-            </TableRow>,
-        );
-
-        if (isExpanded) {
-            for (const child of visibleChildren) {
-                rows.push(...renderGroupNode(child));
-            }
-            for (const monitor of directMonitors) {
-                rows.push(renderMonitorRow(monitor, node.depth + 1));
-            }
-        }
-
-        return rows;
-    };
 
     const clearFilters = () => {
         setSearchInput("");
@@ -650,8 +515,6 @@ function useMonitorsTableModel() {
     ].filter(Boolean).length;
 
     return {
-        searchOpen,
-        setSearchOpen,
         groupsOpen,
         setGroupsOpen,
         tagsOpen,
@@ -680,6 +543,7 @@ function useMonitorsTableModel() {
         setDebouncedSearch,
         data,
         isLoading,
+        listQuery,
         groups,
         tags,
         monitorIds,
@@ -689,11 +553,8 @@ function useMonitorsTableModel() {
         isCapped,
         tableData,
         monitorsByGroup,
-        groupTree,
         groupPaths,
-        countSubtreeMonitors,
         toggleGroup,
-        ungroupedMonitors,
         allMonitorIds,
         monitorScope,
         selectedIds,
@@ -704,7 +565,6 @@ function useMonitorsTableModel() {
         toggleSelectAll,
         clearSelection,
         renderMonitorRow,
-        renderGroupNode,
         clearFilters,
         activeFilterCount,
     };
@@ -717,65 +577,7 @@ function MonitorsTableFiltersSection5({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, statusFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -796,65 +598,7 @@ function MonitorsTableFiltersSection6({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, statusFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -875,65 +619,7 @@ function MonitorsTableFiltersSection7({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, typeFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -954,65 +640,7 @@ function MonitorsTableContentSection8({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setGroupsOpen } = model;
     return (
         <div className="mb-2 flex items-center justify-between px-2 font-semibold text-muted-foreground text-xs uppercase">
             Group
@@ -1037,65 +665,7 @@ function MonitorsTableFiltersSection9({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, groupFilter, groupPaths } = model;
     return (
         <>
             {groupPaths.map(({ group, path, depth }) => (
@@ -1130,65 +700,7 @@ function MonitorsTableContentSection10({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setTagsOpen } = model;
     return (
         <div className="mb-2 flex items-center justify-between px-2 font-semibold text-muted-foreground text-xs uppercase">
             Tag
@@ -1213,65 +725,7 @@ function MonitorsTableFiltersSection11({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, tagFilter, tags } = model;
     return (
         <>
             {tags?.map((tag) => (
@@ -1306,63 +760,12 @@ function MonitorsTableFiltersSection12({
     model: MonitorsTableModel;
 }) {
     const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
         activeFilter,
         typeFilter,
         statusFilter,
         groupFilter,
         tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
         clearFilters,
-        activeFilterCount,
     } = model;
     return (
         <>
@@ -1391,63 +794,12 @@ function MonitorsTableFiltersSection4({
     model: MonitorsTableModel;
 }) {
     const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
         setFilters,
-        search,
         activeFilter,
         typeFilter,
         statusFilter,
         groupFilter,
         tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
         <DropdownMenuContent align="end" className="w-56 p-2">
@@ -1635,65 +987,7 @@ function MonitorsTableFiltersSection3({
 }: {
     model: MonitorsTableModel;
 }) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { activeFilterCount } = model;
     return (
         <DropdownMenu modal={false}>
             <DropdownMenuTrigger
@@ -1717,273 +1011,39 @@ function MonitorsTableFiltersSection3({
     );
 }
 
-function MonitorsTableContentSection2({
-    model,
-}: {
-    model: MonitorsTableModel;
-}) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <div className="flex items-center gap-2">
-            <div className="relative hidden w-64 md:block">
-                <FontAwesomeIcon
-                    icon={faMagnifyingGlass}
-                    className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
-                />
-                <Input
-                    placeholder="Search monitors..."
-                    className="pl-8"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                />
-            </div>
-            <Button
-                variant="outline"
-                size="icon"
-                className="relative md:hidden"
-                onClick={() => setSearchOpen(true)}
-            >
-                <FontAwesomeIcon icon={faMagnifyingGlass} className="h-4 w-4" />
-                {search && (
-                    <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary" />
-                )}
-            </Button>
-            <MonitorsTableFiltersSection3 model={model} />
-            <Button
-                className="w-9 gap-2 border-none bg-white p-0 text-black shadow-md shadow-white/10 hover:bg-gray-100 md:w-auto md:px-4"
-                render={
-                    <Link href="/monitors/new">
-                        <FontAwesomeIcon icon={faPlus} className="h-4 w-4" />
-                        <span className="hidden md:inline">Create monitor</span>
-                    </Link>
-                }
-            />
-        </div>
-    );
-}
-
-function MonitorsTableContentSection1({
-    model,
-}: {
-    model: MonitorsTableModel;
-}) {
-    const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
-        setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
-        selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
-        clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <div className="flex items-center justify-between gap-4">
-            <h1 className="font-bold text-2xl tracking-tight">Monitors</h1>
-            <MonitorsTableContentSection2 model={model} />
-        </div>
-    );
-}
-
 function MonitorsTableContentSection13({
     model,
 }: {
     model: MonitorsTableModel;
 }) {
     const {
-        searchOpen,
-        setSearchOpen,
-        groupsOpen,
-        setGroupsOpen,
-        tagsOpen,
-        setTagsOpen,
-        filters,
-        setFilters,
         search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
+        activeFilterCount,
         expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
-        assignWorkerOpen,
         setAssignWorkerOpen,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
         isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
+        listQuery,
         total,
         isCapped,
         tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
         toggleGroup,
-        ungroupedMonitors,
         allMonitorIds,
-        monitorScope,
-        selectedIds,
         selectedCount,
         allSelected,
         someSelected,
-        toggleMonitorSelection,
         toggleSelectAll,
         clearSelection,
         renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
+        groupPaths,
+        monitorsByGroup,
     } = model;
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex min-h-12 flex-col gap-3 border-b bg-muted/20 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-center gap-3 font-medium text-muted-foreground text-sm">
-                    {allMonitorIds.length > 0 ? (
-                        <Checkbox
-                            aria-label={
-                                allSelected
-                                    ? "Deselect all monitors"
-                                    : "Select all monitors"
-                            }
-                            checked={allSelected}
-                            indeterminate={someSelected && !allSelected}
-                            onCheckedChange={(checked) =>
-                                toggleSelectAll(checked === true)
-                            }
-                        />
-                    ) : (
-                        <FontAwesomeIcon
-                            icon={faChevronDown}
-                            className="h-4 w-4"
-                        />
-                    )}
-                    <span>Monitors</span>
-                </div>
+        <Frame>
+            <FrameHeader>
+                {total === 1 ? "1 monitor" : `${total} monitors`}
                 {selectedCount > 0 && (
-                    <div className="flex min-h-7 flex-wrap items-center gap-2 lg:justify-end">
-                        <span className="mr-1 whitespace-nowrap font-medium text-foreground text-sm">
+                    <div className="ml-auto flex flex-wrap items-center gap-2 font-normal">
+                        <span className="mr-1 whitespace-nowrap">
                             {selectedCount} selected
                         </span>
                         <DropdownMenu>
@@ -2021,208 +1081,123 @@ function MonitorsTableContentSection13({
                         </Button>
                     </div>
                 )}
-            </div>
+            </FrameHeader>
             {isCapped && (
-                <div className="border-b bg-amber-50 px-4 py-2 text-amber-900 text-sm dark:bg-amber-950/30 dark:text-amber-200">
+                <div className="px-4 pb-2 text-sm text-warning-foreground">
                     Showing the first {MONITOR_LIST_LIMIT} of {total} monitors.
                     Use the filters to narrow the list and see the rest.
                 </div>
             )}
-            <Table>
+            <Table variant="card">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="max-sm:hidden">
+                            <Checkbox
+                                aria-label="Select all monitors"
+                                checked={allSelected}
+                                disabled={allMonitorIds.length === 0}
+                                indeterminate={someSelected && !allSelected}
+                                onCheckedChange={(checked) =>
+                                    toggleSelectAll(checked === true)
+                                }
+                            />
+                        </TableHead>
+                        <TableHead>Monitor</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="max-lg:hidden">
+                            Latest checks
+                        </TableHead>
+                        <TableHead className="text-right max-sm:hidden">
+                            Interval
+                        </TableHead>
+                        <TableHead className="max-sm:hidden">
+                            <span className="sr-only">Actions</span>
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
                 <TableBody>
-                    {isLoading ? (
-                        <TableRow>
-                            <TableCell colSpan={6} className="h-24 text-center">
-                                <FontAwesomeIcon
-                                    icon={faSpinner}
-                                    className="mx-auto h-6 w-6 animate-spin text-muted-foreground"
+                    {isLoading || !tableData || tableData.length === 0 ? (
+                        <TablePlaceholder
+                            colSpan={6}
+                            query={{ ...listQuery, isLoading }}
+                        >
+                            {search || activeFilterCount > 0 ? (
+                                <EmptyList
+                                    icon={faMagnifyingGlass}
+                                    title="No monitors found"
+                                    description="Try another search or fewer filters."
                                 />
-                            </TableCell>
-                        </TableRow>
-                    ) : !tableData || tableData.length === 0 ? (
-                        <TableRow>
-                            <TableCell colSpan={6} className="h-24 text-center">
-                                <div className="flex flex-col items-center justify-center gap-2 py-6">
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                        <FontAwesomeIcon
-                                            icon={faCirclePlay}
-                                            className="h-6 w-6 text-muted-foreground"
-                                        />
-                                    </div>
-                                    <p className="font-medium text-lg">
-                                        No monitors found
-                                    </p>
-                                    <p className="text-muted-foreground text-sm">
-                                        {search ||
-                                        activeFilter !== null ||
-                                        typeFilter ||
-                                        statusFilter ||
-                                        groupFilter ||
-                                        tagFilter
-                                            ? "Try adjusting your filters"
-                                            : "Get started by creating your first monitor."}
-                                    </p>
-                                    {!search &&
-                                        activeFilter === null &&
-                                        !typeFilter &&
-                                        !statusFilter &&
-                                        !groupFilter &&
-                                        !tagFilter && (
-                                            <div className="mt-2">
-                                                <Button
-                                                    render={
-                                                        <Link href="/monitors/new" />
-                                                    }
-                                                >
-                                                    Create monitor
-                                                </Button>
-                                            </div>
-                                        )}
-                                </div>
-                            </TableCell>
-                        </TableRow>
-                    ) : (
-                        <>
-                            {groupTree.flatMap((node) => renderGroupNode(node))}
-                            {ungroupedMonitors.length > 0 && (
-                                <Fragment key="ungrouped">
-                                    <TableRow
-                                        className="cursor-pointer border-b bg-muted/10 hover:bg-muted/20"
-                                        onClick={() => toggleGroup("ungrouped")}
+                            ) : (
+                                <EmptyList
+                                    icon={faSignal}
+                                    title="No monitors yet"
+                                    description="Create one to start checking a website or service."
+                                >
+                                    <Button
+                                        render={<Link href="/monitors/new" />}
                                     >
-                                        <TableCell colSpan={6} className="py-0">
-                                            <div className="flex min-h-12 select-none items-center font-medium text-sm">
-                                                <div className="flex items-center gap-2 rounded-lg bg-muted/20 px-2 py-1.5 transition-colors hover:bg-muted/40">
-                                                    <FontAwesomeIcon
-                                                        icon={faChevronRight}
-                                                        className={cn(
-                                                            "h-4 w-4 transition-transform",
-                                                            (expandedGroups.ungrouped ??
-                                                                true) &&
-                                                                "rotate-90",
-                                                        )}
-                                                    />
-                                                    <FontAwesomeIcon
-                                                        icon={faFolder}
-                                                        className="h-4 w-4 text-muted-foreground"
-                                                    />
-                                                    <span>Ungrouped</span>
-                                                    <span className="text-muted-foreground text-xs">
-                                                        (
-                                                        {
-                                                            ungroupedMonitors.length
-                                                        }
-                                                        )
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                    {(expandedGroups.ungrouped ?? true) &&
-                                        ungroupedMonitors.map((monitor) =>
-                                            renderMonitorRow(monitor, 1),
-                                        )}
-                                </Fragment>
+                                        Create monitor
+                                    </Button>
+                                </EmptyList>
                             )}
-                        </>
+                        </TablePlaceholder>
+                    ) : (
+                        [
+                            ...groupPaths.map(({ group, path }) => ({
+                                id: group.id,
+                                path,
+                            })),
+                            { id: "ungrouped", path: "Ungrouped" },
+                        ].map(({ id, path }) => {
+                            const monitors = monitorsByGroup[id];
+                            if (!monitors) return null;
+                            const isExpanded = expandedGroups[id] ?? true;
+                            return (
+                                <Fragment key={id}>
+                                    <GroupRow
+                                        path={path}
+                                        monitors={monitors}
+                                        isExpanded={isExpanded}
+                                        onToggle={() => toggleGroup(id)}
+                                    />
+                                    {isExpanded &&
+                                        monitors.map(renderMonitorRow)}
+                                </Fragment>
+                            );
+                        })
                     )}
                 </TableBody>
             </Table>
-        </div>
+        </Frame>
     );
 }
+
 function MonitorsTableView({ model }: { model: MonitorsTableModel }) {
     const {
-        searchOpen,
-        setSearchOpen,
         groupsOpen,
         setGroupsOpen,
         tagsOpen,
         setTagsOpen,
-        filters,
-        setFilters,
-        search,
-        activeFilter,
-        typeFilter,
-        statusFilter,
-        groupFilter,
-        tagFilter,
-        expandedGroups,
-        setExpandedGroups,
-        selectedMonitorIds,
-        setSelectedMonitorIds,
-        previousMonitorScope,
-        setPreviousMonitorScope,
         assignWorkerOpen,
         setAssignWorkerOpen,
         searchInput,
         setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        data,
-        isLoading,
-        groups,
-        tags,
-        monitorIds,
-        sparklineData,
-        monitors,
-        total,
-        isCapped,
-        tableData,
-        monitorsByGroup,
-        groupTree,
-        groupPaths,
-        countSubtreeMonitors,
-        toggleGroup,
-        ungroupedMonitors,
-        allMonitorIds,
-        monitorScope,
         selectedIds,
-        selectedCount,
-        allSelected,
-        someSelected,
-        toggleMonitorSelection,
-        toggleSelectAll,
         clearSelection,
-        renderMonitorRow,
-        renderGroupNode,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-            <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-                <DialogContent className="flex items-center justify-center border-none bg-transparent p-0 shadow-none sm:max-w-[425px]">
-                    <DialogTitle className="sr-only">Search</DialogTitle>
-                    <div className="relative w-full">
-                        <Input
-                            autoFocus
-                            placeholder="Search monitors..."
-                            className="h-12 rounded-full border-muted bg-background pr-12 pl-6 shadow-lg"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    setSearchOpen(false);
-                                }
-                            }}
-                        />
-                        <Button
-                            size="icon"
-                            className="absolute top-1 right-1 h-10 w-10 rounded-full"
-                            onClick={() => setSearchOpen(false)}
-                        >
-                            <FontAwesomeIcon
-                                icon={faArrowRight}
-                                className="h-4 w-4"
-                            />
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
-            <MonitorsTableContentSection1 model={model} />
+        <div className="space-y-5">
+            <ListHeader
+                title="Monitors"
+                search={searchInput}
+                onSearchChange={setSearchInput}
+            >
+                <MonitorsTableFiltersSection3 model={model} />
+                <Button render={<Link href="/monitors/new" />}>
+                    <FontAwesomeIcon icon={faPlus} />
+                    Create monitor
+                </Button>
+            </ListHeader>
 
             <MonitorsTableContentSection13 model={model} />
 
@@ -2604,15 +1579,14 @@ export function MonitorActions({
                         ) : (
                             <Button
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                                onClick={(e) => e.stopPropagation()}
+                                size="icon-sm"
+                                className="text-muted-foreground"
                             />
                         )
                     }
                 >
                     <FontAwesomeIcon icon={faEllipsis} className="h-4 w-4" />
-                    <span className="sr-only">Open menu</span>
+                    <span className="sr-only">Actions for {monitor.name}</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                     align="end"

@@ -1,6 +1,4 @@
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faGlobe } from "@fortawesome/free-solid-svg-icons";
-
 import {
     IconAndorra as AD,
     IconUnitedArabEmirates as AE,
@@ -233,6 +231,7 @@ import {
     IconZimbabwe as ZW,
 } from "nucleo-flags";
 import type { ComponentType } from "react";
+import { faGlobe } from "@/components/icons";
 
 type FlagComponent = ComponentType<IconProps>;
 type RegionFlag = FlagComponent | IconDefinition;

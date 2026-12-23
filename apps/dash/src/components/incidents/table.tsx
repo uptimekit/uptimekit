@@ -1,14 +1,16 @@
 "use client";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useQueryStates } from "nuqs";
+import { useEffect, useState } from "react";
+import { sileo } from "sileo";
 import {
-    faArrowRight,
     faCheck,
-    faChevronDown,
-    faChevronLeft,
-    faChevronRight,
     faCircleCheck,
-    faCircleQuestion,
-    faClock,
     faEllipsis,
     faExclamation,
     faEye,
@@ -17,20 +19,19 @@ import {
     faMagnifyingGlass,
     faNetworkWired,
     faPlus,
-    faShieldHalved,
     faSpinner,
     faTrash,
     faWrench,
     faXmark,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useQueryStates } from "nuqs";
-import { useEffect, useRef, useState } from "react";
-import { sileo } from "sileo";
+} from "@/components/icons";
+import {
+    EmptyList,
+    getIncidentStatusLook,
+    IncidentWell,
+    isIncidentOver,
+    SeverityBadge,
+    StatusBadge,
+} from "@/components/status";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -43,6 +44,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DataPagination } from "@/components/ui/data-pagination";
 import {
     Dialog,
     DialogContent,
@@ -59,13 +61,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import {
-    Pagination,
-    PaginationContent,
-    PaginationEllipsis,
-    PaginationItem,
-} from "@/components/ui/pagination";
+import { Frame, FrameHeader } from "@/components/ui/frame";
+import { ListHeader } from "@/components/ui/list-header";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
     Select,
@@ -75,11 +72,13 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import {
+    onRowClick,
     Table,
     TableBody,
     TableCell,
     TableHead,
     TableHeader,
+    TablePlaceholder,
     TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -166,85 +165,8 @@ function getBulkActionErrorTitle(action: BulkIncidentAction, message: string) {
     }
 }
 
-function getStatusIcon(status: string) {
-    switch (status) {
-        case "scheduled":
-            return (
-                <FontAwesomeIcon
-                    icon={faClock}
-                    className="h-5 w-5 text-blue-500"
-                />
-            );
-        case "resolved":
-        case "completed":
-            return (
-                <FontAwesomeIcon
-                    icon={faCircleCheck}
-                    className="h-5 w-5 text-emerald-500"
-                />
-            );
-        case "investigating":
-        case "identified":
-        case "monitoring":
-        case "in_progress":
-            return (
-                <FontAwesomeIcon
-                    icon={faShieldHalved}
-                    className="h-5 w-5 text-red-500"
-                />
-            );
-        default:
-            return (
-                <FontAwesomeIcon
-                    icon={faCircleQuestion}
-                    className="h-5 w-5 text-muted-foreground"
-                />
-            );
-    }
-}
-
-function getStatusColor(status: string) {
-    switch (status) {
-        case "resolved":
-        case "completed":
-            return "border-emerald-500/20 bg-emerald-500/10 text-emerald-500";
-        case "investigating":
-        case "identified":
-        case "monitoring":
-        case "in_progress":
-            return "border-red-500/20 bg-red-500/10 text-red-500";
-        case "scheduled":
-            return "border-blue-500/20 bg-blue-500/10 text-blue-500";
-        default:
-            return "border-muted bg-muted/50 text-muted-foreground";
-    }
-}
-
-function getIncidentDisplayStatus(incident: {
-    severity: string;
-    status: string;
-    startedAt: string | Date;
-    plannedEndAt?: string | Date | null;
-    endedAt?: string | Date | null;
-}) {
-    if (incident.severity !== "maintenance") return incident.status;
-
-    const now = new Date();
-    if (incident.endedAt) return "completed";
-    if (incident.plannedEndAt && new Date(incident.plannedEndAt) <= now) {
-        return "completed";
-    }
-    if (new Date(incident.startedAt) > now) return "scheduled";
-    return "in_progress";
-}
-
 function useIncidentsTableModel() {
     const router = useRouter();
-    const suppressRowNavigationRef = useRef(false);
-    const suppressRowNavigationTimeoutRef = useRef<ReturnType<
-        typeof setTimeout
-    > | null>(null);
-    const [searchOpen, setSearchOpen] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filters, setFilters] = useQueryStates(incidentListSearchParams);
     const {
@@ -280,24 +202,6 @@ function useIncidentsTableModel() {
         setSearchInput(search);
     }
 
-    const suppressRowNavigation = () => {
-        suppressRowNavigationRef.current = true;
-        if (suppressRowNavigationTimeoutRef.current) {
-            clearTimeout(suppressRowNavigationTimeoutRef.current);
-        }
-        suppressRowNavigationTimeoutRef.current = setTimeout(() => {
-            suppressRowNavigationRef.current = false;
-        }, 500);
-    };
-
-    const handleIncidentRowClick = (incidentId: string) => {
-        if (suppressRowNavigationRef.current) {
-            return;
-        }
-
-        router.push(`/incidents/${incidentId}`);
-    };
-
     useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedSearch(searchInput);
@@ -311,7 +215,7 @@ function useIncidentsTableModel() {
         return () => clearTimeout(timer);
     }, [searchInput, setFilters, search]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.incidents.list.queryOptions({
             input: getIncidentsListInput({
                 ...filters,
@@ -320,6 +224,7 @@ function useIncidentsTableModel() {
             }),
         }),
     );
+    const { data, isLoading } = listQuery;
     const { data: monitorsData } = useQuery({
         ...orpc.monitors.list.queryOptions({ input: { limit: 100 } }),
         enabled: filtersOpen || monitorFilter !== null,
@@ -360,7 +265,7 @@ function useIncidentsTableModel() {
             (result, incident) => {
                 if (!incident.endedAt) {
                     result.selectedOpenIds.push(incident.id);
-                    if (!incident.acknowledgedAt) {
+                    if (!isIncidentOver(incident) && !incident.acknowledgedAt) {
                         result.selectedUnacknowledgedOpenIds.push(incident.id);
                     }
                 }
@@ -611,10 +516,6 @@ function useIncidentsTableModel() {
 
     return {
         router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
         filtersOpen,
         setFiltersOpen,
         filters,
@@ -647,10 +548,9 @@ function useIncidentsTableModel() {
         setPreviousSearch,
         debouncedSearch,
         setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
         data,
         isLoading,
+        listQuery,
         monitorsData,
         statusPagesData,
         incidents,
@@ -689,78 +589,13 @@ type IncidentsTableModel = ReturnType<typeof useIncidentsTableModel>;
 
 function IncidentsTableDialog1({ model }: { model: IncidentsTableModel }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
         mergeOpen,
         setMergeOpen,
         mergePrimaryIncidentId,
         setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
         selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
         mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
         runMergeAction,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
         <Dialog
@@ -868,80 +703,7 @@ function IncidentsTableFiltersSection6({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, severityFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -965,80 +727,7 @@ function IncidentsTableFiltersSection7({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, severityFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -1062,80 +751,7 @@ function IncidentsTableFiltersSection8({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, monitorFilter, monitors } = model;
     return (
         <>
             {monitors.map((monitor) => (
@@ -1164,80 +780,7 @@ function IncidentsTableFiltersSection9({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, statusPageFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -1261,80 +804,7 @@ function IncidentsTableFiltersSection10({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, statusPageFilter, statusPages } = model;
     return (
         <>
             {statusPages.map((statusPage) => (
@@ -1363,80 +833,7 @@ function IncidentsTableFiltersSection11({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { setFilters, pageSizeParam, pageSize } = model;
     return (
         <div className="px-2">
             <Select
@@ -1475,76 +872,11 @@ function IncidentsTableFiltersSection5({
     model: IncidentsTableModel;
 }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
         setFilters,
-        search,
         statusFilter,
         severityFilter,
         typeFilter,
         monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
         clearFilters,
         activeFilterCount,
     } = model;
@@ -1610,6 +942,20 @@ function IncidentsTableFiltersSection5({
             >
                 All Severities
                 {!severityFilter && (
+                    <FontAwesomeIcon icon={faCheck} className="h-4 w-4" />
+                )}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                onClick={() => {
+                    void setFilters({
+                        severity: "not-maintenance",
+                        page: 1,
+                    });
+                }}
+                className="flex justify-between"
+            >
+                All except maintenance
+                {severityFilter === "not-maintenance" && (
                     <FontAwesomeIcon icon={faCheck} className="h-4 w-4" />
                 )}
             </DropdownMenuItem>
@@ -1746,80 +1092,7 @@ function IncidentsTableFiltersSection4({
 }: {
     model: IncidentsTableModel;
 }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
+    const { filtersOpen, setFiltersOpen, activeFilterCount } = model;
     return (
         <DropdownMenu
             modal={false}
@@ -1847,681 +1120,30 @@ function IncidentsTableFiltersSection4({
     );
 }
 
-function IncidentsTableContentSection3({
-    model,
-}: {
-    model: IncidentsTableModel;
-}) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <div className="flex items-center gap-2">
-            <div className="relative hidden w-64 md:block">
-                <FontAwesomeIcon
-                    icon={faMagnifyingGlass}
-                    className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
-                />
-                <Input
-                    placeholder="Search incidents..."
-                    className="pl-8"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                />
-            </div>
-            <Button
-                variant="outline"
-                size="icon"
-                className="relative md:hidden"
-                onClick={() => setSearchOpen(true)}
-            >
-                <FontAwesomeIcon icon={faMagnifyingGlass} className="h-4 w-4" />
-                {search && (
-                    <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary" />
-                )}
-            </Button>
-            <IncidentsTableFiltersSection4 model={model} />
-            <Button
-                className="w-9 gap-2 border-none bg-white p-0 text-black shadow-md shadow-white/10 hover:bg-gray-100 md:w-auto md:px-4"
-                render={
-                    <Link href="/incidents/new">
-                        <FontAwesomeIcon icon={faPlus} className="h-4 w-4" />
-                        <span className="hidden md:inline">
-                            Report a new incident
-                        </span>
-                    </Link>
-                }
-            />
-        </div>
-    );
-}
-
-function IncidentsTableContentSection2({
-    model,
-}: {
-    model: IncidentsTableModel;
-}) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <div className="flex items-center justify-between gap-4">
-            <h1 className="font-bold text-2xl tracking-tight">Incidents</h1>
-            <IncidentsTableContentSection3 model={model} />
-        </div>
-    );
-}
-
-function useIncidentsTableDataTable15Model({
-    model,
-}: {
-    model: IncidentsTableModel;
-}) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    };
-}
-
-type IncidentsTableDataTable15Model = ReturnType<
-    typeof useIncidentsTableDataTable15Model
->;
-
-function IncidentsTableDataTable15DataTable2({
-    model,
-}: {
-    model: IncidentsTableDataTable15Model;
-}) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <TableRow>
-            <TableCell colSpan={5} className="h-24 text-center">
-                <FontAwesomeIcon
-                    icon={faSpinner}
-                    className="mx-auto h-6 w-6 animate-spin text-muted-foreground"
-                />
-            </TableCell>
-        </TableRow>
-    );
-}
-
-function IncidentsTableDataTable15DataTable3({
-    model,
-}: {
-    model: IncidentsTableDataTable15Model;
-}) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <TableRow>
-            <TableCell colSpan={5} className="h-24 text-center">
-                <div className="flex flex-col items-center justify-center gap-2 py-6">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                        <FontAwesomeIcon
-                            icon={faShieldHalved}
-                            className="h-6 w-6 text-muted-foreground"
-                        />
-                    </div>
-                    <p className="font-medium text-lg">No incidents found</p>
-                    <p className="text-muted-foreground text-sm">
-                        {search ||
-                        statusFilter !== null ||
-                        severityFilter ||
-                        typeFilter ||
-                        monitorFilter ||
-                        statusPageFilter
-                            ? "Try adjusting your filters"
-                            : "Get started by creating your first incident."}
-                    </p>
-                    {!search &&
-                        statusFilter === null &&
-                        !severityFilter &&
-                        !typeFilter &&
-                        !monitorFilter &&
-                        !statusPageFilter && (
-                            <div className="mt-2">
-                                <Button
-                                    render={
-                                        <Link href="/incidents/new">
-                                            Create incident
-                                        </Link>
-                                    }
-                                />
-                            </div>
-                        )}
-                </div>
-            </TableCell>
-        </TableRow>
-    );
-}
-
 function IncidentTableRow({
     model,
     incident,
     isSelected,
-    displayStatus,
 }: {
-    model: IncidentsTableDataTable15Model;
+    model: IncidentsTableModel;
     incident: NonNullable<IncidentsTableModel["incidents"]>[number];
     isSelected: boolean;
-    displayStatus: ReturnType<typeof getIncidentDisplayStatus>;
 }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
         setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
+        router,
         bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
         toggleIncidentSelection,
-        toggleCurrentPageSelection,
         runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
         <TableRow
             key={incident.id}
-            className="group h-[72px] cursor-pointer hover:bg-muted/40"
+            className="cursor-pointer"
             data-state={isSelected ? "selected" : undefined}
-            onClick={() => handleIncidentRowClick(incident.id)}
+            onClick={onRowClick(() => router.push(`/incidents/${incident.id}`))}
         >
-            <TableCell
-                className="w-12 pr-0 pl-4"
-                onClick={(event) => event.stopPropagation()}
-            >
+            <TableCell className="max-sm:hidden">
                 <Checkbox
                     aria-label={`Select ${incident.title}`}
                     checked={isSelected}
@@ -2530,125 +1152,53 @@ function IncidentTableRow({
                     }
                 />
             </TableCell>
-            <TableCell className="min-w-[280px] pl-2">
+            <TableCell className="w-full max-w-0">
                 <Link
                     href={`/incidents/${incident.id}`}
-                    className="flex items-center gap-4"
-                    onClick={(event) => event.stopPropagation()}
+                    className="flex items-center gap-3"
                 >
-                    <div
-                        className={cn(
-                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
-                            getStatusColor(displayStatus),
-                        )}
-                    >
-                        {getStatusIcon(displayStatus)}
-                    </div>
-                    <div className="grid gap-1">
-                        <span className="font-semibold leading-none transition-colors group-hover:text-primary">
+                    <IncidentWell incident={incident} />
+                    <span className="min-w-0 leading-5">
+                        <span className="block truncate font-medium">
                             {incident.title}
                         </span>
-                        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-                            {incident.monitors.length > 0 && (
-                                <span className="flex items-center gap-1">
-                                    {incident.monitors.length === 1
-                                        ? incident.monitors[0].monitor.name
-                                        : `${incident.monitors.length} monitors`}
-                                </span>
-                            )}
-                            {incident.type === "automatic" && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-5 px-1.5 text-[10px]"
-                                >
-                                    Auto
-                                </Badge>
-                            )}
-                            {incident.statusPages.length > 0 && (
-                                <Badge
-                                    variant="secondary"
-                                    className="h-5 px-1.5 text-[10px]"
-                                >
-                                    Public
-                                </Badge>
-                            )}
-                            {incident.severity && (
-                                <Badge
-                                    variant="outline"
-                                    className={cn(
-                                        "h-5 border-none px-1.5 text-[10px] uppercase",
-                                        incident.severity === "minor" &&
-                                            "bg-blue-500/10 text-blue-500",
-                                        incident.severity === "major" &&
-                                            "bg-amber-500/10 text-amber-500",
-                                        incident.severity === "critical" &&
-                                            "bg-red-500/10 text-red-500",
-                                        incident.severity === "maintenance" &&
-                                            "bg-blue-500/10 text-blue-500",
-                                    )}
-                                >
-                                    {incident.severity}
-                                </Badge>
-                            )}
-                        </div>
-                    </div>
+                        <span className="block truncate text-muted-foreground text-xs">
+                            {[
+                                incident.monitors.length === 1
+                                    ? incident.monitors[0].monitor.name
+                                    : `${incident.monitors.length} monitors`,
+                                incident.type === "automatic" && "automatic",
+                                incident.statusPages.length > 0 && "public",
+                            ]
+                                .filter(Boolean)
+                                .join(", ")}
+                        </span>
+                    </span>
                 </Link>
             </TableCell>
-            <TableCell className="font-medium text-muted-foreground text-sm">
+            <TableCell className="max-md:hidden">
+                <SeverityBadge severity={incident.severity} />
+            </TableCell>
+            <TableCell>
+                <StatusBadge look={getIncidentStatusLook(incident)} />
+            </TableCell>
+            <TableCell
+                className="text-muted-foreground max-md:hidden"
+                // The minutes can tick over between the server and the browser.
+                suppressHydrationWarning
+            >
                 {formatDistanceToNow(new Date(incident.startedAt), {
                     addSuffix: true,
                 })}
             </TableCell>
-            <TableCell>
-                <div className="flex items-center gap-2">
-                    <div
-                        className={cn(
-                            "h-2 w-2 rounded-full",
-                            displayStatus === "completed" &&
-                                "bg-muted-foreground/30",
-                            displayStatus === "scheduled" && "bg-blue-500",
-                            displayStatus !== "completed" &&
-                                displayStatus !== "scheduled" &&
-                                "animate-pulse bg-red-500",
-                        )}
-                    />
-                    <span
-                        className={cn(
-                            "font-medium text-sm capitalize",
-                            displayStatus === "completed" &&
-                                "text-muted-foreground",
-                            displayStatus === "scheduled" && "text-blue-500",
-                            displayStatus !== "completed" &&
-                                displayStatus !== "scheduled" &&
-                                "text-red-500",
-                        )}
-                    >
-                        {displayStatus.replace("_", " ")}
-                    </span>
-                </div>
-            </TableCell>
-            <TableCell
-                className="w-[52px] pr-4"
-                onPointerDown={(event) => {
-                    event.stopPropagation();
-                    suppressRowNavigation();
-                }}
-                onClick={(event) => {
-                    event.stopPropagation();
-                    suppressRowNavigation();
-                }}
-            >
+            <TableCell className="w-px max-sm:hidden">
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         render={
                             <Button
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
-                                onClick={(event) => {
-                                    event.stopPropagation();
-                                    suppressRowNavigation();
-                                }}
+                                size="icon-sm"
+                                className="text-muted-foreground"
                             />
                         }
                     >
@@ -2656,47 +1206,38 @@ function IncidentTableRow({
                             icon={faEllipsis}
                             className="h-4 w-4"
                         />
-                        <span className="sr-only">Open menu</span>
+                        <span className="sr-only">
+                            Actions for {incident.title}
+                        </span>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                        align="end"
-                        onPointerDown={(event) => {
-                            event.stopPropagation();
-                            suppressRowNavigation();
-                        }}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            suppressRowNavigation();
-                        }}
-                    >
+                    <DropdownMenuContent align="end">
                         <DropdownMenuItem
                             render={<Link href={`/incidents/${incident.id}`} />}
                         >
                             <FontAwesomeIcon icon={faEye} className="h-4 w-4" />
                             View details
                         </DropdownMenuItem>
-                        {!incident.endedAt && !incident.acknowledgedAt && (
-                            <DropdownMenuItem
-                                disabled={bulkIncidentAction.isPending}
-                                onSelect={(event) => {
-                                    event.stopPropagation();
-                                    suppressRowNavigation();
-                                    runBulkAction("acknowledge", [incident.id]);
-                                }}
-                            >
-                                <FontAwesomeIcon
-                                    icon={faHandshake}
-                                    className="h-4 w-4"
-                                />
-                                Acknowledge
-                            </DropdownMenuItem>
-                        )}
+                        {!isIncidentOver(incident) &&
+                            !incident.acknowledgedAt && (
+                                <DropdownMenuItem
+                                    disabled={bulkIncidentAction.isPending}
+                                    onSelect={() => {
+                                        runBulkAction("acknowledge", [
+                                            incident.id,
+                                        ]);
+                                    }}
+                                >
+                                    <FontAwesomeIcon
+                                        icon={faHandshake}
+                                        className="h-4 w-4"
+                                    />
+                                    Acknowledge
+                                </DropdownMenuItem>
+                            )}
                         {!incident.endedAt && (
                             <DropdownMenuItem
                                 disabled={bulkIncidentAction.isPending}
-                                onSelect={(event) => {
-                                    event.stopPropagation();
-                                    suppressRowNavigation();
+                                onSelect={() => {
                                     runBulkAction("resolve", [incident.id]);
                                 }}
                             >
@@ -2704,15 +1245,13 @@ function IncidentTableRow({
                                     icon={faCircleCheck}
                                     className="h-4 w-4"
                                 />
-                                Resolve
+                                {isIncidentOver(incident) ? "Close" : "Resolve"}
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant="destructive"
-                            onSelect={(event) => {
-                                event.stopPropagation();
-                                suppressRowNavigation();
+                            onSelect={() => {
                                 setIncidentToDelete({
                                     id: incident.id,
                                     title: incident.title,
@@ -2732,375 +1271,86 @@ function IncidentTableRow({
     );
 }
 
-function IncidentsTableDataTable15DataTable1({
-    model,
-}: {
-    model: IncidentsTableDataTable15Model;
-}) {
+function IncidentsTableRows({ model }: { model: IncidentsTableModel }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
         isLoading,
-        monitorsData,
-        statusPagesData,
+        listQuery,
         incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
+        selectedIncidentIds,
+        search,
         activeFilterCount,
     } = model;
-    return (
-        <>
-            {isLoading ? (
-                <IncidentsTableDataTable15DataTable2 model={model} />
-            ) : !incidents || incidents.length === 0 ? (
-                <IncidentsTableDataTable15DataTable3 model={model} />
-            ) : (
-                incidents.map((incident) => {
-                    const isSelected = selectedIncidentIds.has(incident.id);
-                    const displayStatus = getIncidentDisplayStatus(incident);
-                    return (
-                        <IncidentTableRow
-                            key={incident.id}
-                            model={model}
-                            incident={incident}
-                            isSelected={isSelected}
-                            displayStatus={displayStatus}
-                        />
-                    );
-                })
-            )}
-        </>
-    );
-}
-function IncidentsTableDataTable15View({
-    model,
-}: {
-    model: IncidentsTableDataTable15Model;
-}) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <>
-            <IncidentsTableDataTable15DataTable1 model={model} />
-        </>
-    );
-}
 
-function IncidentsTableDataTable15({ model }: { model: IncidentsTableModel }) {
-    const sectionModel = useIncidentsTableDataTable15Model({ model });
-    return <IncidentsTableDataTable15View model={sectionModel} />;
-}
+    if (isLoading || !incidents || incidents.length === 0) {
+        return (
+            <TablePlaceholder colSpan={6} query={listQuery}>
+                {search || activeFilterCount > 0 ? (
+                    <EmptyList
+                        icon={faMagnifyingGlass}
+                        title="No incidents found"
+                        description="Try another search or fewer filters."
+                    />
+                ) : (
+                    <EmptyList
+                        icon={faCircleCheck}
+                        title="No incidents yet"
+                        description="Problems that monitors find show up here, and so do the ones you report."
+                    >
+                        <Button render={<Link href="/incidents/new" />}>
+                            Report incident
+                        </Button>
+                    </EmptyList>
+                )}
+            </TablePlaceholder>
+        );
+    }
 
-function IncidentsTableDataTable14({ model }: { model: IncidentsTableModel }) {
+    return incidents.map((incident) => (
+        <IncidentTableRow
+            key={incident.id}
+            model={model}
+            incident={incident}
+            isSelected={selectedIncidentIds.has(incident.id)}
+        />
+    ));
+}
+function IncidentsDataTable({ model }: { model: IncidentsTableModel }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
         currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
         allCurrentPageSelected,
         someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
         toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
-        <TableBody>
-            <IncidentsTableDataTable15 model={model} />
-        </TableBody>
-    );
-}
-
-function IncidentsTableDataTable13({ model }: { model: IncidentsTableModel }) {
-    const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
-        setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
-        bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
-        runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
-    } = model;
-    return (
-        <Table>
+        <Table variant="card">
             <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-12 pr-0 pl-4">
-                        <span className="sr-only">Select</span>
+                <TableRow>
+                    <TableHead className="max-sm:hidden">
+                        <Checkbox
+                            aria-label="Select all incidents on this page"
+                            disabled={currentPageIncidentIds.length === 0}
+                            checked={allCurrentPageSelected}
+                            indeterminate={
+                                someCurrentPageSelected &&
+                                !allCurrentPageSelected
+                            }
+                            onCheckedChange={(checked) =>
+                                toggleCurrentPageSelection(checked === true)
+                            }
+                        />
                     </TableHead>
-                    <TableHead className="min-w-[280px] pl-2">
-                        Incident
-                    </TableHead>
-                    <TableHead className="w-[150px]">Started</TableHead>
-                    <TableHead className="w-[150px]">Status</TableHead>
-                    <TableHead className="w-[52px] pr-4 text-right">
+                    <TableHead>Incident</TableHead>
+                    <TableHead className="max-md:hidden">Severity</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="max-md:hidden">Started</TableHead>
+                    <TableHead className="max-sm:hidden">
                         <span className="sr-only">Actions</span>
                     </TableHead>
                 </TableRow>
             </TableHeader>
-            <IncidentsTableDataTable14 model={model} />
+            <TableBody>
+                <IncidentsTableRows model={model} />
+            </TableBody>
         </Table>
     );
 }
@@ -3111,122 +1361,34 @@ function IncidentsTableContentSection12({
     model: IncidentsTableModel;
 }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
         setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
         page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
-        bulkDeleteIds,
         setBulkDeleteIds,
-        incidentToDelete,
-        setIncidentToDelete,
-        pageSize,
-        searchInput,
-        setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
         total,
         totalPages,
-        currentPageIncidentIds,
-        selectionScope,
         selectedIds,
-        selectedIncidents,
         selectedOpenIds,
         selectedUnacknowledgedOpenIds,
         selectedCount,
         visibleStart,
         visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
-        deleteIncident,
-        isDeleting,
         bulkIncidentAction,
         mergeIncidents,
         clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
         runBulkAction,
         openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex min-h-12 flex-col gap-3 border-b bg-muted/20 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-center gap-3 font-medium text-muted-foreground text-sm">
-                    {currentPageIncidentIds.length > 0 ? (
-                        <Checkbox
-                            aria-label={
-                                allCurrentPageSelected
-                                    ? "Deselect all incidents on this page"
-                                    : "Select all incidents on this page"
-                            }
-                            checked={allCurrentPageSelected}
-                            indeterminate={
-                                someCurrentPageSelected &&
-                                !allCurrentPageSelected
-                            }
-                            onCheckedChange={(checked) =>
-                                toggleCurrentPageSelection(checked === true)
-                            }
-                        />
-                    ) : (
-                        <FontAwesomeIcon
-                            icon={faChevronDown}
-                            className="h-4 w-4"
-                        />
-                    )}
-                    <span>Incidents</span>
-                    {total > 0 && (
-                        <Badge className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
-                            {visibleStart}-{visibleEnd} of {total}
-                        </Badge>
-                    )}
-                </div>
+        <Frame>
+            <FrameHeader>
+                {total > 0
+                    ? `${visibleStart} to ${visibleEnd} of ${total}`
+                    : "All incidents"}
                 {selectedCount > 0 && (
-                    <div className="flex min-h-7 flex-wrap items-center gap-2 transition-opacity lg:justify-end">
-                        <span className="mr-1 whitespace-nowrap font-medium text-foreground text-sm">
+                    <div className="ml-auto flex flex-wrap items-center gap-2 font-normal">
+                        <span className="mr-1 whitespace-nowrap">
                             {formatIncidentCount(selectedCount)} selected
                         </span>
-                        {/*<span className="hidden text-muted-foreground text-xs sm:inline">
-								{selectedActionableCount > 0
-									? `${formatIncidentCount(selectedActionableCount)} can be updated`
-									: "Only delete is available for this selection"}
-							</span>*/}
                         <Button
                             variant="outline"
                             size="xs"
@@ -3316,197 +1478,45 @@ function IncidentsTableContentSection12({
                         </Button>
                     </div>
                 )}
-            </div>
-            <IncidentsTableDataTable13 model={model} />
-
+            </FrameHeader>
+            <IncidentsDataTable model={model} />
             {totalPages > 1 && (
-                <div className="flex items-center justify-end border-t bg-muted/20 px-4 py-3">
-                    <Pagination className="mx-0 w-auto">
-                        <PaginationContent>
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={page === 1}
-                                    onClick={() =>
-                                        void setFilters({ page: page - 1 })
-                                    }
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronLeft}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                            {Array.from(
-                                { length: totalPages },
-                                (_, i) => i + 1,
-                            ).map((p) => {
-                                // Simple logic for small page counts. For larger, we need ellipsis logic.
-                                // For now, let's keep it simple or implement a window.
-                                if (
-                                    totalPages > 7 &&
-                                    (p < page - 2 || p > page + 2) &&
-                                    p !== 1 &&
-                                    p !== totalPages
-                                ) {
-                                    if (p === page - 3 || p === page + 3) {
-                                        return (
-                                            <PaginationItem key={p}>
-                                                <PaginationEllipsis />
-                                            </PaginationItem>
-                                        );
-                                    }
-                                    return null;
-                                }
-
-                                return (
-                                    <PaginationItem key={p}>
-                                        <Button
-                                            variant={
-                                                p === page ? "outline" : "ghost"
-                                            }
-                                            size="icon"
-                                            onClick={() =>
-                                                void setFilters({ page: p })
-                                            }
-                                            className="h-8 w-8"
-                                        >
-                                            {p}
-                                        </Button>
-                                    </PaginationItem>
-                                );
-                            })}
-                            <PaginationItem>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() =>
-                                        void setFilters({ page: page + 1 })
-                                    }
-                                    disabled={page === totalPages}
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faChevronRight}
-                                        className="h-4 w-4"
-                                    />
-                                </Button>
-                            </PaginationItem>
-                        </PaginationContent>
-                    </Pagination>
-                </div>
+                <DataPagination
+                    page={page}
+                    totalPages={totalPages}
+                    setPage={(next) => void setFilters({ page: next })}
+                />
             )}
-        </div>
+        </Frame>
     );
 }
 function IncidentsTableView({ model }: { model: IncidentsTableModel }) {
     const {
-        router,
-        suppressRowNavigationRef,
-        suppressRowNavigationTimeoutRef,
-        searchOpen,
-        setSearchOpen,
-        filtersOpen,
-        setFiltersOpen,
-        filters,
-        setFilters,
-        search,
-        statusFilter,
-        severityFilter,
-        typeFilter,
-        monitorFilter,
-        statusPageFilter,
-        pageParam,
-        pageSizeParam,
-        page,
-        selectedIncidentIds,
-        setSelectedIncidentIds,
-        previousSelectionScope,
-        setPreviousSelectionScope,
-        mergeOpen,
-        setMergeOpen,
-        mergePrimaryIncidentId,
-        setMergePrimaryIncidentId,
         bulkDeleteIds,
         setBulkDeleteIds,
         incidentToDelete,
         setIncidentToDelete,
-        pageSize,
         searchInput,
         setSearchInput,
-        previousSearch,
-        setPreviousSearch,
-        debouncedSearch,
-        setDebouncedSearch,
-        suppressRowNavigation,
-        handleIncidentRowClick,
-        data,
-        isLoading,
-        monitorsData,
-        statusPagesData,
-        incidents,
-        monitors,
-        statusPages,
-        total,
-        totalPages,
-        currentPageIncidentIds,
-        selectionScope,
-        selectedIds,
-        selectedIncidents,
-        selectedOpenIds,
-        selectedUnacknowledgedOpenIds,
-        selectedCount,
-        visibleStart,
-        visibleEnd,
-        allCurrentPageSelected,
-        someCurrentPageSelected,
-        queryClient,
         deleteIncident,
         isDeleting,
         bulkIncidentAction,
-        mergeIncidents,
-        clearSelection,
-        toggleIncidentSelection,
-        toggleCurrentPageSelection,
         runBulkAction,
-        openMergeDialog,
-        runMergeAction,
-        clearFilters,
-        activeFilterCount,
     } = model;
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
+        <div className="space-y-5">
             <IncidentsTableDialog1 model={model} />
-            <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-                <DialogContent className="flex items-center justify-center border-none bg-transparent p-0 shadow-none sm:max-w-[425px]">
-                    <DialogTitle className="sr-only">Search</DialogTitle>
-                    <div className="relative w-full">
-                        <Input
-                            autoFocus
-                            placeholder="Search incidents..."
-                            className="h-12 rounded-full border-muted bg-background pr-12 pl-6 shadow-lg"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    setSearchOpen(false);
-                                }
-                            }}
-                        />
-                        <Button
-                            size="icon"
-                            className="absolute top-1 right-1 h-10 w-10 rounded-full"
-                            onClick={() => setSearchOpen(false)}
-                        >
-                            <FontAwesomeIcon
-                                icon={faArrowRight}
-                                className="h-4 w-4"
-                            />
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
-            <IncidentsTableContentSection2 model={model} />
+            <ListHeader
+                title="Incidents"
+                search={searchInput}
+                onSearchChange={setSearchInput}
+            >
+                <IncidentsTableFiltersSection4 model={model} />
+                <Button render={<Link href="/incidents/new" />}>
+                    <FontAwesomeIcon icon={faPlus} />
+                    Report incident
+                </Button>
+            </ListHeader>
 
             <IncidentsTableContentSection12 model={model} />
 

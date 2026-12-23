@@ -1,15 +1,10 @@
 "use client";
 
-import {
-    faArrowLeft,
-    faCircleCheck,
-    faPencil,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { faArrowLeft, faPencil } from "@/components/icons";
 import { LocalizedDateTime } from "@/components/localized-date-time";
 import { AddUpdateForm } from "@/components/status-pages/add-update-form";
 import { EditUpdateForm } from "@/components/status-pages/edit-update-form";

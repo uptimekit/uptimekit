@@ -1,109 +1,22 @@
 "use client";
 
-import {
-    faArrowLeft,
-    faCircleCheck,
-    faCircleQuestion,
-    faCircleXmark,
-    faClock,
-    faGlobe,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { sileo } from "sileo";
+import { faClock, faGlobe } from "@/components/icons";
 import { AvailabilityTable } from "@/components/monitors/availability-table";
 import { MonitorCards } from "@/components/monitors/monitor-cards";
 import { ResponseTimeChart } from "@/components/monitors/response-time-chart";
 import { StatusCodePieChart } from "@/components/monitors/status-code-pie-chart";
 import { MonitorActions } from "@/components/monitors/table";
-import { Badge } from "@/components/ui/badge";
+import { getMonitorStatusLook, StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { client, orpc } from "@/utils/orpc";
-
-function getStatusIcon(status: string) {
-    switch (status) {
-        case "up":
-            return (
-                <FontAwesomeIcon
-                    icon={faCircleCheck}
-                    className="h-5 w-5 text-emerald-500"
-                />
-            );
-        case "down":
-            return (
-                <FontAwesomeIcon
-                    icon={faCircleXmark}
-                    className="h-5 w-5 text-red-500"
-                />
-            );
-        case "degraded":
-            return (
-                <FontAwesomeIcon
-                    icon={faTriangleExclamation}
-                    className="h-5 w-5 text-amber-500"
-                />
-            );
-        case "maintenance":
-            return (
-                <FontAwesomeIcon
-                    icon={faClock}
-                    className="h-5 w-5 text-blue-500"
-                />
-            );
-        case "pending":
-            return (
-                <FontAwesomeIcon
-                    icon={faCircleQuestion}
-                    className="h-5 w-5 text-zinc-500"
-                />
-            );
-        default:
-            return (
-                <FontAwesomeIcon
-                    icon={faCircleQuestion}
-                    className="h-5 w-5 text-muted-foreground"
-                />
-            );
-    }
-}
-
-function getStatusText(status: string) {
-    switch (status) {
-        case "up":
-            return "Operational";
-        case "down":
-            return "Downtime";
-        case "degraded":
-            return "Degraded";
-        case "maintenance":
-            return "Maintenance";
-        case "pending":
-            return "Pending";
-        default:
-            return "Unknown";
-    }
-}
-
-function getStatusColor(status: string) {
-    switch (status) {
-        case "up":
-            return "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20";
-        case "down":
-            return "bg-red-500/10 text-red-500 hover:bg-red-500/20";
-        case "degraded":
-            return "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20";
-        case "maintenance":
-            return "bg-blue-500/10 text-blue-500 hover:bg-blue-500/20";
-        default:
-            return "bg-zinc-500/10 text-zinc-500 hover:bg-zinc-500/20";
-    }
-}
 
 const STATUS_CODE_MONITOR_TYPES = new Set(["http", "http-json", "keyword"]);
 
@@ -259,58 +172,15 @@ export default function MonitorDetailsPage() {
         monitorTarget.toLowerCase().startsWith("https://");
 
     return (
-        <div className="flex flex-col gap-6 p-6">
+        <div className="flex flex-col gap-6">
             {/* Header */}
-            <div className="flex flex-wrap items-center gap-4">
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    render={
-                        <Link href="/monitors">
-                            <FontAwesomeIcon
-                                icon={faArrowLeft}
-                                className="h-4 w-4"
-                            />
-                        </Link>
-                    }
-                />
+            <div className="flex flex-wrap items-start gap-3">
                 <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h1 className="font-bold text-2xl tracking-tight">
+                        <h1 className="font-semibold text-2xl">
                             {monitor.name}
                         </h1>
-                        {!isExternal ? (
-                            <>
-                                {!monitor.active && (
-                                    <Badge
-                                        variant="outline"
-                                        className="text-zinc-500"
-                                    >
-                                        {monitor.pauseReason
-                                            ? "Paused by quota"
-                                            : "Paused"}
-                                    </Badge>
-                                )}
-                                <Badge
-                                    variant="secondary"
-                                    className={cn(
-                                        getStatusColor(
-                                            monitor.status as string,
-                                        ),
-                                        !monitor.active && "opacity-50",
-                                    )}
-                                >
-                                    {getStatusIcon(monitor.status as string)}
-                                    <span className="ml-1.5 capitalize">
-                                        {getStatusText(
-                                            monitor.status as string,
-                                        )}
-                                    </span>
-                                </Badge>
-                            </>
-                        ) : (
-                            ""
-                        )}
+                        <StatusBadge look={getMonitorStatusLook(monitor)} />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-sm">
                         <FontAwesomeIcon
@@ -345,7 +215,7 @@ export default function MonitorDetailsPage() {
                         )}
                     </div>
                     {!monitor.active && monitor.pauseReason && (
-                        <p className="text-amber-600 text-sm dark:text-amber-400">
+                        <p className="text-sm text-warning-foreground">
                             {getPauseDescription(monitor.pauseReason)}
                         </p>
                     )}
@@ -356,7 +226,7 @@ export default function MonitorDetailsPage() {
                                 className={cn(
                                     "max-w-3xl text-sm",
                                     monitor.status === "degraded"
-                                        ? "text-amber-600 dark:text-amber-400"
+                                        ? "text-warning-foreground"
                                         : "text-muted-foreground",
                                 )}
                             >
@@ -371,7 +241,7 @@ export default function MonitorDetailsPage() {
                         render={<Link href={`/monitors/${id}/edit`}>Edit</Link>}
                     />
                     <Button
-                        variant={monitor.active ? "destructive" : "default"}
+                        variant={monitor.active ? "outline" : "default"}
                         size="sm"
                         onClick={() =>
                             toggleMonitor({
@@ -391,8 +261,7 @@ export default function MonitorDetailsPage() {
                 <>
                     {/* Monitor Cards */}
                     <MonitorCards
-                        status={monitor.status}
-                        lastCheck={monitor.lastCheck}
+                        monitor={monitor}
                         currentStatusDuration={currentStatusDuration}
                         incidentCount={availability?.today?.incidentCount || 0}
                     />
@@ -429,7 +298,7 @@ export default function MonitorDetailsPage() {
 
 function MonitorSkeleton() {
     return (
-        <div className="flex flex-col gap-6 p-6">
+        <div className="flex flex-col gap-6">
             <div className="flex items-center gap-4">
                 <Skeleton className="h-10 w-10" />
                 <div className="flex flex-col gap-2">

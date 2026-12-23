@@ -8,13 +8,51 @@
     --font-mono: "Maple Mono", ui-monospace, monospace;
 }
 
+.dark {
+    --background: color-mix(
+        in srgb,
+        var(--color-neutral-950) 98%,
+        var(--color-white)
+    );
+    --sidebar: var(--color-neutral-950);
+}
+
 /* Maple Mono draws `../` as a ligature; inputs show what was typed. */
 input.font-mono,
 textarea.font-mono {
     font-feature-settings: "calt" 0;
 }
 
+/* The dashboard scrolls inside its panel, so the window needs no gutter. */
+html,
+body {
+    scrollbar-gutter: auto;
+}
+
 @layer base {
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--foreground) 16%, transparent);
+    }
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(
+                    in oklab,
+                    var(--foreground) 16%,
+                    transparent
+                )
+                transparent;
+        }
+    }
     .maplibregl-popup-content {
         @apply rounded-none! bg-transparent! p-0! shadow-none!;
     }

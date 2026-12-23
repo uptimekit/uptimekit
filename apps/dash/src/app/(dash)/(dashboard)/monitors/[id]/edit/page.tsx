@@ -17,7 +17,7 @@ export default function MonitorEditPage() {
 
     if (isLoading) {
         return (
-            <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 p-8">
+            <div className="flex flex-1 flex-col gap-6">
                 <div className="flex flex-col gap-2">
                     <Skeleton className="h-8 w-48" />
                     <Skeleton className="h-4 w-96" />
@@ -35,11 +35,9 @@ export default function MonitorEditPage() {
     }
 
     return (
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 p-8">
+        <div className="flex flex-1 flex-col gap-6">
             <div className="flex flex-col gap-2">
-                <h1 className="font-bold text-2xl tracking-tight">
-                    Edit monitor
-                </h1>
+                <h1 className="font-semibold text-2xl">Edit monitor</h1>
                 <p className="text-muted-foreground text-sm">
                     Update configuration for {monitor.name}
                 </p>

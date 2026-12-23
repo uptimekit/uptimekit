@@ -6,14 +6,6 @@ import * as MapLibreGL from "maplibre-gl";
 import { createPortal } from "react-dom";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import {
-    faExpand,
-    faLocationCrosshairs,
-    faMinus,
-    faPlus,
-    faSpinner,
-    faXmark,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     createContext,
@@ -27,6 +19,14 @@ import {
     useRef,
     useState,
 } from "react";
+import {
+    faExpand,
+    faLocationCrosshairs,
+    faMinus,
+    faPlus,
+    faSpinner,
+    faXmark,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 // MapLibre looks for its worker next to its own module, which no longer exists once bundled.

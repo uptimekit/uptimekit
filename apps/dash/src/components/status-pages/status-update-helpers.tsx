@@ -1,8 +1,5 @@
-import {
-    faCircleCheck,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCircleCheck, faTriangleExclamation } from "@/components/icons";
 
 export function getStatusUpdateSeverityIcon(
     severity: string,

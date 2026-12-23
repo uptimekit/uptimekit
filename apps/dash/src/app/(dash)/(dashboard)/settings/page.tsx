@@ -1,6 +1,5 @@
 "use client";
 
-import { faCheck, faCopy } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { QRCodeSVG } from "qrcode.react";
@@ -8,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { sileo } from "sileo";
 import { z } from "zod";
+import { faCheck, faCopy } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -125,12 +125,10 @@ export default function SettingsPage() {
     }
 
     return (
-        <div className="flex flex-1 flex-col py-8 pb-20">
-            <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4">
+        <div className="contents">
+            <div className="flex flex-1 flex-col gap-6">
                 <div>
-                    <h1 className="font-bold text-2xl tracking-tight">
-                        Settings
-                    </h1>
+                    <h1 className="font-semibold text-2xl">Settings</h1>
                     <p className="text-muted-foreground">
                         Manage your account details and security.
                     </p>

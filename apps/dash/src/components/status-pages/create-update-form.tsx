@@ -1,12 +1,12 @@
 "use client";
 
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { sileo } from "sileo";
 import * as z from "zod";
+import { faXmark } from "@/components/icons";
 
 import { GroupedMonitorCombobox } from "@/components/monitors/grouped-monitor-combobox";
 import { Button } from "@/components/ui/button";
@@ -176,16 +176,8 @@ function CreateStatusUpdateFormContentSection5({
     model: CreateStatusUpdateFormModel;
 }) {
     const {
-        statusPageId,
-        open,
-        onOpenChange,
-        queryClient,
         form,
-        monitorsData,
         monitors,
-        mutate,
-        isPending,
-        onSubmit,
         watchedMonitors,
         selectedMonitors,
         handleMonitorChange,
@@ -318,21 +310,7 @@ function CreateStatusUpdateFormDialog4({
 }: {
     model: CreateStatusUpdateFormModel;
 }) {
-    const {
-        statusPageId,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        monitors,
-        mutate,
-        isPending,
-        onSubmit,
-        watchedMonitors,
-        selectedMonitors,
-        handleMonitorChange,
-    } = model;
+    const { form } = model;
     return (
         <DialogPanel className="space-y-8">
             {/* Basic Information Section */}
@@ -472,21 +450,7 @@ function CreateStatusUpdateFormDialog3({
 }: {
     model: CreateStatusUpdateFormModel;
 }) {
-    const {
-        statusPageId,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        monitors,
-        mutate,
-        isPending,
-        onSubmit,
-        watchedMonitors,
-        selectedMonitors,
-        handleMonitorChange,
-    } = model;
+    const { onOpenChange, form, isPending, onSubmit } = model;
     return (
         <form onSubmit={form.handleSubmit(onSubmit)} className="contents">
             <CreateStatusUpdateFormDialog4 model={model} />
@@ -511,21 +475,7 @@ function CreateStatusUpdateFormDialog2({
 }: {
     model: CreateStatusUpdateFormModel;
 }) {
-    const {
-        statusPageId,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        monitors,
-        mutate,
-        isPending,
-        onSubmit,
-        watchedMonitors,
-        selectedMonitors,
-        handleMonitorChange,
-    } = model;
+    const { form } = model;
     return (
         <Form {...form}>
             <CreateStatusUpdateFormDialog3 model={model} />
@@ -538,21 +488,6 @@ function CreateStatusUpdateFormDialog1({
 }: {
     model: CreateStatusUpdateFormModel;
 }) {
-    const {
-        statusPageId,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        monitors,
-        mutate,
-        isPending,
-        onSubmit,
-        watchedMonitors,
-        selectedMonitors,
-        handleMonitorChange,
-    } = model;
     return (
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[700px]">
             <DialogHeader>
@@ -567,21 +502,7 @@ function CreateStatusUpdateFormView({
 }: {
     model: CreateStatusUpdateFormModel;
 }) {
-    const {
-        statusPageId,
-        open,
-        onOpenChange,
-        queryClient,
-        form,
-        monitorsData,
-        monitors,
-        mutate,
-        isPending,
-        onSubmit,
-        watchedMonitors,
-        selectedMonitors,
-        handleMonitorChange,
-    } = model;
+    const { open, onOpenChange } = model;
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <CreateStatusUpdateFormDialog1 model={model} />

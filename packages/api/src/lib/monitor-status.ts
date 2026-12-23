@@ -286,6 +286,13 @@ function buildAggregateMonitorStatusResult(input: {
     };
 }
 
+const PROBLEM_ORDER = ["down", "degraded", "maintenance", "pending", "up"];
+
+/** For sorting: what needs attention first comes first. */
+export function compareByProblem(a: string, b: string): number {
+    return PROBLEM_ORDER.indexOf(a) - PROBLEM_ORDER.indexOf(b);
+}
+
 export function normalizeMonitorStatus(status: string): MonitorRuntimeStatus {
     switch (status.toLowerCase()) {
         case "up":

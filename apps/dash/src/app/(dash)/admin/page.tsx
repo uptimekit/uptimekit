@@ -1,9 +1,3 @@
-import {
-    faChartColumn,
-    faShieldHalved,
-    faSignal,
-    faUsers,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     getWorkerHeartbeatThreshold,
@@ -15,9 +9,12 @@ import { monitor } from "@uptimekit/db/schema/monitors";
 import { worker } from "@uptimekit/db/schema/workers";
 import { formatDistanceToNow } from "date-fns";
 import { and, count, eq, isNull, lt, or } from "drizzle-orm";
+import Link from "next/link";
 import WorkersMap from "@/components/admin/lazy-workers-map";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Frame, FrameHeader, FramePanel } from "@/components/ui/frame";
+import { ListHeader } from "@/components/ui/list-header";
+import { Stats } from "@/components/ui/stats";
 import { getRegionInfo, isFontAwesomeRegionFlag } from "@/lib/regions";
 
 // Disable prerendering - this page needs database access at runtime
@@ -75,7 +72,6 @@ function formatHeartbeat(lastHeartbeat: Date | null) {
 function getWorkerStatus(active: boolean, lastHeartbeat: Date | null) {
     if (!active) {
         return {
-            dotClassName: "bg-muted-foreground",
             label: "Disabled",
             variant: "secondary" as const,
         };
@@ -83,7 +79,6 @@ function getWorkerStatus(active: boolean, lastHeartbeat: Date | null) {
 
     if (isWorkerHeartbeatFresh(lastHeartbeat)) {
         return {
-            dotClassName: "bg-green-500",
             label: "Online",
             variant: "success" as const,
         };
@@ -92,7 +87,7 @@ function getWorkerStatus(active: boolean, lastHeartbeat: Date | null) {
     return {
         dotClassName: "bg-amber-500",
         label: "Offline",
-        variant: "warning" as const,
+        variant: "error" as const,
     };
 }
 
@@ -113,11 +108,6 @@ export default async function AdminPage() {
         : hasUnreachableWorkers
           ? "Degraded"
           : "Operational";
-    const systemHealthClassName = !hasWorkers
-        ? "text-muted-foreground"
-        : hasUnreachableWorkers
-          ? "text-amber-500"
-          : "text-green-500";
     const systemHealthDescription = !hasWorkers
         ? "No workers registered yet"
         : hasUnreachableWorkers
@@ -125,192 +115,89 @@ export default async function AdminPage() {
           : "All workers reachable";
 
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-            <div>
-                <h1 className="font-bold text-2xl tracking-tight">
-                    Administration
-                </h1>
-                <p className="text-muted-foreground text-sm">
-                    Instance overview and worker health.
-                </p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="font-medium text-sm">
-                            Total Users
-                        </CardTitle>
-                        <FontAwesomeIcon
-                            icon={faUsers}
-                            className="h-4 w-4 text-muted-foreground"
-                        />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-bold text-2xl">{stats.users}</div>
-                        <p className="text-muted-foreground text-xs">
-                            Registered users on platform
-                        </p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="font-medium text-sm">
-                            Total Organizations
-                        </CardTitle>
-                        <FontAwesomeIcon
-                            icon={faShieldHalved}
-                            className="h-4 w-4 text-muted-foreground"
-                        />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-bold text-2xl">{stats.orgs}</div>
-                        <p className="text-muted-foreground text-xs">
-                            Active workspaces
-                        </p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="font-medium text-sm">
-                            Active Monitors
-                        </CardTitle>
-                        <FontAwesomeIcon
-                            icon={faSignal}
-                            className="h-4 w-4 text-muted-foreground"
-                        />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-bold text-2xl">
-                            {stats.monitors}
-                        </div>
-                        <p className="text-muted-foreground text-xs">
-                            Total monitors tracking
-                        </p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="font-medium text-sm">
-                            System Health
-                        </CardTitle>
-                        <FontAwesomeIcon
-                            icon={faChartColumn}
-                            className="h-4 w-4 text-muted-foreground"
-                        />
-                    </CardHeader>
-                    <CardContent>
-                        <div
-                            className={`font-bold text-2xl ${systemHealthClassName}`}
-                        >
-                            {systemHealthLabel}
-                        </div>
-                        <p className="text-muted-foreground text-xs">
-                            {systemHealthDescription}
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
+        <div className="space-y-5">
+            <ListHeader title="Admin" />
+            <Stats
+                stats={[
+                    {
+                        label: "Health",
+                        value: systemHealthLabel,
+                        note: systemHealthDescription,
+                    },
+                    { label: "Users", value: stats.users },
+                    { label: "Organizations", value: stats.orgs },
+                    { label: "Active monitors", value: stats.monitors },
+                ]}
+            />
 
-            <div className="grid gap-4 lg:grid-cols-12">
-                <Card className="lg:col-span-8">
-                    <CardHeader>
-                        <CardTitle>Workers Overview</CardTitle>
-                    </CardHeader>
-                    <CardContent className="border-t p-0">
-                        <div className="flex h-[calc(100svh-25rem)] w-full items-center justify-center text-muted-foreground">
-                            <WorkersMap />
-                        </div>
-                    </CardContent>
-                </Card>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+                <Frame>
+                    <FrameHeader>Where workers run</FrameHeader>
+                    <FramePanel className="h-112 overflow-hidden p-0 text-muted-foreground">
+                        <WorkersMap />
+                    </FramePanel>
+                </Frame>
 
-                <Card className="lg:col-span-4">
-                    <CardHeader className="border-b">
-                        <div className="flex items-center justify-between gap-3">
-                            <CardTitle>Workers</CardTitle>
-                            <Badge
-                                variant={
-                                    hasUnreachableWorkers
-                                        ? "warning"
-                                        : "success"
-                                }
-                                className="font-sans"
-                            >
-                                {onlineWorkerCount} online
-                            </Badge>
-                        </div>
-                    </CardHeader>
-
-                    <CardContent className="p-0">
+                <Frame className="self-start">
+                    <FrameHeader>
+                        Workers
+                        <span className="ml-auto font-normal text-muted-foreground text-xs">
+                            {onlineWorkerCount} of {workers.length} online
+                        </span>
+                    </FrameHeader>
+                    <FramePanel className="p-0">
                         {workers.length === 0 ? (
-                            <div className="px-6 py-10 text-center text-muted-foreground text-sm">
-                                No workers registered yet.
-                            </div>
+                            <p className="p-4 text-muted-foreground text-sm">
+                                No workers yet.
+                            </p>
                         ) : (
-                            <div>
+                            <ul>
                                 {workerRows.map((worker) => {
-                                    const regionInfo = getRegionInfo(
+                                    const { label, Flag } = getRegionInfo(
                                         worker.location,
                                     );
-                                    const Flag = regionInfo.Flag;
-
                                     return (
-                                        <div
+                                        <li
                                             key={worker.id}
-                                            className="border-b px-6 py-4 transition-colors hover:bg-muted/40"
+                                            className="flex items-center gap-3 not-last:border-b p-3"
                                         >
-                                            <div className="flex items-start justify-between gap-3">
-                                                <div className="min-w-0">
-                                                    <div className="truncate font-medium text-sm">
-                                                        {worker.name}
-                                                    </div>
-                                                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
-                                                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                                                            {isFontAwesomeRegionFlag(
-                                                                Flag,
-                                                            ) ? (
-                                                                <FontAwesomeIcon
-                                                                    aria-label={`${regionInfo.label} flag`}
-                                                                    icon={Flag}
-                                                                    className="size-5 shrink-0 rounded-sm shadow-sm"
-                                                                />
-                                                            ) : (
-                                                                <Flag
-                                                                    aria-label={`${regionInfo.label} flag`}
-                                                                    className="size-5 shrink-0 rounded-sm shadow-sm"
-                                                                />
-                                                            )}
-                                                            <span className="truncate">
-                                                                {
-                                                                    regionInfo.label
-                                                                }
-                                                            </span>
-                                                        </span>
-                                                        <span>
-                                                            {formatHeartbeat(
-                                                                worker.lastHeartbeat,
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <Badge
-                                                    variant={
-                                                        worker.status.variant
-                                                    }
-                                                    className="font-sans"
-                                                >
-                                                    <span
-                                                        className={`size-1.5 rounded-full ${worker.status.dotClassName}`}
-                                                    />
-                                                    {worker.status.label}
-                                                </Badge>
-                                            </div>
-                                        </div>
+                                            {isFontAwesomeRegionFlag(Flag) ? (
+                                                <FontAwesomeIcon
+                                                    icon={Flag}
+                                                    className="size-4 shrink-0"
+                                                />
+                                            ) : (
+                                                <Flag
+                                                    aria-hidden="true"
+                                                    className="size-4 shrink-0 rounded-sm"
+                                                />
+                                            )}
+                                            <Link
+                                                href={`/admin/workers/${worker.id}`}
+                                                className="min-w-0 flex-1 text-sm"
+                                            >
+                                                <span className="block truncate font-medium">
+                                                    {worker.name}
+                                                </span>
+                                                <span className="mt-0.5 block truncate text-muted-foreground text-xs">
+                                                    {label},{" "}
+                                                    {formatHeartbeat(
+                                                        worker.lastHeartbeat,
+                                                    )}
+                                                </span>
+                                            </Link>
+                                            <Badge
+                                                variant={worker.status.variant}
+                                            >
+                                                {worker.status.label}
+                                            </Badge>
+                                        </li>
                                     );
                                 })}
-                            </div>
+                            </ul>
                         )}
-                    </CardContent>
-                </Card>
+                    </FramePanel>
+                </Frame>
             </div>
         </div>
     );

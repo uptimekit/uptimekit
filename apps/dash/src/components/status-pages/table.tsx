@@ -1,24 +1,25 @@
 "use client";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
-    faArrowRight,
-    faChartColumn,
     faCheck,
-    faChevronDown,
     faEllipsis,
     faFilter,
+    faGaugeHigh,
     faGlobe,
     faLock,
     faMagnifyingGlass,
     faPlus,
     faSpinner,
     faUpRightFromSquare,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+} from "@/components/icons";
 import { useStatusPageDomain } from "@/components/providers/status-page-domain-provider";
+import { EmptyList, StatusWell } from "@/components/status";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -28,16 +29,26 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Frame, FrameHeader } from "@/components/ui/frame";
+import { ListHeader } from "@/components/ui/list-header";
+import {
+    onRowClick,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TablePlaceholder,
+    TableRow,
+} from "@/components/ui/table";
 import { getStatusPageUrl } from "@/lib/status-page-url";
 import { client, orpc } from "@/utils/orpc";
 import { DataPagination } from "../ui/data-pagination";
@@ -67,66 +78,52 @@ function StatusPageRow({
     const statusPageDomain = useStatusPageDomain();
     const statusPageUrl = getStatusPageUrl(page, statusPageDomain);
     return (
-        <TableRow
-            className="group h-[72px] cursor-pointer hover:bg-muted/40"
-            onClick={onOpen}
-        >
-            <TableCell className="pl-6">
-                <div className="grid gap-1">
-                    <span className="flex items-center gap-2 font-semibold leading-none transition-colors group-hover:text-primary">
-                        {page.name}
-                        {!page.public && (
+        <TableRow className="cursor-pointer" onClick={onRowClick(onOpen)}>
+            <TableCell className="w-full max-w-0">
+                <div className="flex items-center gap-3">
+                    <StatusWell icon={faGaugeHigh} />
+                    <div className="min-w-0 leading-5">
+                        <Link
+                            href={`/status-pages/${page.id}/settings` as Route}
+                            className="block truncate font-medium"
+                        >
+                            {page.name}
+                        </Link>
+                        <a
+                            href={statusPageUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block w-fit max-w-full truncate text-muted-foreground text-xs hover:text-foreground"
+                        >
+                            {statusPageUrl.replace(/^https?:\/\//, "")}{" "}
                             <FontAwesomeIcon
-                                icon={faLock}
-                                className="h-3 w-3 text-muted-foreground"
+                                icon={faUpRightFromSquare}
+                                className="inline size-3 align-[-0.125em]"
                             />
-                        )}
-                    </span>
-                    <a
-                        href={statusPageUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                        className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs hover:text-primary"
-                    >
-                        {statusPageUrl}
-                        <FontAwesomeIcon
-                            icon={faUpRightFromSquare}
-                            className="h-3 w-3 opacity-50"
-                        />
-                    </a>
-                </div>
-            </TableCell>
-            <TableCell className="w-auto pr-1 md:w-[200px]">
-                <div className="flex items-center gap-2 text-muted-foreground text-sm md:gap-4">
-                    <div className="flex items-center gap-1.5" title="Monitors">
-                        <FontAwesomeIcon
-                            icon={faGlobe}
-                            className="h-4 w-4 opacity-70"
-                        />
-                        <span>{page.monitorsCount}</span>
-                    </div>
-                    <div
-                        className="flex items-center gap-1.5"
-                        title="Subscribers"
-                    >
-                        <FontAwesomeIcon
-                            icon={faChartColumn}
-                            className="h-4 w-4 opacity-70"
-                        />
-                        <span>{page.subscribers}</span>
+                        </a>
                     </div>
                 </div>
             </TableCell>
-            <TableCell className="w-[50px] pr-4">
+            <TableCell>
+                <Badge variant="secondary">
+                    <FontAwesomeIcon icon={page.public ? faGlobe : faLock} />
+                    {page.public ? "Public" : "Private"}
+                </Badge>
+            </TableCell>
+            <TableCell className="text-right tabular-nums max-md:hidden">
+                {page.monitorsCount}
+            </TableCell>
+            <TableCell className="text-right tabular-nums max-md:hidden">
+                {page.subscribers}
+            </TableCell>
+            <TableCell className="w-px">
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         render={
                             <Button
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                                onClick={(event) => event.stopPropagation()}
+                                size="icon-sm"
+                                className="text-muted-foreground"
                             />
                         }
                     >
@@ -134,7 +131,7 @@ function StatusPageRow({
                             icon={faEllipsis}
                             className="h-4 w-4"
                         />
-                        <span className="sr-only">Open menu</span>
+                        <span className="sr-only">Actions for {page.name}</span>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <MenuGroup>
@@ -148,16 +145,12 @@ function StatusPageRow({
                                         rel="noreferrer"
                                     />
                                 }
-                                onClick={(event) => event.stopPropagation()}
                             >
                                 View page
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                className="text-red-500 focus:text-red-600"
-                                onClick={(event) => {
-                                    event.stopPropagation();
-                                    onDelete();
-                                }}
+                                variant="destructive"
+                                onClick={onDelete}
                             >
                                 Delete
                             </DropdownMenuItem>
@@ -171,160 +164,87 @@ function StatusPageRow({
 
 function StatusPagesToolbar({
     search,
-    searchOpen,
     publicFilter,
     activeFilterCount,
     onSearchChange,
-    onSearchOpenChange,
     onPublicFilterChange,
     onClearFilters,
     onCreate,
 }: {
     search: string;
-    searchOpen: boolean;
     publicFilter: boolean | undefined;
     activeFilterCount: number;
     onSearchChange: (value: string) => void;
-    onSearchOpenChange: (open: boolean) => void;
     onPublicFilterChange: (value: boolean | undefined) => void;
     onClearFilters: () => void;
     onCreate: () => void;
 }) {
     return (
-        <>
-            <Dialog open={searchOpen} onOpenChange={onSearchOpenChange}>
-                <DialogContent className="flex items-center justify-center border-none bg-transparent p-0 shadow-none sm:max-w-[425px]">
-                    <DialogTitle className="sr-only">Search</DialogTitle>
-                    <div className="relative w-full">
-                        <Input
-                            autoFocus
-                            placeholder="Search status pages..."
-                            className="h-12 rounded-full border-muted bg-background pr-12 pl-6 shadow-lg"
-                            value={search}
-                            onChange={(event) =>
-                                onSearchChange(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                                if (event.key === "Enter")
-                                    onSearchOpenChange(false);
-                            }}
-                        />
+        <ListHeader
+            title="Status pages"
+            search={search}
+            onSearchChange={onSearchChange}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={
                         <Button
+                            variant="outline"
                             size="icon"
-                            className="absolute top-1 right-1 h-10 w-10 rounded-full"
-                            onClick={() => onSearchOpenChange(false)}
-                        >
-                            <FontAwesomeIcon
-                                icon={faArrowRight}
-                                className="h-4 w-4"
-                            />
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
-            <div className="flex items-center justify-between gap-4">
-                <h1 className="font-bold text-2xl tracking-tight">
-                    Status Pages
-                </h1>
-                <div className="flex items-center gap-2">
-                    <div className="relative hidden w-64 md:block">
-                        <FontAwesomeIcon
-                            icon={faMagnifyingGlass}
-                            className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground"
+                            className="relative"
                         />
-                        <Input
-                            placeholder="Search status pages..."
-                            className="pl-8"
-                            value={search}
-                            onChange={(event) =>
-                                onSearchChange(event.target.value)
-                            }
-                        />
-                    </div>
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        className="relative md:hidden"
-                        onClick={() => onSearchOpenChange(true)}
-                    >
-                        <FontAwesomeIcon
-                            icon={faMagnifyingGlass}
-                            className="h-4 w-4"
-                        />
-                        {search && (
-                            <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-primary" />
-                        )}
-                    </Button>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            render={
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    className="relative"
-                                />
-                            }
-                        >
-                            <FontAwesomeIcon
-                                icon={faFilter}
-                                className="h-4 w-4"
-                            />
-                            {activeFilterCount > 0 && (
-                                <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary text-[8px] text-primary-foreground">
-                                    {activeFilterCount}
-                                </span>
-                            )}
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56 p-2">
-                            <div className="mb-2 px-2 font-semibold text-muted-foreground text-xs uppercase">
-                                Visibility
-                            </div>
-                            {(
-                                [
-                                    ["All", undefined],
-                                    ["Public", true],
-                                    ["Private", false],
-                                ] as const
-                            ).map(([label, value]) => (
-                                <DropdownMenuItem
-                                    key={label}
-                                    onClick={() => onPublicFilterChange(value)}
-                                    className="flex justify-between"
-                                >
-                                    {label}
-                                    {publicFilter === value && (
-                                        <FontAwesomeIcon
-                                            icon={faCheck}
-                                            className="h-4 w-4"
-                                        />
-                                    )}
-                                </DropdownMenuItem>
-                            ))}
-                            {publicFilter !== undefined && (
-                                <>
-                                    <div className="my-2 h-px bg-muted" />
-                                    <DropdownMenuItem
-                                        onClick={onClearFilters}
-                                        className="justify-center text-red-500 hover:text-red-600"
-                                    >
-                                        Clear filters
-                                    </DropdownMenuItem>
-                                </>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                    <Button
-                        className="w-9 gap-2 border-none bg-white p-0 text-black shadow-md shadow-white/10 hover:bg-gray-100 md:w-auto md:px-4"
-                        onClick={onCreate}
-                    >
-                        <FontAwesomeIcon icon={faPlus} className="h-4 w-4" />
-                        <span className="hidden md:inline">
-                            Create status page
+                    }
+                >
+                    <FontAwesomeIcon icon={faFilter} className="h-4 w-4" />
+                    {activeFilterCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary text-[8px] text-primary-foreground">
+                            {activeFilterCount}
                         </span>
-                    </Button>
-                </div>
-            </div>
-        </>
+                    )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 p-2">
+                    <div className="mb-2 px-2 font-semibold text-muted-foreground text-xs uppercase">
+                        Visibility
+                    </div>
+                    {(
+                        [
+                            ["All", undefined],
+                            ["Public", true],
+                            ["Private", false],
+                        ] as const
+                    ).map(([label, value]) => (
+                        <DropdownMenuItem
+                            key={label}
+                            onClick={() => onPublicFilterChange(value)}
+                            className="flex justify-between"
+                        >
+                            {label}
+                            {publicFilter === value && (
+                                <FontAwesomeIcon
+                                    icon={faCheck}
+                                    className="h-4 w-4"
+                                />
+                            )}
+                        </DropdownMenuItem>
+                    ))}
+                    {publicFilter !== undefined && (
+                        <>
+                            <div className="my-2 h-px bg-muted" />
+                            <DropdownMenuItem
+                                onClick={onClearFilters}
+                                className="justify-center text-red-500 hover:text-red-600"
+                            >
+                                Clear filters
+                            </DropdownMenuItem>
+                        </>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Button onClick={onCreate}>
+                <FontAwesomeIcon icon={faPlus} />
+                Create page
+            </Button>
+        </ListHeader>
     );
 }
 
@@ -332,7 +252,6 @@ export function StatusPagesTable() {
     const router = useRouter();
     const queryClient = useQueryClient();
     const [createOpen, setCreateOpen] = useState(false);
-    const [searchOpen, setSearchOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [pageToDelete, setPageToDelete] = useState<{
         id: string;
@@ -354,7 +273,7 @@ export function StatusPagesTable() {
         return () => clearTimeout(timer);
     }, [search]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.statusPages.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -364,6 +283,7 @@ export function StatusPagesTable() {
             },
         }),
     );
+    const { data, isLoading } = listQuery;
 
     const statusPages = data?.items;
     const total = data?.total || 0;
@@ -411,18 +331,16 @@ export function StatusPagesTable() {
     ).length;
 
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
+        <div className="space-y-5">
             <CreateStatusPageForm
                 open={createOpen}
                 onOpenChange={setCreateOpen}
             />
             <StatusPagesToolbar
                 search={search}
-                searchOpen={searchOpen}
                 publicFilter={publicFilter}
                 activeFilterCount={activeFilterCount}
                 onSearchChange={setSearch}
-                onSearchOpenChange={setSearchOpen}
                 onPublicFilterChange={(value) => {
                     setPublicFilter(value);
                     setPage(1);
@@ -431,62 +349,51 @@ export function StatusPagesTable() {
                 onCreate={() => setCreateOpen(true)}
             />
 
-            <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                    <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" />
-                    Status Pages
-                </div>
-                <Table>
+            <Frame>
+                <FrameHeader>
+                    {total === 1 ? "1 status page" : `${total} status pages`}
+                </FrameHeader>
+                <Table variant="card">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Status page</TableHead>
+                            <TableHead>Visibility</TableHead>
+                            <TableHead className="text-right max-md:hidden">
+                                Monitors
+                            </TableHead>
+                            <TableHead className="text-right max-md:hidden">
+                                Subscribers
+                            </TableHead>
+                            <TableHead>
+                                <span className="sr-only">Actions</span>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
                     <TableBody>
-                        {isLoading ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={3}
-                                    className="py-8 text-center"
-                                >
-                                    <FontAwesomeIcon
-                                        icon={faSpinner}
-                                        className="mx-auto h-6 w-6 animate-spin text-muted-foreground"
+                        {isLoading ||
+                        !statusPages ||
+                        statusPages.length === 0 ? (
+                            <TablePlaceholder colSpan={5} query={listQuery}>
+                                {search || publicFilter !== undefined ? (
+                                    <EmptyList
+                                        icon={faMagnifyingGlass}
+                                        title="No status pages found"
+                                        description="Try another search or fewer filters."
                                     />
-                                </TableCell>
-                            </TableRow>
-                        ) : !statusPages || statusPages.length === 0 ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={3}
-                                    className="h-24 text-center"
-                                >
-                                    <div className="flex flex-col items-center justify-center gap-2 py-6">
-                                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                                            <FontAwesomeIcon
-                                                icon={faGlobe}
-                                                className="h-6 w-6 text-muted-foreground"
-                                            />
-                                        </div>
-                                        <p className="font-medium text-lg">
-                                            No status pages found
-                                        </p>
-                                        <p className="text-muted-foreground text-sm">
-                                            {search ||
-                                            publicFilter !== undefined
-                                                ? "Try adjusting your filters"
-                                                : "Get started by creating your first status page."}
-                                        </p>
-                                        {!search &&
-                                            publicFilter === undefined && (
-                                                <div className="mt-2">
-                                                    <Button
-                                                        onClick={() =>
-                                                            setCreateOpen(true)
-                                                        }
-                                                    >
-                                                        Create status page
-                                                    </Button>
-                                                </div>
-                                            )}
-                                    </div>
-                                </TableCell>
-                            </TableRow>
+                                ) : (
+                                    <EmptyList
+                                        icon={faGaugeHigh}
+                                        title="No status pages yet"
+                                        description="Show your customers what is working."
+                                    >
+                                        <Button
+                                            onClick={() => setCreateOpen(true)}
+                                        >
+                                            Create status page
+                                        </Button>
+                                    </EmptyList>
+                                )}
+                            </TablePlaceholder>
                         ) : (
                             statusPages.map(
                                 (statusPage: StatusPageListItem) => (
@@ -513,7 +420,7 @@ export function StatusPagesTable() {
                     totalPages={totalPages}
                     setPage={setPage}
                 />
-            </div>
+            </Frame>
 
             <AlertDialog
                 open={deleteDialogOpen}
@@ -543,7 +450,7 @@ export function StatusPagesTable() {
                                 handleDeleteConfirm();
                             }}
                             disabled={deleteMutation.isPending}
-                            className="bg-red-500 hover:bg-red-600"
+                            variant="destructive"
                         >
                             {deleteMutation.isPending ? (
                                 <>

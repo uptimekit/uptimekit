@@ -2,9 +2,9 @@
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { faChevronRight, faEllipsis } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
+import { faChevronRight, faEllipsis } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export function Breadcrumb({

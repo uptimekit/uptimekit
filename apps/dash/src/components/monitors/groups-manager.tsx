@@ -1,16 +1,16 @@
 "use client";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { sileo } from "sileo";
 import {
     faEllipsis,
     faFolder,
     faPencil,
     faPlus,
     faTrash,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
-import { sileo } from "sileo";
+} from "@/components/icons";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -231,7 +231,6 @@ type GroupsManagerModel = ReturnType<typeof useGroupsManagerModel>;
 
 function GroupsManagerDialog1({ model }: { model: GroupsManagerModel }) {
     const {
-        autoCreate,
         readOnly,
         createOpen,
         setCreateOpen,
@@ -239,31 +238,9 @@ function GroupsManagerDialog1({ model }: { model: GroupsManagerModel }) {
         setCreateName,
         createParentId,
         setCreateParentId,
-        editOpen,
-        setEditOpen,
-        editingGroup,
-        setEditingGroup,
-        editName,
-        setEditName,
-        editParentId,
-        setEditParentId,
-        deleteOpen,
-        setDeleteOpen,
-        deletingGroupRef,
-        queryClient,
-        groups,
         groupPaths,
-        createGroup,
         isCreating,
-        updateGroup,
-        isUpdating,
-        deleteGroup,
-        isDeleting,
         submitCreate,
-        submitEdit,
-        openEdit,
-        openDelete,
-        invalidParentIds,
         parentLabel,
     } = model;
     return (
@@ -384,18 +361,9 @@ function GroupsManagerDialog1({ model }: { model: GroupsManagerModel }) {
 }
 function GroupsManagerView({ model }: { model: GroupsManagerModel }) {
     const {
-        autoCreate,
         readOnly,
-        createOpen,
-        setCreateOpen,
-        createName,
-        setCreateName,
-        createParentId,
-        setCreateParentId,
         editOpen,
         setEditOpen,
-        editingGroup,
-        setEditingGroup,
         editName,
         setEditName,
         editParentId,
@@ -403,16 +371,10 @@ function GroupsManagerView({ model }: { model: GroupsManagerModel }) {
         deleteOpen,
         setDeleteOpen,
         deletingGroupRef,
-        queryClient,
-        groups,
         groupPaths,
-        createGroup,
-        isCreating,
-        updateGroup,
         isUpdating,
         deleteGroup,
         isDeleting,
-        submitCreate,
         submitEdit,
         openEdit,
         openDelete,

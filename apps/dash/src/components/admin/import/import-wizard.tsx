@@ -1,7 +1,5 @@
 "use client";
 
-import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
@@ -17,6 +15,7 @@ import {
     DialogPanel,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { Frame, FrameHeader, FramePanel } from "@/components/ui/frame";
 import { Label } from "@/components/ui/label";
 import {
     Select,
@@ -233,12 +232,10 @@ function ImportPageShell({
     children: React.ReactNode;
 }) {
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-4">
+        <div className="space-y-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <h1 className="font-bold text-2xl tracking-tight">
-                        Import monitors
-                    </h1>
+                    <h1 className="font-semibold text-2xl">Import monitors</h1>
                     <p className="text-muted-foreground text-sm">
                         Import monitors from another monitoring tool into an
                         organization.
@@ -263,13 +260,10 @@ function ImportPanel({
     children: React.ReactNode;
 }) {
     return (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="flex min-h-12 items-center gap-2 border-b bg-muted/20 px-4 py-3 font-medium text-muted-foreground text-sm">
-                <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" />
-                {title}
-            </div>
-            {children}
-        </div>
+        <Frame>
+            <FrameHeader>{title}</FrameHeader>
+            <FramePanel className="overflow-hidden p-0">{children}</FramePanel>
+        </Frame>
     );
 }
 

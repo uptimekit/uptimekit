@@ -8,11 +8,12 @@ import {
 } from "@uptimekit/db/schema/incidents";
 import { monitor } from "@uptimekit/db/schema/monitors";
 import { statusPage } from "@uptimekit/db/schema/status-pages";
-import { and, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, writeProcedure } from "../index";
 import { getAuditUserId } from "../lib/audit-user";
 import { publishAppEvent } from "../lib/events";
+import { getClosingTime } from "../lib/maintenance-status";
 import { processPendingNotifications } from "../pkg/notifications";
 
 const incidentTimestampSchema = z.coerce.date();
@@ -303,6 +304,7 @@ export const incidentsRouter = {
                 status: z.enum(["open", "resolved", "all"]).default("all"),
                 q: z.string().optional(),
                 severity: incidentSeveritySchema.optional(),
+                excludeMaintenance: z.boolean().optional(),
                 type: z.enum(["manual", "automatic"]).optional(),
                 monitorId: z.string().optional(),
                 statusPageId: z.string().optional(),
@@ -330,6 +332,10 @@ export const incidentsRouter = {
 
             if (input.severity) {
                 filters.push(eq(incident.severity, input.severity));
+            }
+
+            if (input.excludeMaintenance) {
+                filters.push(ne(incident.severity, "maintenance"));
             }
 
             if (input.type) {
@@ -866,12 +872,14 @@ export const incidentsRouter = {
                 return { success: true, message: "Already resolved" };
             }
 
+            const endedAt = getClosingTime(existing, now);
+
             await db.transaction(async (tx) => {
                 await tx
                     .update(incident)
                     .set({
                         status: "resolved",
-                        endedAt: now,
+                        endedAt,
                         resolvedAt: now,
                         updatedAt: now,
                     })
@@ -895,7 +903,7 @@ export const incidentsRouter = {
                         description: existing.description,
                         severity: existing.severity as any,
                         startedAt: existing.startedAt.toISOString(),
-                        resolvedAt: now.toISOString(),
+                        resolvedAt: endedAt.toISOString(),
                     },
                     { tx },
                 );

@@ -1,4 +1,5 @@
 import { intervalToDuration } from "date-fns";
+import { Frame, FrameHeader, FramePanel } from "@/components/ui/frame";
 import {
     Table,
     TableBody,
@@ -48,40 +49,15 @@ function formatMs(ms: number) {
     return parts.join(" ") || "0s";
 }
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
 export function AvailabilityTable({ data, isLoading }: AvailabilityTableProps) {
-    if (isLoading) {
+    if (isLoading || !data) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="font-normal text-base">
-                        Availability & Incidents
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="py-8 text-center text-muted-foreground text-sm">
-                        Loading statistics...
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    if (!data) {
-        return (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="font-normal text-base">
-                        Availability & Incidents
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="py-8 text-center text-muted-foreground text-sm">
-                        No statistics available
-                    </div>
-                </CardContent>
-            </Card>
+            <Frame>
+                <FrameHeader>Availability</FrameHeader>
+                <FramePanel className="py-10 text-center text-muted-foreground text-sm">
+                    {isLoading ? "Loading..." : "No statistics yet."}
+                </FramePanel>
+            </Frame>
         );
     }
 
@@ -94,53 +70,36 @@ export function AvailabilityTable({ data, isLoading }: AvailabilityTableProps) {
     ];
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-normal text-base">
-                    Availability & Incidents
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-                <Table>
-                    <TableHeader>
-                        <TableRow className="hover:bg-transparent">
-                            <TableHead className="w-[200px] pl-6">
-                                Date
-                            </TableHead>
-                            <TableHead>Uptime</TableHead>
-                            <TableHead>Downtime</TableHead>
-                            <TableHead>Incidents</TableHead>
-                            <TableHead>Longest incident</TableHead>
-                            <TableHead>Avg. incident</TableHead>
+        <Frame>
+            <FrameHeader>Availability</FrameHeader>
+            <Table variant="card">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Uptime</TableHead>
+                        <TableHead>Downtime</TableHead>
+                        <TableHead>Incidents</TableHead>
+                        <TableHead>Longest incident</TableHead>
+                        <TableHead>Avg. incident</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {rows.map((row) => (
+                        <TableRow key={row.label}>
+                            <TableCell className="font-medium">
+                                {row.label}
+                            </TableCell>
+                            <TableCell>
+                                {row.uptimePercent.toFixed(2)}%
+                            </TableCell>
+                            <TableCell>{formatMs(row.downtimeMs)}</TableCell>
+                            <TableCell>{row.incidentCount}</TableCell>
+                            <TableCell>{formatMs(row.maxIncidentMs)}</TableCell>
+                            <TableCell>{formatMs(row.avgIncidentMs)}</TableCell>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {rows.map((row) => (
-                            <TableRow
-                                key={row.label}
-                                className="hover:bg-muted/50"
-                            >
-                                <TableCell className="pl-6 font-medium">
-                                    {row.label}
-                                </TableCell>
-                                <TableCell>
-                                    {row.uptimePercent.toFixed(2)}%
-                                </TableCell>
-                                <TableCell>
-                                    {formatMs(row.downtimeMs)}
-                                </TableCell>
-                                <TableCell>{row.incidentCount}</TableCell>
-                                <TableCell>
-                                    {formatMs(row.maxIncidentMs)}
-                                </TableCell>
-                                <TableCell>
-                                    {formatMs(row.avgIncidentMs)}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </CardContent>
-        </Card>
+                    ))}
+                </TableBody>
+            </Table>
+        </Frame>
     );
 }

@@ -1,13 +1,9 @@
 "use client";
 
-import {
-    faChevronLeft,
-    faChevronRight,
-    faUpDown,
-} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type * as React from "react";
 import { DayPicker } from "react-day-picker";
+import { faChevronLeft, faChevronRight, faUpDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const buttonClassNames =
