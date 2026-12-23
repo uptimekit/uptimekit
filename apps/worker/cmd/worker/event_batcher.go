@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,42 +12,47 @@ import (
 
 const (
 	eventBatchMaxSize       = 25
-	eventBatchQueueCapacity = eventBatchMaxSize * 4
 	eventBatchFlushInterval = 250 * time.Millisecond
 	eventBatchPushAttempts  = 3
 	eventBatchRetryDelay    = time.Second
+	// A backlog is sent in larger requests. The dashboard accepts 1000 events
+	// and 2 MB per request.
+	eventBacklogBatchFactor = 10
+	// The dashboard keeps no more of an error than this.
+	eventMaxErrorBytes = 2000
+	// Bounds memory and disk while the dashboard is unreachable.
+	eventBacklogMaxResults = 100_000
 )
 
 type eventPusher interface {
 	PushEvents([]monitor.Result) error
 }
 
-type pendingEnqueue struct {
-	result monitor.Result
-	turn   chan struct{}
-}
-
+// eventBatcher delivers results in order. Every accepted result is in pending
+// and, for restarts, in the spool file. Delivery never holds up a check.
 type eventBatcher struct {
 	pusher        eventPusher
-	results       chan monitor.Result
 	maxBatchSize  int
 	flushInterval time.Duration
 	pushAttempts  int
 	retryDelay    time.Duration
-	spool         *eventSpool
-	stop          chan struct{}
 
-	closeMu      sync.RWMutex
-	enqueueMu    sync.Mutex
-	enqueueQueue []*pendingEnqueue
-	retryMu      sync.Mutex
-	retryBlocked bool
-	retryReady   chan struct{}
-	ready        chan struct{}
-	stopOnce     sync.Once
-	closed       bool
-	shutdownErr  error
-	wg           sync.WaitGroup
+	mu         sync.Mutex
+	spool      *eventSpool
+	pending    []monitor.Result
+	maxPending int
+	// removed counts every result taken off the front of pending.
+	removed int
+	// spooled counts the lines in the spool file, delivered ones included.
+	spooled int
+	// spoolDirty means the file does not match pending and must be rewritten.
+	spoolDirty bool
+
+	wake        chan struct{}
+	stop        chan struct{}
+	stopOnce    sync.Once
+	shutdownErr error
+	wg          sync.WaitGroup
 }
 
 func newEventBatcher(pusher eventPusher) *eventBatcher {
@@ -56,38 +62,6 @@ func newEventBatcher(pusher eventPusher) *eventBatcher {
 		eventBatchFlushInterval,
 		eventBatchPushAttempts,
 		eventBatchRetryDelay,
-		defaultEventSpoolPath(),
-	)
-}
-
-func newEventBatcherWithConfig(
-	pusher eventPusher,
-	maxBatchSize int,
-	flushInterval time.Duration,
-) *eventBatcher {
-	return newEventBatcherWithSpool(
-		pusher,
-		maxBatchSize,
-		flushInterval,
-		eventBatchPushAttempts,
-		eventBatchRetryDelay,
-		defaultEventSpoolPath(),
-	)
-}
-
-func newEventBatcherWithOptions(
-	pusher eventPusher,
-	maxBatchSize int,
-	flushInterval time.Duration,
-	pushAttempts int,
-	retryDelay time.Duration,
-) *eventBatcher {
-	return newEventBatcherWithSpool(
-		pusher,
-		maxBatchSize,
-		flushInterval,
-		pushAttempts,
-		retryDelay,
 		defaultEventSpoolPath(),
 	)
 }
@@ -102,154 +76,112 @@ func newEventBatcherWithSpool(
 ) *eventBatcher {
 	batcher := &eventBatcher{
 		pusher:        pusher,
-		results:       make(chan monitor.Result, eventBatchQueueCapacity),
 		maxBatchSize:  maxBatchSize,
 		flushInterval: flushInterval,
 		pushAttempts:  pushAttempts,
 		retryDelay:    retryDelay,
 		spool:         newEventSpool(spoolPath),
+		maxPending:    eventBacklogMaxResults,
+		wake:          make(chan struct{}, 1),
 		stop:          make(chan struct{}),
-		retryBlocked:  true,
-		retryReady:    make(chan struct{}),
-		ready:         make(chan struct{}),
 	}
+	batcher.loadSpool()
 	batcher.wg.Add(1)
 	go batcher.run()
 	return batcher
 }
 
-func (b *eventBatcher) Enqueue(result monitor.Result) error {
-	b.closeMu.RLock()
-	defer b.closeMu.RUnlock()
+func (b *eventBatcher) loadSpool() {
+	persisted, err := b.spool.load()
+	if err != nil {
+		log.Printf("Could not load persisted monitor events: %v", err)
+	}
+	b.pending = persisted
+	b.spooled = len(persisted)
+	// Rewriting on the first change drops torn lines and the old file format.
+	b.spoolDirty = true
 
+	if len(persisted) > 0 {
+		log.Printf("Loaded %d persisted monitor events for retry", len(persisted))
+		b.signal()
+	}
+}
+
+func (b *eventBatcher) signal() {
 	select {
-	case <-b.ready:
-	case <-b.stop:
-		return nil
+	case b.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Enqueue accepts a result and returns without waiting for its delivery. After
+// Close it is only stored for the next start. An error means the result is only
+// in memory and would not survive a restart.
+func (b *eventBatcher) Enqueue(result monitor.Result) error {
+	if len(result.Error) > eventMaxErrorBytes {
+		result.Error = strings.ToValidUTF8(result.Error[:eventMaxErrorBytes], "")
 	}
 
-	if b.closed {
-		return nil
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.pending = append(b.pending, result)
+	if overflow := len(b.pending) - b.maxPending; overflow > 0 {
+		// Drop a tenth at once, so a full backlog is not rewritten every time.
+		dropped := max(overflow, b.maxPending/10)
+		b.removeOldest(dropped)
+		b.spoolDirty = true
+		log.Printf("Event backlog is full; dropped the %d oldest results", dropped)
 	}
-	if b.spool == nil {
-		return fmt.Errorf("event spool is not configured")
+	if len(b.pending) >= b.maxBatchSize {
+		b.signal()
 	}
 
-	b.enqueueMu.Lock()
+	if b.spoolDirty {
+		return b.rewriteSpool()
+	}
 	if err := b.spool.append(result); err != nil {
-		b.enqueueMu.Unlock()
+		// Part of the line may have been written.
+		b.spoolDirty = true
 		return fmt.Errorf("durably queuing monitor event: %w", err)
 	}
-	pending := &pendingEnqueue{
-		result: result,
-		turn:   make(chan struct{}),
-	}
-	if len(b.enqueueQueue) == 0 {
-		close(pending.turn)
-	}
-	b.enqueueQueue = append(b.enqueueQueue, pending)
-	b.enqueueMu.Unlock()
-
-	for {
-		select {
-		case <-pending.turn:
-		case <-b.stop:
-			return nil
-		}
-
-		b.retryMu.Lock()
-		if !b.retryBlocked {
-			b.retryMu.Unlock()
-			break
-		}
-		retryReady := b.retryReady
-		b.retryMu.Unlock()
-
-		select {
-		case <-retryReady:
-			continue
-		case <-b.stop:
-			return nil
-		}
-	}
-
-	select {
-	case b.results <- pending.result:
-		b.completeEnqueue(pending)
-	case <-b.stop:
-	}
+	b.spooled++
 	return nil
 }
 
-func (b *eventBatcher) completeEnqueue(pending *pendingEnqueue) {
-	b.enqueueMu.Lock()
-	defer b.enqueueMu.Unlock()
-
-	if len(b.enqueueQueue) == 0 || b.enqueueQueue[0] != pending {
-		return
-	}
-
-	b.enqueueQueue = b.enqueueQueue[1:]
-	if len(b.enqueueQueue) > 0 {
-		close(b.enqueueQueue[0].turn)
-	}
+// removeOldest takes results off the front of pending. The caller holds mu.
+func (b *eventBatcher) removeOldest(count int) {
+	clear(b.pending[:count])
+	b.pending = b.pending[count:]
+	b.removed += count
 }
 
-func (b *eventBatcher) blockNewEvents() {
-	b.retryMu.Lock()
-	defer b.retryMu.Unlock()
-
-	if b.retryBlocked {
-		return
+// rewriteSpool makes the file match pending. The caller holds mu.
+func (b *eventBatcher) rewriteSpool() error {
+	if err := b.spool.replace(b.pending); err != nil {
+		b.spoolDirty = true
+		return fmt.Errorf("rewriting event spool: %w", err)
 	}
-
-	b.retryBlocked = true
-	b.retryReady = make(chan struct{})
+	b.spooled = len(b.pending)
+	b.spoolDirty = false
+	return nil
 }
 
-func (b *eventBatcher) allowNewEvents() {
-	b.retryMu.Lock()
-	defer b.retryMu.Unlock()
-
-	if !b.retryBlocked {
-		return
-	}
-
-	b.retryBlocked = false
-	close(b.retryReady)
-}
-
+// Close tries to deliver what is left and stops. Results that could not be
+// delivered stay in the spool file.
 func (b *eventBatcher) Close() error {
-	// Closing stop before taking closeMu lets a blocked producer escape its
-	// send. Otherwise a full queue could hold the read lock forever while
-	// shutdown waits for the write lock.
-	b.stopOnce.Do(func() {
-		close(b.stop)
-	})
-
-	b.closeMu.Lock()
-	if !b.closed {
-		b.closed = true
-		close(b.results)
-	}
-	b.closeMu.Unlock()
-
+	b.stopOnce.Do(func() { close(b.stop) })
 	b.wg.Wait()
 	return b.shutdownErr
 }
 
 func (b *eventBatcher) pushBatch(results []monitor.Result) error {
-	attempts := b.pushAttempts
-	if attempts < 1 {
-		attempts = 1
-	}
+	attempts := max(b.pushAttempts, 1)
 
 	var lastErr error
 	for attempt := 1; attempt <= attempts; attempt++ {
-		if err := b.pusher.PushEvents(results); err == nil {
+		if lastErr = b.pusher.PushEvents(results); lastErr == nil {
 			return nil
-		} else {
-			lastErr = err
 		}
 
 		if attempt < attempts && b.retryDelay > 0 {
@@ -260,16 +192,37 @@ func (b *eventBatcher) pushBatch(results []monitor.Result) error {
 	return lastErr
 }
 
-func (b *eventBatcher) verifyDurableSpool() error {
-	if b.spool == nil {
-		return fmt.Errorf("event spool is not configured")
-	}
+// deliverNext sends the oldest results and reports how many are left.
+func (b *eventBatcher) deliverNext() (int, error) {
+	b.mu.Lock()
+	size := min(len(b.pending), b.maxBatchSize*eventBacklogBatchFactor)
+	batch := append([]monitor.Result(nil), b.pending[:size]...)
+	end := b.removed + size
+	b.mu.Unlock()
 
-	if _, err := b.spool.load(); err != nil {
-		return fmt.Errorf("verifying unsent event spool: %w", err)
+	if size == 0 {
+		return 0, nil
 	}
+	err := b.pushBatch(batch)
 
-	return nil
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if err != nil {
+		return len(b.pending), err
+	}
+	// Part of the batch may have been dropped from a full backlog meanwhile.
+	if delivered := end - b.removed; delivered > 0 {
+		b.removeOldest(delivered)
+	}
+	// Rewriting after every batch would copy a long backlog over and over. A
+	// restart may send some results again; the dashboard ignores known ids.
+	if len(b.pending) == 0 || b.spooled >= 2*len(b.pending) {
+		if err := b.rewriteSpool(); err != nil {
+			log.Printf("Could not remove delivered events from spool: %v", err)
+		}
+	}
+	return len(b.pending), nil
 }
 
 func (b *eventBatcher) run() {
@@ -278,212 +231,64 @@ func (b *eventBatcher) run() {
 	ticker := time.NewTicker(b.flushInterval)
 	defer ticker.Stop()
 
-	batch := make([]monitor.Result, 0, b.maxBatchSize)
-	var retryBatch []monitor.Result
-	retryAt := time.Time{}
-
-	if b.spool != nil {
-		persisted, err := b.spool.load()
-		if err != nil {
-			log.Printf("Could not load persisted monitor events: %v", err)
-			b.allowNewEvents()
-		} else if len(persisted) > 0 {
-			retryBatch = persisted
-			retryAt = time.Now()
-			log.Printf(
-				"Loaded %d persisted monitor events for retry",
-				len(retryBatch),
-			)
-		} else {
-			b.allowNewEvents()
+	for {
+		select {
+		case <-b.stop:
+			b.shutdownErr = b.finish()
+			return
+		case <-ticker.C:
+		case <-b.wake:
 		}
-	} else {
-		b.allowNewEvents()
+
+		b.deliverPending()
 	}
-	close(b.ready)
+}
 
-	flush := func() {
-		if len(batch) == 0 || len(retryBatch) > 0 {
-			return
-		}
-
-		candidate := append([]monitor.Result(nil), batch...)
-		b.blockNewEvents()
-		if err := b.pushBatch(candidate); err != nil {
-			retryBatch = candidate
-			retryAt = time.Now().Add(b.retryDelay)
-			batch = batch[:0]
-			log.Printf(
-				"Push events failed for batch of %d; will retry: %v",
-				len(candidate),
-				err,
-			)
-			return
-		}
-		batch = batch[:0]
-		if b.spool != nil {
-			if spoolErr := b.spool.removePrefix(len(candidate)); spoolErr != nil {
-				log.Printf("Could not remove delivered event batch from spool: %v", spoolErr)
+// deliverPending sends until less than a full batch is left, retrying failures.
+func (b *eventBatcher) deliverPending() {
+	for {
+		remaining, err := b.deliverNext()
+		if err == nil {
+			if remaining < b.maxBatchSize {
+				return
 			}
-		}
-		b.allowNewEvents()
-	}
-
-	retryPending := func(force bool) {
-		if len(retryBatch) == 0 || (!force && time.Now().Before(retryAt)) {
-			return
-		}
-
-		deliveredCount := len(retryBatch)
-		if err := b.pushBatch(retryBatch); err != nil {
-			retryAt = time.Now().Add(b.retryDelay)
-			log.Printf(
-				"Retrying events failed for batch of %d; will retry again: %v",
-				len(retryBatch),
-				err,
-			)
-			return
-		}
-
-		retryBatch = nil
-		retryAt = time.Time{}
-		if b.spool != nil {
-			if err := b.spool.removePrefix(deliveredCount); err != nil {
-				log.Printf("Could not remove delivered retry batch from spool: %v", err)
-			}
-		}
-		b.allowNewEvents()
-	}
-
-	finish := func() error {
-		for result := range b.results {
-			batch = append(batch, result)
-		}
-
-		// Deliver the failed batch before newer results to preserve event order.
-		if len(retryBatch) > 0 {
-			deliveredCount := len(retryBatch)
-			if err := b.pushBatch(retryBatch); err != nil {
-				log.Printf(
-					"Could not deliver pending event batch during shutdown; durable spool retained %d results: %v",
-					len(retryBatch),
-					err,
-				)
-				return b.verifyDurableSpool()
-			}
-
-			if b.spool != nil {
-				if err := b.spool.removePrefix(deliveredCount); err != nil {
-					log.Printf("Could not remove delivered retry batch from spool: %v", err)
-				}
-			}
-			retryBatch = nil
-		}
-
-		if len(batch) > 0 {
-			if err := b.pushBatch(batch); err != nil {
-				log.Printf(
-					"Could not deliver event batch during shutdown; durable spool retained %d results: %v",
-					len(batch),
-					err,
-				)
-				return b.verifyDurableSpool()
-			}
-			if b.spool != nil {
-				if err := b.spool.removePrefix(len(batch)); err != nil {
-					log.Printf("Could not remove delivered event batch from spool: %v", err)
-				}
-			}
-		}
-
-		return nil
-	}
-
-	var retryTimer *time.Timer
-	var retryTimerC <-chan time.Time
-	stopRetryTimer := func() {
-		if retryTimer == nil {
-			return
-		}
-
-		if !retryTimer.Stop() {
 			select {
-			case <-retryTimer.C:
+			case <-b.stop:
+				return
 			default:
+				continue
 			}
 		}
-		retryTimerC = nil
+
+		log.Printf("Push events failed with %d waiting; will retry: %v", remaining, err)
+		select {
+		case <-b.stop:
+			return
+		case <-time.After(b.retryDelay):
+		}
 	}
-	defer stopRetryTimer()
-	resetRetryTimer := func() <-chan time.Time {
-		stopRetryTimer()
-		if len(retryBatch) == 0 {
+}
+
+func (b *eventBatcher) finish() error {
+	for {
+		remaining, err := b.deliverNext()
+		if err == nil && remaining == 0 {
 			return nil
 		}
-
-		delay := time.Until(retryAt)
-		if delay < 0 {
-			delay = 0
-		}
-		if retryTimer == nil {
-			retryTimer = time.NewTimer(delay)
-		} else {
-			retryTimer.Reset(delay)
-		}
-		retryTimerC = retryTimer.C
-		return retryTimerC
-	}
-
-	for {
-		if len(retryBatch) > 0 && !time.Now().Before(retryAt) {
-			retryPending(false)
+		if err == nil {
 			continue
 		}
 
-		if len(batch) >= b.maxBatchSize && len(retryBatch) == 0 {
-			flush()
-			continue
+		log.Printf(
+			"Could not deliver events during shutdown; %d are kept for the next start: %v",
+			remaining,
+			err,
+		)
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if b.spoolDirty {
+			return b.rewriteSpool()
 		}
-
-		results := (<-chan monitor.Result)(b.results)
-		if len(retryBatch) > 0 {
-			// Enqueue applies the same gate to producers. Keep the receive
-			// disabled so an already-buffered suffix is drained and spooled
-			// before retry delivery can be acknowledged.
-			results = nil
-		}
-		retryTimerC = resetRetryTimer()
-		shutdown := false
-
-		select {
-		case result, ok := <-results:
-			if !ok {
-				shutdown = true
-				break
-			}
-
-			batch = append(batch, result)
-			if len(batch) >= b.maxBatchSize && len(retryBatch) == 0 {
-				flush()
-			}
-		case <-ticker.C:
-			if len(retryBatch) > 0 {
-				retryPending(false)
-			} else {
-				flush()
-			}
-		case <-retryTimerC:
-			retryPending(true)
-		case <-b.stop:
-			// Close closes results after all producers have observed stop. The
-			// finish function can therefore drain the channel before returning.
-			shutdown = true
-		}
-
-		stopRetryTimer()
-		if shutdown {
-			b.shutdownErr = finish()
-			return
-		}
+		return nil
 	}
 }

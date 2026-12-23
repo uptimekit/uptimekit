@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -60,6 +62,10 @@ func (p *recordingEventPusher) snapshot() [][]monitor.Result {
 	defer p.mu.Unlock()
 
 	return append([][]monitor.Result(nil), p.batches...)
+}
+
+func (p *recordingEventPusher) delivered() []monitor.Result {
+	return slices.Concat(p.snapshot()...)
 }
 
 func (p *recordingEventPusher) attemptCount() int {
@@ -227,9 +233,9 @@ func TestEventBatcherRetriesAtRetryDeadline(t *testing.T) {
 		t.Fatalf("Close() error = %v", err)
 	}
 
-	batches := pusher.snapshot()
-	if len(batches) != 2 || batches[0][0].MonitorID != "monitor-1" || batches[1][0].MonitorID != "monitor-2" {
-		t.Fatalf("batches = %#v, want ordered retry and newer event", batches)
+	delivered := pusher.delivered()
+	if len(delivered) != 2 || delivered[0].MonitorID != "monitor-1" || delivered[1].MonitorID != "monitor-2" {
+		t.Fatalf("delivered = %#v, want ordered retry and newer event", delivered)
 	}
 }
 
@@ -338,77 +344,82 @@ func TestEventBatcherLoadsPersistedEvents(t *testing.T) {
 	}
 }
 
-func TestEventBatcherCloseUnblocksBackpressure(t *testing.T) {
-	spoolPath := filepath.Join(t.TempDir(), "events.json")
+func TestEventBatcherAcceptsResultsWhileDeliveryFails(t *testing.T) {
+	spoolPath := testSpoolPath(t)
 	pusher := &recordingEventPusher{
 		attempted: make(chan struct{}, 1),
 		failures:  1000,
 	}
-	batcher := newEventBatcherWithSpool(
-		pusher,
-		1,
-		time.Hour,
-		1,
-		time.Hour,
-		spoolPath,
-	)
+	batcher := newEventBatcherWithSpool(pusher, 1, time.Hour, 1, time.Hour, spoolPath)
 
-	batcher.Enqueue(monitor.Result{MonitorID: "monitor-1"})
-	select {
-	case <-pusher.attempted:
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for failed batch")
-	}
-
-	enqueueDone := make(chan struct{})
+	const count = 500
+	enqueued := make(chan struct{})
 	go func() {
-		batcher.Enqueue(monitor.Result{MonitorID: "monitor-2"})
-		close(enqueueDone)
-	}()
-
-	select {
-	case <-enqueueDone:
-		t.Fatal("producer unexpectedly completed while retry backpressure was active")
-	case <-time.After(25 * time.Millisecond):
-	}
-	persistedBeforeClose, err := newEventSpool(spoolPath).load()
-	if err != nil {
-		t.Fatalf("load() before close error = %v", err)
-	}
-	if len(persistedBeforeClose) != 2 ||
-		persistedBeforeClose[0].MonitorID != "monitor-1" ||
-		persistedBeforeClose[1].MonitorID != "monitor-2" {
-		t.Fatalf("persisted before close = %#v, want both ordered results", persistedBeforeClose)
-	}
-
-	closeDone := make(chan error, 1)
-	go func() {
-		closeDone <- batcher.Close()
-	}()
-
-	select {
-	case err := <-closeDone:
-		if err != nil {
-			t.Fatalf("Close() error = %v", err)
+		defer close(enqueued)
+		for i := range count {
+			if err := batcher.Enqueue(monitor.Result{MonitorID: strconv.Itoa(i)}); err != nil {
+				t.Errorf("Enqueue() error = %v", err)
+			}
 		}
-	case <-time.After(time.Second):
-		t.Fatal("Close() did not terminate under retry backpressure")
+	}()
+	select {
+	case <-enqueued:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Enqueue() waited for a delivery that keeps failing")
 	}
 
-	select {
-	case <-enqueueDone:
-	case <-time.After(time.Second):
-		t.Fatal("blocked producer did not observe shutdown")
+	if err := batcher.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	// A check that ends during shutdown is still kept for the next start.
+	if err := batcher.Enqueue(monitor.Result{MonitorID: strconv.Itoa(count)}); err != nil {
+		t.Fatalf("Enqueue() after Close() error = %v", err)
+	}
+
+	restarted := &recordingEventPusher{pushed: make(chan struct{}, 1)}
+	batcher = newEventBatcherWithSpool(restarted, 1, time.Hour, 1, time.Hour, spoolPath)
+	if err := batcher.Close(); err != nil {
+		t.Fatalf("Close() after restart error = %v", err)
+	}
+
+	delivered := restarted.delivered()
+	if len(delivered) != count+1 {
+		t.Fatalf("delivered %d results, want %d", len(delivered), count+1)
+	}
+	for i, result := range delivered {
+		if result.MonitorID != strconv.Itoa(i) {
+			t.Fatalf("result %d is %q, want the original order", i, result.MonitorID)
+		}
+	}
+	if persisted, err := newEventSpool(spoolPath).load(); err != nil || len(persisted) != 0 {
+		t.Fatalf("load() = %v, %v, want an empty spool", persisted, err)
+	}
+}
+
+func TestEventBatcherDropsOldestWhenBacklogIsFull(t *testing.T) {
+	spoolPath := testSpoolPath(t)
+	batcher := newEventBatcherWithSpool(
+		&recordingEventPusher{failures: 1000}, 1000, time.Hour, 1, time.Hour, spoolPath,
+	)
+	batcher.mu.Lock()
+	batcher.maxPending = 20
+	batcher.mu.Unlock()
+
+	for i := range 21 {
+		if err := batcher.Enqueue(monitor.Result{MonitorID: strconv.Itoa(i)}); err != nil {
+			t.Fatalf("Enqueue() error = %v", err)
+		}
+	}
+	if err := batcher.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
 	}
 
 	persisted, err := newEventSpool(spoolPath).load()
 	if err != nil {
 		t.Fatalf("load() error = %v", err)
 	}
-	if len(persisted) != 2 ||
-		persisted[0].MonitorID != "monitor-1" ||
-		persisted[1].MonitorID != "monitor-2" {
-		t.Fatalf("persisted = %#v, want both durable results", persisted)
+	if len(persisted) != 19 || persisted[0].MonitorID != "2" || persisted[18].MonitorID != "20" {
+		t.Fatalf("persisted = %#v, want results 2 to 20", persisted)
 	}
 }
 
@@ -494,21 +505,17 @@ func waitForSpoolCount(t *testing.T, spoolPath string, want int) {
 	t.Fatalf("persisted = %#v, want at least %d results", persisted, want)
 }
 
-func TestEventBatcherReportsSpoolFailure(t *testing.T) {
-	pusher := &recordingEventPusher{failures: 1000}
-	batcher := newEventBatcherWithSpool(
-		pusher,
-		1,
-		time.Hour,
-		1,
-		time.Millisecond,
-		t.TempDir(),
-	)
+func TestEventBatcherDeliversWhenSpoolFails(t *testing.T) {
+	pusher := &recordingEventPusher{pushed: make(chan struct{}, 1)}
+	batcher := newEventBatcherWithSpool(pusher, 1, time.Hour, 1, time.Millisecond, t.TempDir())
 
 	if err := batcher.Enqueue(monitor.Result{MonitorID: "monitor-1"}); err == nil {
 		t.Fatal("Enqueue() error = nil, want durable queue failure")
 	}
 	if err := batcher.Close(); err != nil {
 		t.Fatalf("Close() error = %v", err)
+	}
+	if delivered := pusher.delivered(); len(delivered) != 1 {
+		t.Fatalf("delivered = %#v, want the result that could not be stored", delivered)
 	}
 }
