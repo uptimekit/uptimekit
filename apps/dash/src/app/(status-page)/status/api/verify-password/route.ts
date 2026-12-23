@@ -10,10 +10,19 @@ import {
 import { withEvlog } from "@/status-page/lib/evlog";
 import { checkRateLimit, refundRateLimit } from "@/status-page/lib/rate-limit";
 
-// The client IP comes from a header the client can forge, so failures are also
-// counted per page. High enough that visitors mistyping never reach it.
-const PAGE_LIMIT_NAMESPACE = "password-page";
-const MAX_FAILURES_PER_PAGE = 100;
+// The first forwarded address can be forged, so failures are also counted by the
+// last one, which the nearest proxy adds. Visitors can share it behind a CDN,
+// hence the higher limit. Never count by page alone: anyone could then lock it.
+// shortcut: without a proxy both can be forged, needs the socket address.
+const HOP_LIMIT_NAMESPACE = "password-hop";
+const MAX_FAILURES_PER_HOP = 100;
+
+function getNearestHop(request: NextRequest) {
+    return (
+        request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+        "unknown"
+    );
+}
 
 function tooManyAttempts(resetAt: number, remaining: number) {
     return NextResponse.json(
@@ -80,12 +89,13 @@ async function handlePost(request: NextRequest) {
             );
         }
 
-        const pageLimit = await checkRateLimit(page.id, {
-            namespace: PAGE_LIMIT_NAMESPACE,
-            maxAttempts: MAX_FAILURES_PER_PAGE,
+        const hopLimitKey = `${getNearestHop(request)}:${page.id}`;
+        const hopLimit = await checkRateLimit(hopLimitKey, {
+            namespace: HOP_LIMIT_NAMESPACE,
+            maxAttempts: MAX_FAILURES_PER_HOP,
         });
-        if (!pageLimit.allowed) {
-            return tooManyAttempts(pageLimit.resetAt, pageLimit.remaining);
+        if (!hopLimit.allowed) {
+            return tooManyAttempts(hopLimit.resetAt, hopLimit.remaining);
         }
 
         // Verify password
@@ -103,7 +113,7 @@ async function handlePost(request: NextRequest) {
             );
         }
 
-        await refundRateLimit(page.id, PAGE_LIMIT_NAMESPACE);
+        await refundRateLimit(hopLimitKey, HOP_LIMIT_NAMESPACE);
 
         // Generate access token and set cookie
         const token = generateAccessToken(statusPageId);
