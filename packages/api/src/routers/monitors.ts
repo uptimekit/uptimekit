@@ -16,6 +16,7 @@ import { monitorTag, tag } from "@uptimekit/db/schema/tags";
 import { worker } from "@uptimekit/db/schema/workers";
 import {
     and,
+    asc,
     desc,
     eq,
     gte,
@@ -23,6 +24,7 @@ import {
     inArray,
     isNull,
     lte,
+    ne,
     or,
     sql,
 } from "drizzle-orm";
@@ -873,10 +875,11 @@ export const monitorsRouter = {
                                               .activeOrganizationId!,
                                       ),
                                       isNull(incident.endedAt),
-                                      // Not maintenance that is still to come.
-                                      lte(incident.startedAt, new Date()),
+                                      ne(incident.severity, "maintenance"),
                                   ),
-                              ),
+                              )
+                              // The last one wins in the map below: the newest.
+                              .orderBy(asc(incident.startedAt)),
                           loadMonitorState(),
                       ])
                     : [[], [], [], [], createEmptyMonitorState()];
@@ -1552,8 +1555,10 @@ export const monitorsRouter = {
                                         .activeOrganizationId!,
                                 ),
                                 isNull(incident.endedAt),
+                                ne(incident.severity, "maintenance"),
                             ),
                         )
+                        .orderBy(desc(incident.startedAt))
                         .limit(1),
                 ]);
 

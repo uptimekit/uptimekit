@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { type ListQuery, LoadFailed } from "@/components/ui/load-failed";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
@@ -113,21 +114,23 @@ export function onRowClick(open: () => void) {
     };
 }
 
-/** The only row of a table that is loading or has nothing to show. */
+/** The only row of a table that is loading, failed to load or has nothing to show. */
 export function TablePlaceholder({
     colSpan,
-    isLoading,
+    query,
     children,
 }: {
     colSpan: number;
-    isLoading: boolean;
+    query: ListQuery;
     children: React.ReactNode;
 }) {
     return (
         <TableRow className="hover:bg-transparent!">
             <TableCell colSpan={colSpan}>
-                {isLoading ? (
+                {query.isLoading ? (
                     <Spinner className="mx-auto my-12 size-5 text-muted-foreground" />
+                ) : query.isError ? (
+                    <LoadFailed query={query} />
                 ) : (
                     children
                 )}

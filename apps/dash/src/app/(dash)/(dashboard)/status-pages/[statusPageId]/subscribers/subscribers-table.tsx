@@ -48,7 +48,7 @@ export function SubscribersTable({ statusPageId }: { statusPageId: string }) {
         return () => clearTimeout(timer);
     }, [search]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.statusPages.subscribers.get.queryOptions({
             input: {
                 statusPageId,
@@ -58,6 +58,7 @@ export function SubscribersTable({ statusPageId }: { statusPageId: string }) {
             },
         }),
     );
+    const { data, isLoading } = listQuery;
 
     const subscribers = ((data as SubscribersResponse | undefined)?.items ??
         []) as Subscriber[];
@@ -87,7 +88,7 @@ export function SubscribersTable({ statusPageId }: { statusPageId: string }) {
                     </TableHeader>
                     <TableBody>
                         {isLoading || subscribers.length === 0 ? (
-                            <TablePlaceholder colSpan={3} isLoading={isLoading}>
+                            <TablePlaceholder colSpan={3} query={listQuery}>
                                 <EmptyList
                                     icon={faUsers}
                                     title="No subscribers found"

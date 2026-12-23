@@ -172,7 +172,7 @@ function useOrganizationsTableModel() {
         return () => clearTimeout(timer);
     }, [searchQuery]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.organizations.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -181,6 +181,7 @@ function useOrganizationsTableModel() {
             },
         }),
     );
+    const { data, isLoading } = listQuery;
 
     const organizations = (data?.items || []) as OrganizationRow[];
     const total = data?.total || 0;
@@ -310,6 +311,7 @@ function useOrganizationsTableModel() {
         queryClient,
         data,
         isLoading,
+        listQuery,
         organizations,
         total,
         totalPages,
@@ -334,6 +336,7 @@ function OrganizationsTableDataTable3({
         searchQuery,
         setDeletingOrg,
         isLoading,
+        listQuery,
         organizations,
         openEditDialog,
     } = model;
@@ -352,7 +355,7 @@ function OrganizationsTableDataTable3({
             </TableHeader>
             <TableBody>
                 {isLoading || organizations.length === 0 ? (
-                    <TablePlaceholder colSpan={5} isLoading={isLoading}>
+                    <TablePlaceholder colSpan={5} query={listQuery}>
                         <EmptyList
                             icon={faBuilding}
                             title="No organizations found"

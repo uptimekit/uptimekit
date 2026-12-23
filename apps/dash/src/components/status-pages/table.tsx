@@ -273,7 +273,7 @@ export function StatusPagesTable() {
         return () => clearTimeout(timer);
     }, [search]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.statusPages.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -283,6 +283,7 @@ export function StatusPagesTable() {
             },
         }),
     );
+    const { data, isLoading } = listQuery;
 
     const statusPages = data?.items;
     const total = data?.total || 0;
@@ -372,7 +373,7 @@ export function StatusPagesTable() {
                         {isLoading ||
                         !statusPages ||
                         statusPages.length === 0 ? (
-                            <TablePlaceholder colSpan={5} isLoading={isLoading}>
+                            <TablePlaceholder colSpan={5} query={listQuery}>
                                 {search || publicFilter !== undefined ? (
                                     <EmptyList
                                         icon={faMagnifyingGlass}

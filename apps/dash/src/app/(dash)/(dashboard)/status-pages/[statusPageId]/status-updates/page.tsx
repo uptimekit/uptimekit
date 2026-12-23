@@ -51,11 +51,12 @@ export default function StatusUpdatesPage() {
     const queryClient = useQueryClient();
     const [deleteReportId, setDeleteReportId] = useState<string | null>(null);
 
-    const { data: updates, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.statusUpdates.list.queryOptions({
             input: { statusPageId },
         }),
     );
+    const { data: updates, isLoading } = listQuery;
 
     const { mutate: deleteReport, isPending: isDeleting } = useMutation({
         mutationFn: (reportId: string) =>
@@ -113,10 +114,7 @@ export default function StatusUpdatesPage() {
                         </TableHeader>
                         <TableBody>
                             {isLoading || !updates?.length ? (
-                                <TablePlaceholder
-                                    colSpan={5}
-                                    isLoading={isLoading}
-                                >
+                                <TablePlaceholder colSpan={5} query={listQuery}>
                                     <EmptyList
                                         icon={faMessage}
                                         title="No updates yet"

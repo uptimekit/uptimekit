@@ -12,7 +12,6 @@ import {
     faGaugeHigh,
     faPlus,
     faSignal,
-    faTriangleExclamation,
 } from "@/components/icons";
 import { LocalizedDateTime } from "@/components/localized-date-time";
 import { LatencySparkline } from "@/components/monitors/latency-sparkline";
@@ -29,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Frame, FrameHeader, FramePanel } from "@/components/ui/frame";
 import { ListHeader } from "@/components/ui/list-header";
+import { type ListQuery, LoadFailed } from "@/components/ui/load-failed";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
     onRowClick,
@@ -59,23 +59,10 @@ function joinNames(names: string[]) {
 }
 
 /** A list that has nothing yet: still loading, or failed and worth another try. */
-function PendingList({
-    query,
-}: {
-    query: { isError: boolean; isFetching: boolean; refetch: () => unknown };
-}) {
+function PendingList({ query }: { query: ListQuery }) {
     return query.isError ? (
-        <FramePanel className="flex items-center gap-3 p-3 text-sm">
-            <StatusWell icon={faTriangleExclamation} tone="error" />
-            <span className="flex-1">Could not load this.</span>
-            <Button
-                size="sm"
-                variant="outline"
-                loading={query.isFetching}
-                onClick={() => query.refetch()}
-            >
-                Retry
-            </Button>
+        <FramePanel className="p-3">
+            <LoadFailed query={query} />
         </FramePanel>
     ) : (
         <FramePanel className="space-y-3">

@@ -36,7 +36,7 @@ export function MonitorCards({
                         : "Never",
                     note: lastCheck && lastCheck.toLocaleTimeString(),
                 },
-                { label: "Incidents today", value: incidentCount },
+                { label: "Incidents, last 24 hours", value: incidentCount },
             ]}
         />
     );

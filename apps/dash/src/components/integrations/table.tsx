@@ -284,14 +284,15 @@ function useNotificationsTableModel() {
         return () => clearTimeout(timer);
     }, [searchInput, setFilters, search]);
 
+    const listQuery = useQuery({
+        queryKey: ["integrations", "configured"],
+        queryFn: async () => client.integrations.listConfigured(),
+    });
     const {
         data: configuredConfigs,
         isLoading: isLoadingConfigured,
         refetch,
-    } = useQuery({
-        queryKey: ["integrations", "configured"],
-        queryFn: async () => client.integrations.listConfigured(),
-    });
+    } = listQuery;
 
     const configureMutation = useMutation({
         mutationFn: async (data: {
@@ -437,6 +438,7 @@ function useNotificationsTableModel() {
         setDebouncedSearch,
         configuredConfigs,
         isLoadingConfigured,
+        listQuery,
         refetch,
         configureMutation,
         deleteMutation,
@@ -766,6 +768,7 @@ function NotificationsTableDataTable9({
         setSelectedConfig,
         setConfigToRemove,
         isLoadingConfigured,
+        listQuery,
         testMutation,
         paginatedNotifications,
         hasActiveSearchOrFilters,
@@ -774,7 +777,7 @@ function NotificationsTableDataTable9({
     return (
         <TableBody>
             {isLoadingConfigured || paginatedNotifications.length === 0 ? (
-                <TablePlaceholder colSpan={5} isLoading={isLoadingConfigured}>
+                <TablePlaceholder colSpan={5} query={listQuery}>
                     {hasActiveSearchOrFilters ? (
                         <EmptyList
                             icon={faMagnifyingGlass}

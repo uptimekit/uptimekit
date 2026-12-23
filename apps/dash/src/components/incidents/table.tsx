@@ -214,7 +214,7 @@ function useIncidentsTableModel() {
         return () => clearTimeout(timer);
     }, [searchInput, setFilters, search]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.incidents.list.queryOptions({
             input: getIncidentsListInput({
                 ...filters,
@@ -223,6 +223,7 @@ function useIncidentsTableModel() {
             }),
         }),
     );
+    const { data, isLoading } = listQuery;
     const { data: monitorsData } = useQuery({
         ...orpc.monitors.list.queryOptions({ input: { limit: 100 } }),
         enabled: filtersOpen || monitorFilter !== null,
@@ -548,6 +549,7 @@ function useIncidentsTableModel() {
         setDebouncedSearch,
         data,
         isLoading,
+        listQuery,
         monitorsData,
         statusPagesData,
         incidents,
@@ -1254,6 +1256,7 @@ function IncidentTableRow({
 function IncidentsTableRows({ model }: { model: IncidentsTableModel }) {
     const {
         isLoading,
+        listQuery,
         incidents,
         selectedIncidentIds,
         search,
@@ -1262,7 +1265,7 @@ function IncidentsTableRows({ model }: { model: IncidentsTableModel }) {
 
     if (isLoading || !incidents || incidents.length === 0) {
         return (
-            <TablePlaceholder colSpan={6} isLoading={isLoading}>
+            <TablePlaceholder colSpan={6} query={listQuery}>
                 {search || activeFilterCount > 0 ? (
                     <EmptyList
                         icon={faMagnifyingGlass}

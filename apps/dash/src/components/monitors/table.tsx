@@ -274,7 +274,7 @@ function useMonitorsTableModel() {
         return () => clearTimeout(timer);
     }, [searchInput, setFilters, search]);
 
-    const { data, isLoading } = useQuery({
+    const listQuery = useQuery({
         ...orpc.monitors.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -289,9 +289,10 @@ function useMonitorsTableModel() {
         }),
         refetchInterval: 60_000,
     });
+    const { data } = listQuery;
 
     // Fetch groups and tags for filters
-    const { data: groups } = useQuery({
+    const { data: groups, isLoading: isLoadingGroups } = useQuery({
         ...orpc.monitors.listGroups.queryOptions(),
     });
 
@@ -347,9 +348,16 @@ function useMonitorsTableModel() {
             groupId: (m as any).groupId,
         })) ?? [];
 
+    const isLoading = listQuery.isLoading || isLoadingGroups;
+    // A monitor whose group did not load must still be in the list.
+    const knownGroupIds = new Set(groups?.map((group) => group.id));
+
     const monitorsByGroup = tableData.reduce(
         (acc, monitor) => {
-            const groupId = monitor.groupId || "ungrouped";
+            const groupId =
+                monitor.groupId && knownGroupIds.has(monitor.groupId)
+                    ? monitor.groupId
+                    : "ungrouped";
             if (!acc[groupId]) {
                 acc[groupId] = [];
             }
@@ -458,21 +466,20 @@ function useMonitorsTableModel() {
             <TableCell>
                 <div className="flex items-center gap-1.5">
                     <StatusBadge look={getMonitorStatusLook(monitor)} />
-                    {monitor.activeIncidentId &&
-                        monitor.status !== "maintenance" && (
-                            <Badge
-                                variant="error"
-                                className="max-sm:hidden"
-                                render={
-                                    <Link
-                                        href={`/incidents/${monitor.activeIncidentId}`}
-                                    />
-                                }
-                            >
-                                <FontAwesomeIcon icon={faSiren} />
-                                Incident
-                            </Badge>
-                        )}
+                    {monitor.activeIncidentId && (
+                        <Badge
+                            variant="error"
+                            className="max-sm:hidden"
+                            render={
+                                <Link
+                                    href={`/incidents/${monitor.activeIncidentId}`}
+                                />
+                            }
+                        >
+                            <FontAwesomeIcon icon={faSiren} />
+                            Incident
+                        </Badge>
+                    )}
                 </div>
             </TableCell>
             <TableCell className="min-w-48 max-lg:hidden">
@@ -536,6 +543,7 @@ function useMonitorsTableModel() {
         setDebouncedSearch,
         data,
         isLoading,
+        listQuery,
         groups,
         tags,
         monitorIds,
@@ -1014,6 +1022,7 @@ function MonitorsTableContentSection13({
         expandedGroups,
         setAssignWorkerOpen,
         isLoading,
+        listQuery,
         total,
         isCapped,
         tableData,
@@ -1108,7 +1117,10 @@ function MonitorsTableContentSection13({
                 </TableHeader>
                 <TableBody>
                     {isLoading || !tableData || tableData.length === 0 ? (
-                        <TablePlaceholder colSpan={6} isLoading={isLoading}>
+                        <TablePlaceholder
+                            colSpan={6}
+                            query={{ ...listQuery, isLoading }}
+                        >
                             {search || activeFilterCount > 0 ? (
                                 <EmptyList
                                     icon={faMagnifyingGlass}

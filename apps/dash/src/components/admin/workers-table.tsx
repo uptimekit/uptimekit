@@ -102,7 +102,7 @@ function useWorkersTableModel() {
         return () => window.clearInterval(timer);
     }, []);
 
-    const { data, isLoading } = useQuery({
+    const listQuery = useQuery({
         ...orpc.workers.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -113,6 +113,7 @@ function useWorkersTableModel() {
         }),
         refetchInterval: 60 * 1000,
     });
+    const { data, isLoading } = listQuery;
 
     const deleteMutation = useMutation({
         ...orpc.workers.delete.mutationOptions(),
@@ -163,6 +164,7 @@ function useWorkersTableModel() {
         queryClient,
         data,
         isLoading,
+        listQuery,
         deleteMutation,
         handleDeleteClick,
         confirmDelete,
@@ -181,6 +183,7 @@ function WorkersDataTable({ model }: { model: WorkersTableModel }) {
         statusFilter,
         currentTime,
         isLoading,
+        listQuery,
         handleDeleteClick,
         workers,
     } = model;
@@ -199,7 +202,7 @@ function WorkersDataTable({ model }: { model: WorkersTableModel }) {
             </TableHeader>
             <TableBody>
                 {isLoading || workers.length === 0 ? (
-                    <TablePlaceholder colSpan={5} isLoading={isLoading}>
+                    <TablePlaceholder colSpan={5} query={listQuery}>
                         {searchQuery || statusFilter !== "all" ? (
                             <EmptyList
                                 icon={faMagnifyingGlass}

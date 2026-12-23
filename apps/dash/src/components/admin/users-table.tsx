@@ -173,7 +173,7 @@ function useUsersTableModel() {
         return () => clearTimeout(timer);
     }, [searchQuery]);
 
-    const { data, isLoading } = useQuery(
+    const listQuery = useQuery(
         orpc.users.list.queryOptions({
             input: {
                 q: debouncedSearch || undefined,
@@ -184,6 +184,7 @@ function useUsersTableModel() {
             },
         }),
     );
+    const { data, isLoading } = listQuery;
 
     const invalidateUsers = () => {
         queryClient.invalidateQueries({ queryKey: orpc.users.list.key() });
@@ -364,6 +365,7 @@ function useUsersTableModel() {
         pageSize,
         data,
         isLoading,
+        listQuery,
         invalidateUsers,
         banMutation,
         unbanMutation,
@@ -585,6 +587,7 @@ function UsersTableDataTable4({ model }: { model: UsersTableModel }) {
     const {
         setDeletingUser,
         isLoading,
+        listQuery,
         banMutation,
         unbanMutation,
         setRoleMutation,
@@ -594,7 +597,7 @@ function UsersTableDataTable4({ model }: { model: UsersTableModel }) {
     return (
         <TableBody>
             {isLoading || users.length === 0 ? (
-                <TablePlaceholder colSpan={4} isLoading={isLoading}>
+                <TablePlaceholder colSpan={4} query={listQuery}>
                     <EmptyList
                         icon={faUsers}
                         title="No users found"
