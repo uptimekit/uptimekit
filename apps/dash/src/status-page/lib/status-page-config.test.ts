@@ -1,6 +1,9 @@
 import {
+    defaultBeaconLook,
     defaultUppiesLook,
     getStatusPageThemeDefinition,
+    newStatusPageThemeId,
+    normalizeBeaconLook,
     statusPageThemeIds,
     statusPageThemes,
 } from "@uptimekit/config/status-page-themes";
@@ -45,8 +48,37 @@ describe("status page design normalization", () => {
             defaultSectionCollapsible: true,
             defaultSectionCollapsed: false,
             allowSubscriptions: true,
+            beacon: defaultBeaconLook,
             uppies: defaultUppiesLook,
         });
+    });
+
+    it("keeps old pages on their theme and starts new ones on a current theme", () => {
+        expect(normalizeStatusPageDesign({ theme: "dark" }).themeId).toBe(
+            "default",
+        );
+        expect(getStatusPageThemeDefinition(newStatusPageThemeId).legacy).toBe(
+            false,
+        );
+    });
+
+    it("keeps valid beacon choices and replaces only the invalid ones", () => {
+        expect(
+            normalizeBeaconLook({
+                accentHue: 25,
+                corners: "sharp",
+                font: "comic",
+                showUptime: "yes",
+                tagline: "hi",
+                unknown: true,
+            }),
+        ).toEqual({
+            ...defaultBeaconLook,
+            accentHue: 25,
+            corners: "sharp",
+            tagline: "hi",
+        });
+        expect(normalizeBeaconLook("nonsense")).toEqual(defaultBeaconLook);
     });
 
     it("keeps valid uppies look choices and replaces invalid ones", () => {

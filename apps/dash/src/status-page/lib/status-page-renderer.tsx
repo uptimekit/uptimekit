@@ -1,3 +1,4 @@
+import { AutoRefresh } from "@/status-page/components/auto-refresh";
 import { getStatusPageData } from "@/status-page/lib/data-preparer";
 import type { StatusPageRecord } from "@/status-page/lib/db-queries";
 import type { IncidentHistoryPeriod } from "@/status-page/lib/incident-history";
@@ -35,12 +36,15 @@ export async function renderStatusPage(
     ]);
 
     return (
-        <ThemePageWrapper
-            themeId={design.themeId}
-            theme={design.theme}
-            ThemeComponent={ThemePage}
-            componentProps={{ data: { ...data, linkedPages } }}
-        />
+        <>
+            <AutoRefresh />
+            <ThemePageWrapper
+                themeId={design.themeId}
+                theme={design.theme}
+                ThemeComponent={ThemePage}
+                componentProps={{ data: { ...data, linkedPages } }}
+            />
+        </>
     );
 }
 

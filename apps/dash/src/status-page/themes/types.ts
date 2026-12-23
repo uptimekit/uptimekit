@@ -1,5 +1,6 @@
 import type { TimeRange } from "@uptimekit/api/lib/time-ranges";
 import type {
+    BeaconLook,
     StatusPageBarStyle,
     StatusPageThemeId,
     UppiesLook,
@@ -63,6 +64,7 @@ export interface StatusPageDesign {
     defaultSectionCollapsible?: boolean;
     defaultSectionCollapsed?: boolean;
     allowSubscriptions?: boolean;
+    beacon?: Partial<BeaconLook>;
     uppies?: Partial<UppiesLook>;
 }
 
@@ -81,6 +83,7 @@ export interface NormalizedStatusPageDesign {
     defaultSectionCollapsible: boolean;
     defaultSectionCollapsed: boolean;
     allowSubscriptions: boolean;
+    beacon: BeaconLook;
     uppies: UppiesLook;
 }
 

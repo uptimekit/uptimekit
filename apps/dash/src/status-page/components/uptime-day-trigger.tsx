@@ -144,6 +144,7 @@ export function UptimeDayTrigger({
                 ref={triggerRef}
                 role="slider"
                 tabIndex={0}
+                data-uptime-open={activeDay ? "" : undefined}
                 aria-label={`${label} daily uptime`}
                 aria-valuemin={1}
                 aria-valuemax={days.length}
@@ -186,7 +187,8 @@ export function UptimeDayTrigger({
                         };
                     }}
                     side="bottom"
-                    sideOffset={-3}
+                    // Clears the days that grow around the pointer.
+                    sideOffset={6}
                     collisionPadding={0}
                     className="z-50 w-(--anchor-width)"
                 >
@@ -195,7 +197,8 @@ export function UptimeDayTrigger({
                         initialFocus={false}
                         finalFocus={false}
                         aria-label={`${label} day details`}
-                        className="fade-in-0 animate-in rounded-xl border border-border bg-popover py-3 text-popover-foreground shadow-xl outline-none duration-150 motion-reduce:animate-none"
+                        // Same surface as the card, open towards the bar, so the row itself seems to open up.
+                        className="fade-in-0 animate-in rounded-b-xl border border-border border-t-0 bg-card pt-1 pb-2.5 text-card-foreground shadow-xl outline-none duration-150 data-[side=top]:rounded-t-xl data-[side=top]:rounded-b-none data-[side=top]:border-t data-[side=top]:border-b-0 data-[side=top]:pt-3.5 motion-reduce:animate-none"
                         style={{
                             paddingLeft: insets.left,
                             paddingRight: insets.right,
@@ -208,7 +211,6 @@ export function UptimeDayTrigger({
                             <UptimeDayPanel
                                 key={activeDay.date}
                                 day={activeDay}
-                                totalDays={days.length}
                             />
                         ) : null}
                     </Popover.Popup>

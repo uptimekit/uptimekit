@@ -1,5 +1,6 @@
 import {
     defaultUppiesLook,
+    normalizeBeaconLook,
     normalizeStatusPageThemeId,
     type StatusPageBarStyle,
     type UppiesLook,
@@ -113,6 +114,7 @@ export function normalizeStatusPageDesign(
             defaultSectionCollapsible &&
             design.defaultSectionCollapsed === true,
         allowSubscriptions: design.allowSubscriptions !== false,
+        beacon: normalizeBeaconLook(design.beacon),
         uppies: normalizeUppiesLook(design.uppies),
     };
 }

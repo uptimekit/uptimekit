@@ -1,5 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import {
+    beaconLookSchema,
+    newStatusPageThemeId,
     statusPageThemeIds,
     uppiesAnnouncementColors,
     uppiesCorners,
@@ -193,7 +195,7 @@ export const statusPagesRouter = {
                         context.session.session.activeOrganizationId,
                     ),
                     public: !input.isPrivate,
-                    design: { theme: "dark" },
+                    design: { theme: "dark", themeId: newStatusPageThemeId },
                 })
                 .returning();
 
@@ -286,6 +288,7 @@ export const statusPagesRouter = {
                         defaultSectionCollapsed: z.boolean().optional(),
                         faviconUrl: z.string().optional(),
                         customCss: z.string().max(50_000).optional(),
+                        beacon: beaconLookSchema.optional(),
                         uppies: z
                             .object({
                                 accentHue: z.number().int().min(0).max(360),

@@ -1,0 +1,107 @@
+/* Allo, SIL Open Font License (allo-OFL.txt). Latin only; the rest falls back. */
+@font-face {
+    font-family: "Allo";
+    src: url("./allo-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+/* The page's look sets --beacon-* (look.ts). The tokens below read them, so
+   custom CSS can still override any token the usual way. */
+[data-theme="beacon"] {
+    /* Scrollbars follow the page, not the visitor's system. */
+    color-scheme: light;
+    background: var(--background);
+    --beacon-ink: oklch(0.27 0.008 var(--beacon-hue));
+    --background: #fff;
+    --foreground: var(--beacon-ink);
+    --card: var(--background);
+    --card-foreground: var(--foreground);
+    --popover: var(--background);
+    --popover-foreground: var(--foreground);
+    --primary: var(--beacon-accent, var(--foreground));
+    --primary-foreground: var(--background);
+    --secondary: oklch(0 0 0 / 0.045);
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(0 0 0 / 0.045);
+    --muted-foreground: oklch(0.5 0.008 var(--beacon-hue));
+    --accent: oklch(0 0 0 / 0.045);
+    --accent-foreground: var(--foreground);
+    --border: oklch(0 0 0 / 0.09);
+    --input: oklch(0 0 0 / 0.12);
+    --ring: var(--primary);
+    --radius: var(--beacon-radius);
+    --font-sans: var(--beacon-font), ui-sans-serif, system-ui, sans-serif;
+    --beacon-tone: 11%;
+}
+
+[data-theme="beacon"].dark {
+    color-scheme: dark;
+    --background: oklch(0.165 0.008 var(--beacon-hue));
+    --foreground: oklch(0.97 0.004 var(--beacon-hue));
+    --secondary: oklch(1 0 0 / 0.05);
+    --muted: oklch(1 0 0 / 0.05);
+    --muted-foreground: oklch(0.68 0.008 var(--beacon-hue));
+    --accent: oklch(1 0 0 / 0.05);
+    --border: oklch(1 0 0 / 0.08);
+    --input: oklch(1 0 0 / 0.12);
+    --beacon-tone: 18%;
+}
+
+[data-theme="beacon"] body {
+    background: var(--background);
+    font-family: var(--font-sans);
+}
+
+/* A muted surround with the panels set into it. */
+.beacon-frame {
+    padding: 4px;
+    border-radius: calc(var(--radius) * 1.8);
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+}
+
+.beacon-panel {
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--card);
+}
+
+.beacon-panel + .beacon-panel {
+    margin-top: 4px;
+}
+
+/* A status tint that keeps its text readable in light and dark. */
+.beacon-tint {
+    background: color-mix(
+        in oklab,
+        currentColor var(--beacon-tone),
+        transparent
+    );
+}
+
+.beacon-tint > * {
+    color: color-mix(in oklab, currentColor 62%, var(--foreground));
+}
+
+/* While a day is open, the other services step back. */
+.beacon-service > *,
+.beacon-group {
+    transition:
+        opacity 0.2s,
+        filter 0.2s;
+}
+
+.beacon-services:has([data-uptime-open])
+    .beacon-service:not(:has([data-uptime-open]))
+    > *,
+.beacon-services:has([data-uptime-open]) .beacon-group {
+    opacity: 0.32;
+    filter: blur(1.5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .beacon-service > *,
+    .beacon-group {
+        transition: none;
+    }
+}

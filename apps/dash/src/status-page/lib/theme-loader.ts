@@ -18,36 +18,46 @@ interface ThemeRuntime {
 }
 
 const themeRuntimes: Record<StatusPageThemeId, ThemeRuntime> = {
+    beacon: {
+        page: () => import("@/status-page/themes/beacon/theme-page"),
+        incident: () => import("@/status-page/themes/beacon/incident-detail"),
+        updates: () => import("@/status-page/themes/beacon/updates"),
+    },
     default: {
-        page: () => import("@/status-page/themes/default/theme-page"),
-        incident: () => import("@/status-page/themes/default/incident-detail"),
-        updates: () => import("@/status-page/themes/default/updates"),
+        page: () => import("@/status-page/themes/legacy/default/theme-page"),
+        incident: () =>
+            import("@/status-page/themes/legacy/default/incident-detail"),
+        updates: () => import("@/status-page/themes/legacy/default/updates"),
     },
     flat: {
-        page: () => import("@/status-page/themes/flat/theme-page"),
-        incident: () => import("@/status-page/themes/flat/incident-detail"),
-        updates: () => import("@/status-page/themes/flat/updates"),
+        page: () => import("@/status-page/themes/legacy/flat/theme-page"),
+        incident: () =>
+            import("@/status-page/themes/legacy/flat/incident-detail"),
+        updates: () => import("@/status-page/themes/legacy/flat/updates"),
     },
     signal: {
-        page: () => import("@/status-page/themes/signal/theme-page"),
-        incident: () => import("@/status-page/themes/signal/incident-detail"),
-        updates: () => import("@/status-page/themes/signal/updates"),
+        page: () => import("@/status-page/themes/legacy/signal/theme-page"),
+        incident: () =>
+            import("@/status-page/themes/legacy/signal/incident-detail"),
+        updates: () => import("@/status-page/themes/legacy/signal/updates"),
     },
     spark: {
-        page: () => import("@/status-page/themes/spark/theme-page"),
-        incident: () => import("@/status-page/themes/spark/incident-detail"),
-        updates: () => import("@/status-page/themes/spark/updates"),
+        page: () => import("@/status-page/themes/legacy/spark/theme-page"),
+        incident: () =>
+            import("@/status-page/themes/legacy/spark/incident-detail"),
+        updates: () => import("@/status-page/themes/legacy/spark/updates"),
     },
     dashboard: {
-        page: () => import("@/status-page/themes/dashboard/theme-page"),
+        page: () => import("@/status-page/themes/legacy/dashboard/theme-page"),
         incident: () =>
-            import("@/status-page/themes/dashboard/incident-detail"),
-        updates: () => import("@/status-page/themes/dashboard/updates"),
+            import("@/status-page/themes/legacy/dashboard/incident-detail"),
+        updates: () => import("@/status-page/themes/legacy/dashboard/updates"),
     },
     uppies: {
-        page: () => import("@/status-page/themes/uppies/theme-page"),
-        incident: () => import("@/status-page/themes/uppies/incident-detail"),
-        updates: () => import("@/status-page/themes/uppies/updates"),
+        page: () => import("@/status-page/themes/legacy/uppies/theme-page"),
+        incident: () =>
+            import("@/status-page/themes/legacy/uppies/incident-detail"),
+        updates: () => import("@/status-page/themes/legacy/uppies/updates"),
     },
 };
 
