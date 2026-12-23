@@ -67,6 +67,33 @@ describe("shared uptime behavior", () => {
         expect(getAverageUptime([day(100, 0)])).toBe(100);
     });
 
+    it("draws today's bar over the hours that have passed", () => {
+        const hour = 60 * 60 * 1000;
+        const { startMs } = getDayWindow("2026-08-03");
+        const today = {
+            date: "2026-08-03",
+            uptime: 0,
+            observedUntilMs: startMs + 2 * hour,
+        };
+
+        expect(
+            calculateBarSegments({
+                ...today,
+                status: "major_outage",
+                downtimeMs: 2 * hour,
+            }),
+        ).toMatchObject({ critical: 100, uptime: 0 });
+        // Planned until later, but only one of the two hours was maintenance.
+        expect(
+            calculateBarSegments({
+                ...today,
+                status: "maintenance",
+                maintenanceMs: 5 * hour,
+                monitoredMs: hour,
+            }),
+        ).toMatchObject({ maintenance: 50, uptime: 50 });
+    });
+
     it("formats date-only values in UTC", () => {
         expect(formatTooltipDate("2026-08-07")).toContain("Aug 7, 2026");
     });

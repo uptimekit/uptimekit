@@ -57,17 +57,26 @@ export function summarizePage({
     StatusPageData,
     "activeIssues" | "monitorGroups" | "overallStatus"
 >): PageSummary {
-    const [incident, ...others] = sortByImpact(activeIssues);
     const monitors = monitorGroups.flatMap((group) => group.monitors);
-    const troubled = monitors.filter(
-        (monitor) => monitor.currentStatus !== "operational",
-    );
+    const operational = monitors.filter(
+        (monitor) => monitor.currentStatus === "operational",
+    ).length;
     const working =
         monitors.length === 0
             ? ""
-            : troubled.length === 0
+            : operational === monitors.length
               ? `All ${monitors.length} services are operational.`
-              : `${monitors.length - troubled.length} of ${monitors.length} services are operational.`;
+              : `${operational} of ${monitors.length} services are operational.`;
+
+    // Services checked by an outside provider can be down without an incident
+    // here. Then planned work or a smaller incident must not take the headline.
+    const sorted = sortByImpact(activeIssues);
+    const isWorst =
+        sorted.length > 0 &&
+        (severityRank[getIncidentStatus(sorted[0])] ?? 0) >=
+            (severityRank[overallStatus] ?? 0);
+    const incident = isWorst ? sorted[0] : undefined;
+    const others = isWorst ? sorted.slice(1) : sorted;
 
     if (incident) {
         const names = getAffectedNames(incident);
@@ -87,15 +96,42 @@ export function summarizePage({
         };
     }
 
-    // Services checked by an outside provider can be down without an incident here.
-    const title =
-        overallStatus === "operational"
-            ? "Everything is working"
-            : overallStatus === "unknown"
-              ? "Waiting for the first checks"
-              : `${joinNames(troubled.map((monitor) => monitor.name))} ${troubled.length > 1 ? "have" : "has"} a problem`;
+    if (overallStatus === "operational") {
+        return {
+            status: overallStatus,
+            title: "Everything is working",
+            detail: working,
+            others,
+        };
+    }
+    if (overallStatus === "unknown") {
+        // One service without data says nothing about the others.
+        return operational > 0
+            ? {
+                  status: "operational",
+                  title: "No known problems",
+                  detail: working,
+                  others,
+              }
+            : {
+                  status: overallStatus,
+                  title: "Waiting for the first checks",
+                  detail: working,
+                  others,
+              };
+    }
 
-    return { status: overallStatus, title, detail: working, others };
+    const troubled = monitors
+        .filter((monitor) => monitor.currentStatus === overallStatus)
+        .map((monitor) => monitor.name);
+    return {
+        status: overallStatus,
+        title: troubled.length
+            ? `${joinNames(troubled)} ${troubled.length > 1 ? "have" : "has"} a problem`
+            : "Some services have a problem",
+        detail: working,
+        others,
+    };
 }
 
 export const incidentStages = [
@@ -107,6 +143,7 @@ export const incidentStages = [
 
 /** How far an incident has come, or -1 for maintenance and unknown stages. */
 export function getStage(incident: Incident): number {
+    if (incident.severity === "maintenance") return -1;
     return isIncidentOver(incident)
         ? incidentStages.length - 1
         : incidentStages.indexOf(incident.status);

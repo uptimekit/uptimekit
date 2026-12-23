@@ -27,7 +27,15 @@ export function LocalTime({
     const utc = `${formatEventDateTime(date)} UTC`;
     const label = useSyncExternalStore(
         noUpdates,
-        () => date.toLocaleString(undefined, formats[format]),
+        () =>
+            date.toLocaleString(undefined, {
+                ...formats[format],
+                year:
+                    format === "time" ||
+                    date.getFullYear() === new Date().getFullYear()
+                        ? undefined
+                        : "numeric",
+            }),
         () => utc,
     );
 

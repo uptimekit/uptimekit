@@ -3,7 +3,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { LocalTime } from "@/status-page/components/local-time";
 import { buildPath } from "@/status-page/lib/route-utils";
-import { maintenanceToIncident } from "@/status-page/lib/status-event";
+import {
+    getWrittenUpdates,
+    maintenanceToIncident,
+} from "@/status-page/lib/status-event";
 import type {
     Incident,
     LinkedStatusPage,
@@ -26,8 +29,9 @@ import { summarizePage } from "./summary";
 const MAX_PAST_INCIDENTS = 5;
 
 function LatestUpdate({ incident }: { incident: Incident }) {
-    const [latest] = incident.activities;
-    const count = incident.activities.length;
+    const updates = getWrittenUpdates(incident);
+    const [latest] = updates;
+    const count = updates.length;
     const text = latest?.message ?? incident.description;
 
     return (
