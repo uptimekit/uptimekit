@@ -367,8 +367,6 @@ function CreateIncidentFormFormSection1({
     const {
         router,
         form,
-        monitorIds,
-        statusPageIds,
         monitors,
         statusPages,
         createIncident,

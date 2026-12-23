@@ -1072,11 +1072,9 @@ function EditIncidentDialogContentSection5({
     model: EditIncidentDialogModel;
 }) {
     const {
-        incident,
         form,
         monitorsData,
         statusPagesData,
-        monitorIds,
         severity,
         statusPageIds,
         selectedMonitors,
@@ -1254,14 +1252,7 @@ function EditIncidentDialogFormSection3({
 }: {
     model: EditIncidentDialogModel;
 }) {
-    const {
-        incident,
-        form,
-        monitorIds,
-        severity,
-        statusPageIds,
-        updateIncident,
-    } = model;
+    const { incident, form, updateIncident } = model;
     return (
         <form
             onSubmit={form.handleSubmit((values) =>
@@ -1301,7 +1292,6 @@ function EditIncidentDialogDialog1({
 }: {
     model: EditIncidentDialogModel;
 }) {
-    const { incident } = model;
     return (
         <DialogPopup className="sm:max-w-[720px]">
             <DialogHeader>

@@ -752,7 +752,6 @@ function MonitorsTableFiltersSection12({
     model: MonitorsTableModel;
 }) {
     const {
-        filters,
         activeFilter,
         typeFilter,
         statusFilter,
@@ -1014,9 +1013,7 @@ function MonitorsTableContentSection13({
         activeFilterCount,
         expandedGroups,
         setAssignWorkerOpen,
-        data,
         isLoading,
-        monitors,
         total,
         isCapped,
         tableData,
@@ -1173,8 +1170,6 @@ function MonitorsTableView({ model }: { model: MonitorsTableModel }) {
         setAssignWorkerOpen,
         searchInput,
         setSearchInput,
-        monitorIds,
-        monitors,
         selectedIds,
         clearSelection,
     } = model;

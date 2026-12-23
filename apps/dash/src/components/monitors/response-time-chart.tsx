@@ -1342,7 +1342,6 @@ function ResponseTimeChartCardSection3({
     const {
         workerIds,
         workers,
-        selectedWorkerIds,
         updateChartState,
         activeWorkerIds,
         locationTitle,
@@ -1477,7 +1476,6 @@ function ResponseTimeChartCardSection2({
 }) {
     const {
         latencyRange,
-        latencyResolutionMinutes,
         latencyView,
         updateChartState,
         showLatencyTabs,
@@ -1905,8 +1903,6 @@ function ResponseTimeChartDataTable6DataTable3({
 }) {
     const {
         regionQuantile,
-        sortBy,
-        page,
         updateChartState,
         locationTitle,
         getLocationDisplay,
@@ -2505,7 +2501,6 @@ function ResponseTimeChartCardSection4({
 function ResponseTimeChartView({ model }: { model: ResponseTimeChartModel }) {
     const {
         latencyRange,
-        latencyResolutionMinutes,
         updateChartState,
         effectiveLatencyResolutionMinutes,
     } = model;

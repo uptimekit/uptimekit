@@ -335,7 +335,6 @@ function OrganizationsTableDataTable3({
         setDeletingOrg,
         isLoading,
         organizations,
-        total,
         openEditDialog,
     } = model;
     return (

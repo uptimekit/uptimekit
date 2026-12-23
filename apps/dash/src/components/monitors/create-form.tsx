@@ -1539,8 +1539,7 @@ function CreateMonitorFormFiltersSection7({
 }: {
     model: CreateMonitorFormModel;
 }) {
-    const { tags, setTagsOpen, setManageTagsOpen, form, isPending, type } =
-        model;
+    const { tags, setTagsOpen, setManageTagsOpen, form } = model;
     const queryClient = useQueryClient();
     const [tagQuery, setTagQuery] = useState("");
     const { mutateAsync: createTagByName, isPending: isCreatingTag } =
@@ -1793,7 +1792,7 @@ function CreateMonitorFormContentSection6({
 }: {
     model: CreateMonitorFormModel;
 }) {
-    const { groups, setGroupsOpen, setManageGroupsOpen, form, type } = model;
+    const { groups, setGroupsOpen, setManageGroupsOpen, form } = model;
     return (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             <FormField
@@ -1837,12 +1836,9 @@ function CreateMonitorFormCardSection5({
     model: CreateMonitorFormModel;
 }) {
     const {
-        workers,
         organizationQuota,
         form,
-        type,
         selectedType,
-        workerIds,
         hasAnySelection,
         regionLimit,
         activeMonitorLimit,
@@ -2391,13 +2387,8 @@ function CreateMonitorFormContentSection8ContentSection2({
 }: {
     model: CreateMonitorFormContentSection8Model;
 }) {
-    const {
-        configuredNotifications,
-        form,
-        router,
-        type,
-        selectedNotificationIds,
-    } = model;
+    const { configuredNotifications, form, router, selectedNotificationIds } =
+        model;
     return (
         <>
             <Separator />
@@ -2633,7 +2624,6 @@ function CreateMonitorFormFormSection2({
         handleDiscard,
         handleSave,
         handleMonitorTypeChange,
-        type,
         selectedType,
     } = model;
     const { isDirty } = useFormState({ control: form.control });
@@ -2790,8 +2780,6 @@ function CreateMonitorFormFormSection1({
 }
 function CreateMonitorFormView({ model }: { model: CreateMonitorFormModel }) {
     const {
-        groups,
-        tags,
         groupsOpen,
         setGroupsOpen,
         manageGroupsOpen,

@@ -590,7 +590,6 @@ function IncidentsTableDialog1({ model }: { model: IncidentsTableModel }) {
         setMergeOpen,
         mergePrimaryIncidentId,
         setMergePrimaryIncidentId,
-        incidents,
         selectedIncidents,
         mergeIncidents,
         runMergeAction,
@@ -701,7 +700,7 @@ function IncidentsTableFiltersSection6({
 }: {
     model: IncidentsTableModel;
 }) {
-    const { setFilters, severityFilter, page } = model;
+    const { setFilters, severityFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -725,7 +724,7 @@ function IncidentsTableFiltersSection7({
 }: {
     model: IncidentsTableModel;
 }) {
-    const { setFilters, severityFilter, page } = model;
+    const { setFilters, severityFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -749,7 +748,7 @@ function IncidentsTableFiltersSection8({
 }: {
     model: IncidentsTableModel;
 }) {
-    const { setFilters, monitorFilter, page, monitors } = model;
+    const { setFilters, monitorFilter, monitors } = model;
     return (
         <>
             {monitors.map((monitor) => (
@@ -778,7 +777,7 @@ function IncidentsTableFiltersSection9({
 }: {
     model: IncidentsTableModel;
 }) {
-    const { setFilters, statusPageFilter, page } = model;
+    const { setFilters, statusPageFilter } = model;
     return (
         <DropdownMenuItem
             onClick={() => {
@@ -802,7 +801,7 @@ function IncidentsTableFiltersSection10({
 }: {
     model: IncidentsTableModel;
 }) {
-    const { setFilters, statusPageFilter, page, statusPages } = model;
+    const { setFilters, statusPageFilter, statusPages } = model;
     return (
         <>
             {statusPages.map((statusPage) => (
@@ -831,7 +830,7 @@ function IncidentsTableFiltersSection11({
 }: {
     model: IncidentsTableModel;
 }) {
-    const { setFilters, pageSizeParam, page, pageSize } = model;
+    const { setFilters, pageSizeParam, pageSize } = model;
     return (
         <div className="px-2">
             <Select
@@ -870,13 +869,11 @@ function IncidentsTableFiltersSection5({
     model: IncidentsTableModel;
 }) {
     const {
-        filters,
         setFilters,
         statusFilter,
         severityFilter,
         typeFilter,
         monitorFilter,
-        page,
         clearFilters,
         activeFilterCount,
     } = model;
@@ -1346,7 +1343,6 @@ function IncidentsTableContentSection12({
         setFilters,
         page,
         setBulkDeleteIds,
-        incidents,
         total,
         totalPages,
         selectedIds,
@@ -1481,7 +1477,6 @@ function IncidentsTableView({ model }: { model: IncidentsTableModel }) {
         setIncidentToDelete,
         searchInput,
         setSearchInput,
-        incidents,
         deleteIncident,
         isDeleting,
         bulkIncidentAction,

@@ -583,9 +583,6 @@ function UsersFilters({ model }: { model: UsersTableModel }) {
 
 function UsersTableDataTable4({ model }: { model: UsersTableModel }) {
     const {
-        searchQuery,
-        roleFilter,
-        statusFilter,
         setDeletingUser,
         isLoading,
         banMutation,
@@ -1007,7 +1004,7 @@ function UsersTableDialog5({ model }: { model: UsersTableModel }) {
     );
 }
 function UsersTableView({ model }: { model: UsersTableModel }) {
-    const { page, deletingUser, setDeletingUser, deleteMutation } = model;
+    const { deletingUser, setDeletingUser, deleteMutation } = model;
     return (
         <div className="space-y-5">
             <UsersTableDialog1 model={model} />

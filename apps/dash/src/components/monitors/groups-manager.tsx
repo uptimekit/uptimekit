@@ -371,7 +371,6 @@ function GroupsManagerView({ model }: { model: GroupsManagerModel }) {
         deleteOpen,
         setDeleteOpen,
         deletingGroupRef,
-        groups,
         groupPaths,
         isUpdating,
         deleteGroup,

@@ -463,7 +463,7 @@ function NotificationsTableFiltersSection5({
 }: {
     model: NotificationsTableModel;
 }) {
-    const { setFilters, typeFilter, page } = model;
+    const { setFilters, typeFilter } = model;
     return (
         <>
             {availableIntegrations?.map((integrationMeta) => {
@@ -499,7 +499,7 @@ function NotificationsTableFiltersSection6({
 }: {
     model: NotificationsTableModel;
 }) {
-    const { setFilters, pageSizeParam, page, pageSize } = model;
+    const { setFilters, pageSizeParam, pageSize } = model;
     return (
         <div className="px-2">
             <Select
@@ -538,13 +538,11 @@ function NotificationsTableFiltersSection4({
     model: NotificationsTableModel;
 }) {
     const {
-        filters,
         setFilters,
         statusFilter,
         directionFilter,
         typeFilter,
         defaultFilter,
-        page,
         activeFilterCount,
         clearFilters,
     } = model;
@@ -767,7 +765,6 @@ function NotificationsTableDataTable9({
         setSelectedIntegration,
         setSelectedConfig,
         setConfigToRemove,
-        filters,
         isLoadingConfigured,
         testMutation,
         paginatedNotifications,
