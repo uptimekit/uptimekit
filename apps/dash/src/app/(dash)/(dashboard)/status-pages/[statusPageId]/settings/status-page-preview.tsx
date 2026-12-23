@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import type { SettingsFormApi } from "./settings-form";
 
 const TYPING_PAUSE_MS = 400;
+// Narrower than this and themes switch to their phone layout.
+const DESKTOP_WIDTH = 1100;
 
 /** The page with these settings and sample data, before anything is saved. */
 export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
@@ -15,6 +17,10 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
     const [device, setDevice] = useState("desktop");
     const values = useWatch({ control: form.control });
     const frame = useRef<HTMLIFrameElement>(null);
+    const box = useRef<HTMLDivElement>(null);
+    const [boxWidth, setBoxWidth] = useState(DESKTOP_WIDTH);
+    const scale =
+        device === "desktop" ? Math.min(1, boxWidth / DESKTOP_WIDTH) : 1;
     const draft = JSON.stringify({
         state,
         name: values.name ?? "",
@@ -34,6 +40,15 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
             uppies: values.uppies,
         },
     });
+
+    useEffect(() => {
+        if (!box.current) return;
+        const observer = new ResizeObserver(([entry]) =>
+            setBoxWidth(entry.contentRect.width),
+        );
+        observer.observe(box.current);
+        return () => observer.disconnect();
+    }, []);
 
     useEffect(() => {
         const send = () =>
@@ -58,7 +73,7 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
     }, [draft]);
 
     return (
-        <section className="space-y-4">
+        <section className="@5xl:sticky @5xl:top-6 @5xl:col-start-2 @5xl:row-start-1 flex @5xl:h-[calc(100dvh-8rem)] h-180 @5xl:min-h-96 min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto space-y-2">
                     <h2 className="font-semibold text-lg leading-none tracking-tight">
@@ -83,15 +98,25 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
                     </TabsList>
                 </Tabs>
             </div>
-            <iframe
-                title="Status page preview"
-                ref={frame}
-                src="/preview"
+            <div
+                ref={box}
                 className={cn(
-                    "mx-auto block h-[720px] w-full rounded-xl border bg-background",
+                    "mx-auto min-h-0 w-full flex-1 overflow-hidden rounded-xl border",
                     device === "phone" && "max-w-[390px]",
                 )}
-            />
+            >
+                <iframe
+                    title="Status page preview"
+                    ref={frame}
+                    src="/preview"
+                    className="block origin-top-left bg-background"
+                    style={{
+                        width: `${100 / scale}%`,
+                        height: `${100 / scale}%`,
+                        transform: `scale(${scale})`,
+                    }}
+                />
+            </div>
         </section>
     );
 }
