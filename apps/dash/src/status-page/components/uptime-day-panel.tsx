@@ -3,11 +3,11 @@
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { clampRange } from "@uptimekit/api/lib/time-ranges";
-import { type PointerEvent, type ReactNode, useState } from "react";
-import { formatEventDate } from "@/status-page/lib/status-event";
+import { type PointerEvent, useState } from "react";
 import {
     formatClockTime,
     formatDuration,
+    formatTooltipDate,
     getDayWindow,
 } from "@/status-page/lib/uptime";
 import { cn } from "@/status-page/lib/utils";
@@ -27,17 +27,10 @@ const LAYER_ORDER: StatusType[] = [
     "major_outage",
 ];
 
+const HOUR_LABELS = ["12 AM", "6 AM", "12 PM", "6 PM", "12 AM UTC"];
+
 // Past this point the time label would run off the right edge.
 const LABEL_FLIP_RATIO = 0.75;
-
-function StatusIcon({ status }: { status: StatusType }) {
-    return (
-        <FontAwesomeIcon
-            icon={statusConfig[status].icon}
-            className={cn("h-4 w-4 shrink-0", statusConfig[status].color)}
-        />
-    );
-}
 
 function getEmptyDayLabel(status: StatusType): string {
     if (status === "operational") return "No downtime reported";
@@ -58,38 +51,6 @@ export function getDaySummary(day: UptimeDay): string {
         parts.push(`${formatDuration(maintenanceMs)} maintenance`);
     }
     return parts.join(" · ");
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2.5">
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="mt-0.5 flex items-center gap-1.5 truncate font-medium tabular-nums">
-                {children}
-            </dd>
-        </div>
-    );
-}
-
-function DayFacts({ day }: { day: UptimeDay }) {
-    const { downtimeMs = 0, status } = day;
-    const hasData = status !== "unknown";
-
-    return (
-        <dl className="grid @lg:grid-cols-4 grid-cols-2 gap-2">
-            <Fact label="Date">{formatEventDate(new Date(day.date))}</Fact>
-            <Fact label="Downtime">
-                {downtimeMs > 0 ? formatDuration(downtimeMs) : "None"}
-            </Fact>
-            <Fact label="Uptime">
-                {hasData ? `${day.uptime.toFixed(2)}%` : "No data"}
-            </Fact>
-            <Fact label="Status">
-                <StatusIcon status={status} />
-                <span className="truncate">{statusConfig[status].label}</span>
-            </Fact>
-        </dl>
-    );
 }
 
 function EventRow({
@@ -168,68 +129,84 @@ export function UptimeDayPanel({ day }: { day: UptimeDay }) {
     };
 
     return (
-        <div className="@container text-sm">
-            <DayFacts day={day} />
-            {events.length > 0 ? (
-                <>
-                    <div className="-mx-2 mt-2 max-h-40 overflow-y-auto px-2 py-0.5">
-                        {events.map((event) => (
-                            <EventRow
-                                key={event.id}
-                                event={event}
-                                isHighlighted={event === highlighted}
-                            />
+        <div className="text-sm">
+            <p className="flex flex-wrap justify-between gap-x-4">
+                <span className="font-medium">
+                    {formatTooltipDate(day.date)}
+                </span>
+                <span className="text-muted-foreground">
+                    {getDaySummary(day)}
+                </span>
+            </p>
+            {/* The padding is the scrub target and the room for the hours. */}
+            <div
+                className="relative cursor-crosshair touch-pan-y pt-2 pb-5"
+                aria-hidden="true"
+                onPointerDown={handleScrub}
+                onPointerMove={handleScrub}
+                onPointerLeave={() => setCursorMs(null)}
+            >
+                <div className="relative h-2.5 overflow-hidden rounded-full bg-status-unknown/25">
+                    {day.status === "unknown" ? null : (
+                        <div
+                            className="absolute inset-y-0 left-0 bg-status-operational"
+                            style={{ width: `${toPercent(observed.endMs)}%` }}
+                        />
+                    )}
+                    {layers.map(({ event, ...range }) => (
+                        <div
+                            key={`${event.id}-${range.startMs}`}
+                            className={cn(
+                                "absolute inset-y-0 min-w-[3px]",
+                                statusConfig[event.status].bgColor,
+                            )}
+                            style={{
+                                left: `${toPercent(range.startMs)}%`,
+                                width: `${toPercent(range.endMs) - toPercent(range.startMs)}%`,
+                            }}
+                        />
+                    ))}
+                </div>
+                {cursorMs === null ? (
+                    <div className="absolute inset-x-0 bottom-0 h-4 text-muted-foreground text-xs tabular-nums leading-4">
+                        {HOUR_LABELS.map((label, index) => (
+                            <span
+                                key={label}
+                                className="absolute -translate-x-1/2 whitespace-nowrap first:translate-x-0 last:-translate-x-full max-sm:even:hidden"
+                                style={{ left: `${index * 25}%` }}
+                            >
+                                {label}
+                            </span>
                         ))}
                     </div>
-                    {/* The padding is the scrub target and the room for the time label. */}
+                ) : (
                     <div
-                        className="relative cursor-crosshair touch-pan-y pt-1.5 pb-4"
-                        aria-hidden="true"
-                        onPointerDown={handleScrub}
-                        onPointerMove={handleScrub}
-                        onPointerLeave={() => setCursorMs(null)}
+                        className="pointer-events-none absolute inset-y-0 w-0.5 bg-muted-foreground"
+                        style={{ left: `${toPercent(cursorMs)}%` }}
                     >
-                        <div className="relative h-2 overflow-hidden rounded-full bg-status-unknown/25">
-                            <div
-                                className="absolute inset-y-0 left-0 bg-status-operational"
-                                style={{
-                                    width: `${toPercent(observed.endMs)}%`,
-                                }}
-                            />
-                            {layers.map(({ event, ...range }) => (
-                                <div
-                                    key={`${event.id}-${range.startMs}`}
-                                    className={cn(
-                                        "absolute inset-y-0 min-w-[3px]",
-                                        statusConfig[event.status].bgColor,
-                                    )}
-                                    style={{
-                                        left: `${toPercent(range.startMs)}%`,
-                                        width: `${toPercent(range.endMs) - toPercent(range.startMs)}%`,
-                                    }}
-                                />
-                            ))}
-                        </div>
-                        {cursorMs === null ? null : (
-                            <div
-                                className="pointer-events-none absolute inset-y-0 w-0.5 bg-muted-foreground"
-                                style={{ left: `${toPercent(cursorMs)}%` }}
-                            >
-                                <span
-                                    className={cn(
-                                        "absolute bottom-0 whitespace-nowrap text-xs tabular-nums leading-4",
-                                        toPercent(cursorMs) >
-                                            LABEL_FLIP_RATIO * 100
-                                            ? "right-2"
-                                            : "left-2",
-                                    )}
-                                >
-                                    {formatClockTime(cursorMs)} UTC
-                                </span>
-                            </div>
-                        )}
+                        <span
+                            className={cn(
+                                "absolute bottom-0 whitespace-nowrap text-xs tabular-nums leading-4",
+                                toPercent(cursorMs) > LABEL_FLIP_RATIO * 100
+                                    ? "right-2"
+                                    : "left-2",
+                            )}
+                        >
+                            {formatClockTime(cursorMs)} UTC
+                        </span>
                     </div>
-                </>
+                )}
+            </div>
+            {events.length > 0 ? (
+                <div className="-mx-2 mt-1 max-h-40 overflow-y-auto px-2 py-0.5">
+                    {events.map((event) => (
+                        <EventRow
+                            key={event.id}
+                            event={event}
+                            isHighlighted={event === highlighted}
+                        />
+                    ))}
+                </div>
             ) : null}
         </div>
     );

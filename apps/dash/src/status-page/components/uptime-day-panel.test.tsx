@@ -45,8 +45,8 @@ describe("UptimeDayPanel", () => {
             events: [event({})],
         });
 
-        expect(html).toContain("Nov 24, 2026");
-        expect(html).toContain("6h</dd>");
+        expect(html).toContain("Tuesday, Nov 24, 2026");
+        expect(html).toContain("6h affected");
         expect(html).toContain("6:00 AM – 12:00 PM UTC");
         expect(html).toContain('href="/incidents/incident"');
         expect(html).toContain("left:25%;width:25%");
@@ -61,11 +61,18 @@ describe("UptimeDayPanel", () => {
         expect(html).toContain('style="width:50%"');
     });
 
-    it("keeps a day without events short, with no timeline", () => {
+    it("draws the timeline on a day without events too", () => {
         const html = render({});
 
-        expect(html).toContain("None</dd>");
-        expect(html).toContain("100.00%");
+        expect(html).toContain("No downtime reported");
+        expect(html).toContain('style="width:100%"');
+        expect(html).toContain("12 PM");
+    });
+
+    it("does not call a day without data operational", () => {
+        const html = render({ status: "unknown" });
+
+        expect(html).toContain("No data for this day");
         expect(html).not.toContain("bg-status-operational");
     });
 
@@ -80,7 +87,7 @@ describe("UptimeDayPanel", () => {
         });
 
         expect(html).toContain("6:00 PM – 12:00 AM UTC");
-        expect(html).not.toContain("left:75%");
+        expect(html).not.toContain("left:75%;width");
     });
 
     it("draws an incident only where its monitor was not in maintenance", () => {

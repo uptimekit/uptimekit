@@ -144,7 +144,6 @@ export function UptimeDayTrigger({
                 ref={triggerRef}
                 role="slider"
                 tabIndex={0}
-                data-uptime-open={activeDay ? "" : undefined}
                 aria-label={`${label} daily uptime`}
                 aria-valuemin={1}
                 aria-valuemax={days.length}
