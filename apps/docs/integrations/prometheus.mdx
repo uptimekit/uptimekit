@@ -182,6 +182,8 @@ When **Auto-resolve** is enabled:
 
 This eliminates the need to manually resolve incidents when alerts clear, ensuring your status page accurately reflects current service status.
 
+If an alert fires again after its incident was resolved, UptimeKit opens a new incident.
+
 <Warning>
   Auto-resolve requires that your AlertManager sends both firing and resolved notifications to UptimeKit. Ensure your AlertManager route configuration doesn't filter out resolved alerts.
 </Warning>
