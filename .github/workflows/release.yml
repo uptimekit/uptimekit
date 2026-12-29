@@ -27,6 +27,14 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # Images are tagged from package.json, so a missed bump overwrites the previous release
+      - name: Check Tag Matches Version
+        run: |
+          jq -r 'select(.version) | "\(input_filename) \(.version)"' package.json apps/*/package.json |
+            awk -v want="${GITHUB_REF_NAME#v}" '
+              $2 != want { print "::error file=" $1 "::version is " $2 ", but the tag is v" want; bad = 1 }
+              END { exit (bad || NR == 0) }'
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
