@@ -24,6 +24,7 @@ import {
     isNull,
     ne,
     or,
+    type SQL,
     sql,
 } from "drizzle-orm";
 import { cache } from "react";
@@ -31,6 +32,11 @@ import {
     normalizeMonitorDisplayName,
     resolveMonitorDisplayName,
 } from "@/lib/status-page-monitor-name";
+import {
+    buildCutoffFilter,
+    buildEndedFilter,
+    effectiveEndAt,
+} from "./incident-filters";
 import {
     getIncidentHistoryCutoff,
     type IncidentHistoryPeriod,
@@ -112,10 +118,13 @@ async function getPublishedIncidentRecords(
         sortBy?: "startedAt" | "endedAt";
     },
 ) {
-    const filters = [eq(incidentStatusPage.statusPageId, statusPageId)];
+    const maintenanceOnly = options?.maintenanceOnly ?? false;
+    const filters: (SQL | undefined)[] = [
+        eq(incidentStatusPage.statusPageId, statusPageId),
+    ];
 
     filters.push(
-        options?.maintenanceOnly
+        maintenanceOnly
             ? eq(incident.severity, "maintenance")
             : ne(incident.severity, "maintenance"),
     );
@@ -125,20 +134,11 @@ async function getPublishedIncidentRecords(
     }
 
     if (options?.resolvedOnly) {
-        filters.push(isNotNull(incident.endedAt));
+        filters.push(buildEndedFilter(maintenanceOnly));
     }
 
     if (options?.cutoff) {
-        const cutoff = options.cutoff;
-        const cutoffFilter = or(
-            gte(incident.startedAt, cutoff),
-            isNull(incident.endedAt),
-            gte(incident.endedAt, cutoff),
-        );
-
-        if (cutoffFilter) {
-            filters.push(cutoffFilter);
-        }
+        filters.push(buildCutoffFilter(maintenanceOnly, options.cutoff));
     }
 
     let incidentIdsQuery = db
@@ -151,7 +151,7 @@ async function getPublishedIncidentRecords(
         .orderBy(
             desc(
                 options?.sortBy === "endedAt"
-                    ? incident.endedAt
+                    ? effectiveEndAt
                     : incident.startedAt,
             ),
         )
@@ -219,7 +219,7 @@ async function getPublishedIncidentRecords(
 
     const legacyFilters = [
         eq(statusPageReport.statusPageId, statusPageId),
-        options?.maintenanceOnly
+        maintenanceOnly
             ? eq(statusPageReport.severity, "maintenance")
             : ne(statusPageReport.severity, "maintenance"),
     ];
@@ -302,11 +302,11 @@ async function getPublishedIncidentRecords(
     const allRecords = [...records, ...legacyRecords].sort((a, b) => {
         const aDate =
             options?.sortBy === "endedAt"
-                ? a.incident.endedAt
+                ? (a.incident.endedAt ?? a.incident.plannedEndAt)
                 : a.incident.startedAt;
         const bDate =
             options?.sortBy === "endedAt"
-                ? b.incident.endedAt
+                ? (b.incident.endedAt ?? b.incident.plannedEndAt)
                 : b.incident.startedAt;
         return (bDate?.getTime() ?? 0) - (aDate?.getTime() ?? 0);
     });
