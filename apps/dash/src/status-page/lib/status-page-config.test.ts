@@ -98,6 +98,8 @@ describe("status page design normalization", () => {
         expect(accent({ accentHue: 290 })).toBe("violet");
         expect(accent({ accentHue: 150 })).toBe("lime");
         expect(accent({ accentHue: 5 })).toBe("pink");
+        expect(accent({ accentHue: 200 })).toBe("teal");
+        expect(accent({ accentHue: 220 })).toBe("sky");
         expect(accent({ accentHue: null })).toBe("mono");
         expect(accent({ accentHue: 5, accent: "sky" })).toBe("sky");
     });
