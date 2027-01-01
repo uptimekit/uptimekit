@@ -183,11 +183,57 @@ export const defaultUppiesLook: UppiesLook = {
     navLinks: "",
 };
 
+// Each accent is tuned by hand: one lightness for every hue looks washed out.
+export const beaconAccents = {
+    mono: { label: "Black and white", hue: null },
+    violet: {
+        label: "Violet",
+        hue: 305,
+        color: "oklch(0.52 0.19 305)",
+        foreground: "oklch(0.99 0 0)",
+    },
+    lime: {
+        label: "Lime",
+        hue: 128,
+        color: "oklch(0.86 0.2 128)",
+        foreground: "oklch(0.2 0.04 128)",
+    },
+    teal: {
+        label: "Teal",
+        hue: 194.8,
+        // The brightest teal sRGB can show. More chroma would differ between browsers.
+        color: "oklch(0.905 0.154 194.8)",
+        foreground: "oklch(0.2 0.03 180)",
+    },
+    sky: {
+        label: "Sky",
+        hue: 240,
+        color: "oklch(0.68 0.14 240)",
+        foreground: "oklch(0.2 0.04 240)",
+    },
+    pink: {
+        label: "Pink",
+        hue: 350,
+        color: "oklch(0.7 0.18 350)",
+        foreground: "oklch(0.2 0.04 350)",
+    },
+    orange: {
+        label: "Orange",
+        hue: 45,
+        color: "oklch(0.68 0.19 45)",
+        foreground: "oklch(0.2 0.04 45)",
+    },
+} as const;
+
+export type BeaconAccent = keyof typeof beaconAccents;
+
+export const beaconAccentNames = Object.keys(beaconAccents) as BeaconAccent[];
+
 export const beaconBackdrops = ["dither", "plain"] as const;
 
 export const beaconLookSchema = z.object({
-    // null keeps the page black and white, so only the status has a color.
-    accentHue: z.number().int().min(0).max(360).nullable(),
+    // mono keeps the page black and white, so only the status has a color.
+    accent: z.enum(beaconAccentNames),
     backdrop: z.enum(beaconBackdrops),
     corners: z.enum(uppiesCorners),
     font: z.enum(["allo", ...uppiesFonts]),
@@ -204,7 +250,7 @@ export const beaconLookSchema = z.object({
 export type BeaconLook = z.infer<typeof beaconLookSchema>;
 
 export const defaultBeaconLook: BeaconLook = {
-    accentHue: null,
+    accent: "mono",
     backdrop: "dither",
     corners: "soft",
     font: "allo",
@@ -217,9 +263,30 @@ export const defaultBeaconLook: BeaconLook = {
     navLinks: "",
 };
 
+// 5.4.0 saved any hue from 0 to 360 instead of a named accent.
+function getClosestAccent(savedHue: unknown): BeaconAccent {
+    if (typeof savedHue !== "number") return "mono";
+
+    let closest: BeaconAccent = "mono";
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (const name of beaconAccentNames) {
+        const { hue } = beaconAccents[name];
+        if (hue === null) continue;
+        const apart = Math.abs(hue - savedHue) % 360;
+        const distance = Math.min(apart, 360 - apart);
+        if (distance < closestDistance) {
+            closest = name;
+            closestDistance = distance;
+        }
+    }
+    return closest;
+}
+
 /** Keeps every valid choice and replaces the rest, so a bad value can't break a public page. */
 export function normalizeBeaconLook(raw: unknown): BeaconLook {
-    const values = raw && typeof raw === "object" ? raw : {};
+    const saved: Record<string, unknown> =
+        raw && typeof raw === "object" ? { ...raw } : {};
+    const values = { accent: getClosestAccent(saved.accentHue), ...saved };
     const { data, error } = beaconLookSchema.safeParse({
         ...defaultBeaconLook,
         ...values,

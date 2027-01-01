@@ -20,7 +20,7 @@ function getLinkedPageUrl(page: StatusPageRecord) {
     return page.domain ? getStatusPageUrl(page) : `/status/${page.slug}`;
 }
 
-async function toLinkedStatusPage(
+export async function toLinkedStatusPage(
     page: StatusPageRecord,
 ): Promise<LinkedStatusPage> {
     let status: LinkedStatusPage["status"] = null;

@@ -4,7 +4,6 @@ import {
     type ReactNode,
     type SyntheticEvent,
     useEffect,
-    useRef,
     useState,
 } from "react";
 import type { PreviewDraft } from "./actions";
@@ -27,19 +26,39 @@ export function PreviewFrame({
     render: (draft: PreviewDraft) => Promise<ReactNode>;
 }) {
     const [page, setPage] = useState<ReactNode>(null);
-    const latest = useRef(0);
 
     useEffect(() => {
-        const handleMessage = async ({
-            origin,
-            source,
-            data,
-        }: MessageEvent) => {
+        let waiting: PreviewDraft | null = null;
+        let isDrawing = false;
+
+        // Actions run one after another, so drafts that were replaced while
+        // one was being drawn are skipped instead of queued.
+        const drawLatest = async () => {
+            if (isDrawing) return;
+            isDrawing = true;
+            while (waiting) {
+                const draft: PreviewDraft = waiting;
+                waiting = null;
+                try {
+                    setPage(await render(draft));
+                } catch {
+                    // A short failure must not take away a working preview.
+                    setPage(
+                        (current) =>
+                            current ?? (
+                                <p className="p-6 text-sm">
+                                    The preview could not be loaded.
+                                </p>
+                            ),
+                    );
+                }
+            }
+            isDrawing = false;
+        };
+        const handleMessage = ({ origin, source, data }: MessageEvent) => {
             if (origin !== location.origin || source !== parent) return;
-            const request = ++latest.current;
-            const next = await render(data as PreviewDraft);
-            // A slower answer to an older draft must not replace a newer one.
-            if (request === latest.current) setPage(next);
+            waiting = data as PreviewDraft;
+            void drawLatest();
         };
         window.addEventListener("message", handleMessage);
         parent.postMessage(PREVIEW_READY, location.origin);

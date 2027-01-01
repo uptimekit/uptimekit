@@ -46,7 +46,8 @@ const announcementText = {
     amber: "text-status-degraded",
     red: "text-status-major-outage",
     neutral: "text-foreground",
-    accent: "text-primary",
+    // Lime and teal are too light to read as text on white.
+    accent: "text-primary *:text-foreground!",
 };
 
 const ditherStrength: Partial<Record<StatusType, number>> = {

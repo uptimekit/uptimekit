@@ -1,6 +1,8 @@
 "use client";
 
 import {
+    beaconAccentNames,
+    beaconAccents,
     beaconBackdrops,
     beaconLookSchema,
     uppiesAccentSwatches,
@@ -29,7 +31,6 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import type { SettingsFormApi } from "./settings-form";
 
 type LookPrefix = "beacon" | "uppies";
@@ -121,36 +122,65 @@ function LookSwitch({
     );
 }
 
-function AccentHueField({
-    form,
-    prefix,
-    description,
-}: {
-    form: SettingsFormApi;
-    prefix: LookPrefix;
-    description: string;
-}) {
+const swatchClassName =
+    "size-7 rounded-full border-2 border-transparent transition-transform hover:scale-110 aria-pressed:border-foreground aria-pressed:ring-2 aria-pressed:ring-background aria-pressed:ring-inset";
+
+function BeaconAccentField({ form }: { form: SettingsFormApi }) {
     return (
         <FormField
             control={form.control}
-            name={`${prefix}.accentHue`}
+            name="beacon.accent"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Accent color</FormLabel>
+                    <FormControl>
+                        <div
+                            role="group"
+                            aria-label="Accent color"
+                            className="flex flex-wrap items-center gap-2"
+                        >
+                            {beaconAccentNames.map((name) => {
+                                const accent = beaconAccents[name];
+                                return (
+                                    <button
+                                        key={name}
+                                        type="button"
+                                        aria-label={accent.label}
+                                        title={accent.label}
+                                        aria-pressed={field.value === name}
+                                        onClick={() => field.onChange(name)}
+                                        className={swatchClassName}
+                                        style={{
+                                            background:
+                                                accent.hue === null
+                                                    ? "var(--foreground)"
+                                                    : accent.color,
+                                        }}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </FormControl>
+                    <FormDescription>
+                        Buttons and focus rings, with a faint tint on the
+                        neutrals. Black and white leaves color to the status.
+                    </FormDescription>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    );
+}
+
+function UppiesAccentField({ form }: { form: SettingsFormApi }) {
+    return (
+        <FormField
+            control={form.control}
+            name="uppies.accentHue"
             render={({ field }) => (
                 <FormItem>
                     <FormLabel>Accent color</FormLabel>
                     <div className="flex flex-wrap items-center gap-2">
-                        {prefix === "beacon" ? (
-                            <button
-                                type="button"
-                                aria-label="Black and white"
-                                aria-pressed={field.value === null}
-                                onClick={() => field.onChange(null)}
-                                className={cn(
-                                    "size-7 rounded-full border-2 border-transparent bg-foreground transition-transform hover:scale-110",
-                                    field.value === null &&
-                                        "border-foreground ring-2 ring-background ring-inset",
-                                )}
-                            />
-                        ) : null}
                         {uppiesAccentSwatches.map((hue) => (
                             <button
                                 key={hue}
@@ -158,11 +188,7 @@ function AccentHueField({
                                 aria-label={`Hue ${hue}`}
                                 aria-pressed={field.value === hue}
                                 onClick={() => field.onChange(hue)}
-                                className={cn(
-                                    "size-7 rounded-full border-2 border-transparent transition-transform hover:scale-110",
-                                    field.value === hue &&
-                                        "border-foreground ring-2 ring-background ring-inset",
-                                )}
+                                className={swatchClassName}
                                 style={{
                                     background: `oklch(0.6 0.12 ${hue})`,
                                 }}
@@ -176,19 +202,17 @@ function AccentHueField({
                                 className="w-24"
                                 aria-label="Custom hue"
                                 placeholder="Hue"
-                                value={field.value ?? ""}
+                                value={field.value}
                                 onChange={(event) =>
-                                    field.onChange(
-                                        prefix === "beacon" &&
-                                            event.target.value === ""
-                                            ? null
-                                            : Number(event.target.value),
-                                    )
+                                    field.onChange(Number(event.target.value))
                                 }
                             />
                         </FormControl>
                     </div>
-                    <FormDescription>{description}</FormDescription>
+                    <FormDescription>
+                        Links, the brand name and focus rings. Any hue from 0 to
+                        360 keeps its contrast in light and dark.
+                    </FormDescription>
                     <FormMessage />
                 </FormItem>
             )}
@@ -325,11 +349,7 @@ export function BeaconLookSection({ form }: { form: SettingsFormApi }) {
             title="Look"
             description="Your colors, your type, and what the page shows."
         >
-            <AccentHueField
-                form={form}
-                prefix="beacon"
-                description="Buttons, links and a faint tint. Every hue from 0 to 360 stays readable in light and dark. Black and white leaves color to the status."
-            />
+            <BeaconAccentField form={form} />
             <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-6">
                 <LookSelect
                     form={form}
@@ -386,11 +406,7 @@ export function UppiesLookSection({ form }: { form: SettingsFormApi }) {
                 </>
             }
         >
-            <AccentHueField
-                form={form}
-                prefix="uppies"
-                description="Links, the brand name and focus rings. Any hue from 0 to 360 keeps its contrast in light and dark."
-            />
+            <UppiesAccentField form={form} />
             <div className="grid @3xl:grid-cols-3 grid-cols-1 gap-6">
                 <LookSelect
                     form={form}

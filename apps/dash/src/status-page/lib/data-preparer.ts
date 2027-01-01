@@ -48,14 +48,19 @@ const statusPageDataCache = createTtlCache<StatusPageData>({
     maxEntries: 500,
 });
 
-export function getStatusPageData(
+export async function getStatusPageData(
     pageConfig: StatusPageRecord,
     routeSlug?: string,
 ): Promise<StatusPageData> {
-    return statusPageDataCache.get(
-        `${pageConfig.id}\u001f${routeSlug ?? ""}`,
+    const config = prepareStatusPageConfig(pageConfig, routeSlug);
+    // Of all settings, only the bar range changes what is loaded.
+    const data = await statusPageDataCache.get(
+        [pageConfig.id, routeSlug ?? "", config.design.barDays].join("\u001f"),
         () => prepareStatusPageData(pageConfig, routeSlug),
     );
+    // The settings preview shares this cache, and its unsaved name and design
+    // must never reach the public page.
+    return { ...data, config };
 }
 
 function buildOperationalHistory(days = 90, endDate?: string): UptimeDay[] {

@@ -6,7 +6,7 @@
     /* Scrollbars follow the page, not the visitor's system. */
     color-scheme: light;
     background: var(--background);
-    --beacon-ink: oklch(0.27 0.008 var(--beacon-hue));
+    --beacon-ink: oklch(0.27 var(--beacon-tint, 0.008) var(--beacon-hue));
     --background: #fff;
     --foreground: var(--beacon-ink);
     --card: var(--background);
@@ -14,16 +14,17 @@
     --popover: var(--background);
     --popover-foreground: var(--foreground);
     --primary: var(--beacon-accent, var(--foreground));
-    --primary-foreground: var(--background);
+    --primary-foreground: var(--beacon-accent-foreground, var(--background));
     --secondary: oklch(0 0 0 / 0.045);
     --secondary-foreground: var(--foreground);
     --muted: oklch(0 0 0 / 0.045);
-    --muted-foreground: oklch(0.5 0.008 var(--beacon-hue));
+    --muted-foreground: oklch(0.5 var(--beacon-tint, 0.008) var(--beacon-hue));
     --accent: oklch(0 0 0 / 0.045);
     --accent-foreground: var(--foreground);
     --border: oklch(0 0 0 / 0.09);
     --input: oklch(0 0 0 / 0.12);
-    --ring: var(--primary);
+    /* Half text color, so the ring shows up next to light and dark accents alike. */
+    --ring: color-mix(in oklab, var(--primary), var(--foreground));
     --radius: var(--beacon-radius);
     --font-sans: var(--beacon-font), ui-sans-serif, system-ui, sans-serif;
     --beacon-tone: 11%;
@@ -31,11 +32,13 @@
 
 [data-theme="beacon"].dark {
     color-scheme: dark;
-    --background: oklch(0.165 0.008 var(--beacon-hue));
-    --foreground: oklch(0.97 0.004 var(--beacon-hue));
+    --background: oklch(0.165 var(--beacon-tint, 0.008) var(--beacon-hue));
+    --foreground: oklch(
+        0.97 calc(var(--beacon-tint, 0.008) / 2) var(--beacon-hue)
+    );
     --secondary: oklch(1 0 0 / 0.05);
     --muted: oklch(1 0 0 / 0.05);
-    --muted-foreground: oklch(0.68 0.008 var(--beacon-hue));
+    --muted-foreground: oklch(0.68 var(--beacon-tint, 0.008) var(--beacon-hue));
     --accent: oklch(1 0 0 / 0.05);
     --border: oklch(1 0 0 / 0.08);
     --input: oklch(1 0 0 / 0.12);

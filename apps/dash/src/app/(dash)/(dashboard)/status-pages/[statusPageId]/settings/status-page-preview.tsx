@@ -11,9 +11,14 @@ const TYPING_PAUSE_MS = 400;
 // Narrower than this and themes switch to their phone layout.
 const DESKTOP_WIDTH = 1100;
 
-/** The page with these settings and sample data, before anything is saved. */
-export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
-    const [state, setState] = useState("incident");
+/** The real page with these settings, before anything is saved. */
+export function StatusPagePreview({
+    form,
+    statusPageId,
+}: {
+    form: SettingsFormApi;
+    statusPageId: string;
+}) {
     const [device, setDevice] = useState("desktop");
     const values = useWatch({ control: form.control });
     const frame = useRef<HTMLIFrameElement>(null);
@@ -22,7 +27,7 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
     const scale =
         device === "desktop" ? Math.min(1, boxWidth / DESKTOP_WIDTH) : 1;
     const draft = JSON.stringify({
-        state,
+        statusPageId,
         name: values.name ?? "",
         design: {
             themeId: values.themeId,
@@ -38,7 +43,9 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
             defaultSectionCollapsed: values.defaultSectionCollapsed,
             beacon: values.beacon,
             uppies: values.uppies,
+            customCss: values.customCss,
         },
+        linkedStatusPageIds: values.linkedStatusPageIds ?? [],
     });
 
     useEffect(() => {
@@ -73,24 +80,16 @@ export function StatusPagePreview({ form }: { form: SettingsFormApi }) {
     }, [draft]);
 
     return (
-        <section className="@5xl:sticky @5xl:top-6 @5xl:col-start-2 @5xl:row-start-1 flex @5xl:h-[calc(100dvh-8rem)] h-180 @5xl:min-h-96 min-w-0 flex-col gap-4">
+        <section className="@5xl:col-start-2 @5xl:row-start-1 flex @5xl:h-auto h-180 min-w-0 flex-col gap-4 @5xl:pb-6">
             <div className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto space-y-2">
                     <h2 className="font-semibold text-lg leading-none tracking-tight">
                         Preview
                     </h2>
                     <p className="text-muted-foreground text-sm">
-                        Sample data with your settings. Custom CSS shows on the
-                        real page only.
+                        Your page with these settings, before you save them.
                     </p>
                 </div>
-                <Tabs value={state} onValueChange={setState}>
-                    <TabsList aria-label="Page state">
-                        <TabsTab value="operational">All clear</TabsTab>
-                        <TabsTab value="incident">Incident</TabsTab>
-                        <TabsTab value="outage">Outage</TabsTab>
-                    </TabsList>
-                </Tabs>
                 <Tabs value={device} onValueChange={setDevice}>
                     <TabsList aria-label="Screen size">
                         <TabsTab value="desktop">Desktop</TabsTab>

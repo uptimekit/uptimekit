@@ -4,9 +4,9 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { faUpRightFromSquare } from "@/components/icons";
+import { DashboardHeaderActions } from "@/components/layout/dashboard-header-actions";
 import { useStatusPageDomain } from "@/components/providers/status-page-domain-provider";
 import { Button } from "@/components/ui/button";
-import { ListHeader } from "@/components/ui/list-header";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { getStatusPageUrl } from "@/lib/status-page-url";
 import { orpc } from "@/utils/orpc";
@@ -60,12 +60,12 @@ export function StatusPageNav({ statusPageId }: { statusPageId: string }) {
 
     return (
         <>
-            <ListHeader title={page?.name ?? "Status page"}>
-                {page && (
+            <h1 className="sr-only">{page?.name ?? "Status page"}</h1>
+            {page && (
+                <DashboardHeaderActions>
                     <Button
                         variant="outline"
                         render={
-                            // biome-ignore lint/a11y/useAnchorContent: Button adds the text
                             <a
                                 href={getStatusPageUrl(page, domain)}
                                 target="_blank"
@@ -76,8 +76,8 @@ export function StatusPageNav({ statusPageId }: { statusPageId: string }) {
                         Open page
                         <FontAwesomeIcon icon={faUpRightFromSquare} />
                     </Button>
-                )}
-            </ListHeader>
+                </DashboardHeaderActions>
+            )}
             <Tabs value={activeTab}>
                 <TabsList variant="underline">
                     {items.map((item) => {

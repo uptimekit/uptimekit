@@ -373,9 +373,13 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
     const statusPageBaseDomain = getStatusPageBaseDomain(statusPageDomain);
     return (
         <Form {...form}>
-            <div data-full-width className="@container">
-                <div className="@5xl:grid @5xl:grid-cols-[32rem_minmax(0,1fr)] @7xl:grid-cols-[36rem_minmax(0,1fr)] gap-x-8 @5xl:space-y-0 space-y-10">
-                    <div className="@container @5xl:col-start-1 @5xl:row-start-1 min-w-0 @5xl:pb-16">
+            <div
+                data-full-width
+                className="@container relative min-h-96 flex-1"
+            >
+                {/* Side by side, this fills what is left of the panel and only the form scrolls, so the preview stays put. */}
+                <div className="@5xl:absolute @5xl:inset-x-0 @5xl:top-0 @5xl:-bottom-6 @5xl:grid @5xl:grid-cols-[34rem_minmax(0,1fr)] @7xl:grid-cols-[38rem_minmax(0,1fr)] @5xl:grid-rows-[minmax(0,1fr)] gap-x-8 @5xl:space-y-0 space-y-10">
+                    <div className="@container @5xl:col-start-1 @5xl:row-start-1 @5xl:-ms-1 min-w-0 @5xl:overflow-y-auto @5xl:ps-1 @5xl:pe-3 @5xl:pb-16">
                         <form
                             onSubmit={form.handleSubmit(submitSettings)}
                             className="mb-10 space-y-10"
@@ -438,10 +442,13 @@ export function SettingsForm({ statusPageId }: SettingsFormProps) {
                             />
                         </form>
                     </div>
-                    <StatusPagePreview form={form} />
+                    <StatusPagePreview
+                        form={form}
+                        statusPageId={statusPageId}
+                    />
                     {/* Last, so it stays in view over the preview below the form too. Beside it, it shares the form's cell. */}
                     <SaveBar
-                        className="@5xl:col-start-1 @5xl:row-start-1 @5xl:self-end"
+                        className="@5xl:col-start-1 @5xl:row-start-1 @5xl:me-3 @5xl:self-end"
                         visible={form.formState.isDirty}
                         isPending={updateStatusPage.isPending}
                         onSave={handleSaveChanges}
