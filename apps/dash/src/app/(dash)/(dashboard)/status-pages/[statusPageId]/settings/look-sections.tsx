@@ -134,7 +134,6 @@ function BeaconAccentField({ form }: { form: SettingsFormApi }) {
                 <FormItem>
                     <FormLabel>Accent color</FormLabel>
                     <FormControl>
-                        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need its own legend next to the label */}
                         <div
                             role="group"
                             aria-label="Accent color"

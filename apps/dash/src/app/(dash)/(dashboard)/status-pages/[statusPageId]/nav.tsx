@@ -66,7 +66,6 @@ export function StatusPageNav({ statusPageId }: { statusPageId: string }) {
                     <Button
                         variant="outline"
                         render={
-                            // biome-ignore lint/a11y/useAnchorContent: Button adds the text
                             <a
                                 href={getStatusPageUrl(page, domain)}
                                 target="_blank"

@@ -10,7 +10,7 @@ import {
     parseAsStringEnum,
     useQueryStates,
 } from "nuqs";
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
     faAnglesLeft,
     faAnglesRight,
