@@ -1,7 +1,7 @@
 "use server";
 
 import { MAX_LINKED_STATUS_PAGES } from "@uptimekit/api/lib/status-page-links";
-import { prepareStatusPageData } from "@/status-page/lib/data-preparer";
+import { getStatusPageData } from "@/status-page/lib/data-preparer";
 import { getStatusPageBySlug } from "@/status-page/lib/db-queries";
 import { toLinkedStatusPage } from "@/status-page/lib/linked-pages";
 import { loadThemeComponent } from "@/status-page/lib/theme-loader";
@@ -38,9 +38,8 @@ export async function renderPreview(draft: PreviewDraft) {
     const page = await getOwnStatusPage(draft.statusPageId);
     if (!page) return null;
 
-    // Not the cached page data: that belongs to the saved settings.
     const [data, linkedPages] = await Promise.all([
-        prepareStatusPageData(
+        getStatusPageData(
             {
                 ...page,
                 name: draft.name || page.name,
