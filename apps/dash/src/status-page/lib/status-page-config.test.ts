@@ -77,7 +77,7 @@ describe("status page design normalization", () => {
     it("keeps valid beacon choices and replaces only the invalid ones", () => {
         expect(
             normalizeBeaconLook({
-                accentHue: 25,
+                accent: "pink",
                 corners: "sharp",
                 font: "comic",
                 showUptime: "yes",
@@ -86,11 +86,20 @@ describe("status page design normalization", () => {
             }),
         ).toEqual({
             ...defaultBeaconLook,
-            accentHue: 25,
+            accent: "pink",
             corners: "sharp",
             tagline: "hi",
         });
         expect(normalizeBeaconLook("nonsense")).toEqual(defaultBeaconLook);
+    });
+
+    it("turns a hue saved by 5.4.0 into the closest beacon accent", () => {
+        const accent = (look: object) => normalizeBeaconLook(look).accent;
+        expect(accent({ accentHue: 290 })).toBe("violet");
+        expect(accent({ accentHue: 150 })).toBe("lime");
+        expect(accent({ accentHue: 5 })).toBe("pink");
+        expect(accent({ accentHue: null })).toBe("mono");
+        expect(accent({ accentHue: 5, accent: "sky" })).toBe("sky");
     });
 
     it("keeps valid uppies look choices and replaces invalid ones", () => {

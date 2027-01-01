@@ -8,9 +8,5 @@ interface SettingsPageProps {
 
 export default async function SettingsPage({ params }: SettingsPageProps) {
     const { statusPageId } = await params;
-    return (
-        <div className="space-y-6">
-            <SettingsForm statusPageId={statusPageId} />
-        </div>
-    );
+    return <SettingsForm statusPageId={statusPageId} />;
 }

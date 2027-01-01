@@ -10,8 +10,7 @@ import {
     parseAsStringEnum,
     useQueryStates,
 } from "nuqs";
-import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
     faAnglesLeft,
     faAnglesRight,
@@ -21,6 +20,7 @@ import {
     faGlobe,
     faUpDown,
 } from "@/components/icons";
+import { DashboardHeaderActions } from "@/components/layout/dashboard-header-actions";
 import { RechartsBoundary } from "@/components/monitors/recharts-boundary";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,16 +111,6 @@ type ChartStateUpdate = Partial<{
     sortBy: QuantileKey;
     selectedWorkerIds: string[];
 }>;
-
-function DashboardHeaderActions({ children }: { children: ReactNode }) {
-    const container = useSyncExternalStore(
-        () => () => undefined,
-        () => document.getElementById("dashboard-header-actions"),
-        () => null,
-    );
-
-    return container ? createPortal(children, container) : null;
-}
 
 const TIMING_COLORS: Record<TimingKey, string> = {
     dnsLookup: "#2563eb",

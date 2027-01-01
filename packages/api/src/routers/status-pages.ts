@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import {
     beaconLookSchema,
     newStatusPageThemeId,
+    normalizeBeaconLook,
     statusPageThemeIds,
     uppiesAnnouncementColors,
     uppiesCorners,
@@ -38,6 +39,14 @@ function getActiveOrganizationId(
     }
 
     return activeOrganizationId;
+}
+
+// Older versions saved other beacon fields. Clients can send back what they read.
+function withCurrentBeaconLook(design: unknown): unknown {
+    if (!design || typeof design !== "object" || !("beacon" in design)) {
+        return design;
+    }
+    return { ...design, beacon: normalizeBeaconLook(design.beacon) };
 }
 
 async function getValidatedLinkedStatusPageIds({
@@ -170,6 +179,7 @@ export const statusPagesRouter = {
                 const { password, ...pageData } = page;
                 return {
                     ...pageData,
+                    design: withCurrentBeaconLook(pageData.design),
                     hasPassword: !!password,
                     monitorsCount: monitorCountByPageId.get(page.id) ?? 0,
                     subscribers: subscriberCountByPageId.get(page.id) ?? 0,
@@ -267,6 +277,7 @@ export const statusPagesRouter = {
             const { password, ...pageData } = page;
             return {
                 ...pageData,
+                design: withCurrentBeaconLook(pageData.design),
                 hasPassword: !!password,
                 linkedStatusPages: links,
             };
