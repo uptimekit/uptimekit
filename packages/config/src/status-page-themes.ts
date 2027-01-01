@@ -201,7 +201,8 @@ export const beaconAccents = {
     teal: {
         label: "Teal",
         hue: 206.38,
-        color: "oklch(0.9134 0.502 206.38)",
+        // The brightest teal sRGB can show. More chroma would differ between browsers.
+        color: "oklch(0.905 0.154 194.8)",
         foreground: "oklch(0.2 0.03 180)",
     },
     sky: {
