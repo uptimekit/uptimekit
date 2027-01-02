@@ -586,6 +586,10 @@ footer {
     color: var(--muted);
 }
 
+.table:focus-visible {
+    border-radius: var(--radius-panel);
+}
+
 .table {
     position: relative;
     margin-top: var(--space-6);

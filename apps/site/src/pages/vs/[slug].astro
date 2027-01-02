@@ -45,7 +45,7 @@ const page = { ...other, path: `/vs/${other.slug}/` };
         </section>
         <section class="wrap">
             <h2>How they differ</h2>
-            <div class="table">
+            <div class="table" role="region" aria-label={`UptimeKit and ${other.name} compared`} tabindex="0">
                 <table>
                     <thead><tr><td></td><th scope="col">UptimeKit</th><th scope="col">{other.name}</th></tr></thead>
                     <tbody>

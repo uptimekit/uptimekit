@@ -21,8 +21,8 @@ const rows = [
         "Uptime Kuma",
         "/vs/uptime-kuma/",
         "One server, quick setup, most alert services",
-        "The server it runs on",
-        "That server’s check fails",
+        "The server it runs on, or public Globalping locations",
+        "A monitor fails its retries",
         "MIT",
     ],
     [
@@ -52,7 +52,7 @@ const rows = [
         </header>
         <section class="wrap">
             <h2>At a glance</h2>
-            <div class="table">
+            <div class="table" role="region" aria-label="Four uptime monitors compared" tabindex="0">
                 <table>
                     <thead><tr><th scope="col">Tool</th><th scope="col">Best for</th><th scope="col">Checks run from</th><th scope="col">Alerts when</th><th scope="col">License</th></tr></thead>
                     <tbody>

@@ -22,7 +22,7 @@ import {
 
         <h2>How many locations do you need?</h2>
         <p>Three is the smallest number that helps. With two, a majority means both, so one that still gets through hides the outage. More locations let you lose more of them:</p>
-        <div class="table">
+        <div class="table" role="region" aria-label="Locations needed for a majority" tabindex="0">
             <table>
                 <thead><tr><th scope="col">Locations</th><th scope="col">Needed for a majority</th><th scope="col">Wrong ones you can have</th></tr></thead>
                 <tbody>
@@ -58,8 +58,9 @@ import {
         <ol>
             <li><a href={`${docs}/installation/dashboard`}>Install the dashboard</a> on a server that isn’t part of what you monitor.</li>
             <li><a href={`${docs}/installation/worker`}>Start a worker</a> on three or more servers with different providers.</li>
-            <li>Create a monitor, select the workers, and keep “Most workers see it down” under Advanced settings.</li>
-            <li>Block one worker’s access to the target. The monitor should turn degraded without an alert. Block a second, and the alert should arrive.</li>
+            <li><a href={`${docs}/integrations`}>Connect a notification channel</a>, such as Discord, Telegram or ntfy, and send its test message.</li>
+            <li>Create a monitor, select the workers and the channel, and keep “Most workers see it down” under Advanced settings.</li>
+            <li>Block one worker’s access to the target. The monitor should turn degraded without an alert. Keep going until more than half are blocked, such as two of three or three of five, and the alert should arrive.</li>
         </ol>
         <p>Choosing a tool? See how <a href="/vs/">open-source uptime monitors compare</a>.</p>
     </article>

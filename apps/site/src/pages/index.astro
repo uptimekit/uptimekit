@@ -75,7 +75,7 @@ const faqs = [
     <div>
       <h2>Put a worker anywhere.</h2>
       <p class="sub">A spare VPS, an office server, a machine at home. Each needs a key and your dashboard’s address.</p>
-      <pre><code set:text={compose} /></pre>
+      <pre tabindex="0"><code set:text={compose} /></pre>
     </div>
     <dl>
       <div><dt>No open ports</dt><dd>Workers call the dashboard, so they run behind NAT and firewalls.</dd></div>
@@ -108,13 +108,13 @@ const faqs = [
     <ol class="steps">
       <li>
         <h3>Get the files</h3>
-        <div class="cmd"><pre><code>curl -O https://raw.githubusercontent.com/uptimekit/uptimekit/main/docker-compose.yml
+        <div class="cmd"><pre tabindex="0"><code>curl -O https://raw.githubusercontent.com/uptimekit/uptimekit/main/docker-compose.yml
 curl -o .env https://raw.githubusercontent.com/uptimekit/uptimekit/main/.env.example</code></pre><button class="button" type="button" hidden>Copy</button></div>
       </li>
       <li>
         <h3>Set APP_URL and APP_SECRET, then start it</h3>
         <p>Both go in <code>.env</code>. <code>openssl rand -hex 32</code> makes a good secret.</p>
-        <div class="cmd"><pre><code>docker compose up -d</code></pre><button class="button" type="button" hidden>Copy</button></div>
+        <div class="cmd"><pre tabindex="0"><code>docker compose up -d</code></pre><button class="button" type="button" hidden>Copy</button></div>
       </li>
       <li>
         <h3>Add workers</h3>
