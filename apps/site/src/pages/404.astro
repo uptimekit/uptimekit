@@ -1,0 +1,21 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const page = {
+    path: "/404/",
+    title: "Page not found",
+    description: "This page doesn’t exist.",
+    updated: "",
+};
+---
+
+<Layout page={page} noindex>
+    <section class="wrap page-head">
+        <h1>There’s no page here.</h1>
+        <p class="lede">The address may be mistyped, or the page has moved.</p>
+        <div class="actions">
+            <a class="button primary" href="/">Go to the home page</a>
+            <a class="button" href="https://docs.uptimekit.dev">Open the docs</a>
+        </div>
+    </section>
+</Layout>

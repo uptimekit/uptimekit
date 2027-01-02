@@ -1,0 +1,133 @@
+---
+import { Image } from "astro:assets";
+import overview from "../assets/overview.webp";
+import statusPage from "../assets/status-page.webp";
+import Faq from "../components/Faq.astro";
+import Layout from "../layouts/Layout.astro";
+import { faqSchema, home, summary } from "../lib/site";
+
+const compose = `services:
+  worker:
+    image: ghcr.io/uptimekit/worker:latest
+    restart: always
+    environment:
+      DASHBOARD_URL: https://uptime.example.com
+      WORKER_API_KEY: your_key`;
+
+const faqs = [
+    { question: "What is UptimeKit?", answer: summary },
+    {
+        question: "Is it free?",
+        answer: "Yes. UptimeKit is open source under the MIT license. You pay for your servers.",
+    },
+    {
+        question: "What does it need?",
+        answer: "Docker. One Compose file starts the dashboard, its PostgreSQL database and Apprise. Each worker is one more container.",
+    },
+    {
+        question: "What if the dashboard goes down?",
+        answer: "Workers keep checking and store their results, but alerts wait until it’s back. Run it away from the servers it watches, and have something small check the dashboard itself.",
+    },
+    {
+        question: "Can I move from Uptime Kuma?",
+        answer: "Yes. Enter your Kuma address and login, and UptimeKit copies your monitors, groups and tags. Then choose which workers check them.",
+    },
+];
+---
+
+<Layout page={home} schema={[faqSchema(faqs)]}>
+  <section class="wrap hero">
+    <div class="hero-text">
+      <h1>One bad route shouldn’t wake you up.</h1>
+      <p class="lede">Self-hosted uptime monitoring from many places. Get alerted when most of them agree.</p>
+      <div class="actions">
+        <a class="button primary" href="#install">Install UptimeKit</a>
+        <a class="button" href="https://demo.uptimekit.dev">Open the demo</a>
+      </div>
+    </div>
+
+    <form class="frame quorum" id="quorum" data-status="degraded" aria-label="Try the incident rule">
+      <fieldset class="rules">
+        <legend>How many workers must see it down?</legend>
+        <label><input type="radio" name="rule" value="any">Any</label>
+        <label><input type="radio" name="rule" value="majority" checked>Most</label>
+        <label><input type="radio" name="rule" value="all">Every</label>
+      </fieldset>
+      <fieldset class="panel workers">
+        <legend>Break a region</legend>
+        <label><input type="checkbox" name="down" checked><span>Frankfurt</span></label>
+        <label><input type="checkbox" name="down" checked><span>Virginia</span></label>
+        <label><input type="checkbox" name="down"><span>Singapore</span></label>
+        <label><input type="checkbox" name="down"><span>São Paulo</span></label>
+        <label><input type="checkbox" name="down"><span>Sydney</span></label>
+      </fieldset>
+      <p class="panel result" role="status"><strong id="verdict">Degraded</strong><span id="detail">2 of 5 see it down. 3 are needed, so nobody is woken up.</span></p>
+    </form>
+  </section>
+
+  <section class="wrap">
+    <h2>See what needs you first.</h2>
+    <p class="sub">Open incidents on top, then every monitor, worst first.</p>
+    <Image class="shot" src={overview} widths={[640, 1152, 2240]} sizes="(min-width: 75rem) 72rem, 100vw" alt="UptimeKit’s overview: a notice that the Virginia worker is offline, two open incidents, and a list of monitors with degraded ones at the top." />
+  </section>
+
+  <section class="wrap split">
+    <div>
+      <h2>Put a worker anywhere.</h2>
+      <p class="sub">A spare VPS, an office server, a machine at home. Each needs a key and your dashboard’s address.</p>
+      <pre><code set:text={compose} /></pre>
+    </div>
+    <dl>
+      <div><dt>No open ports</dt><dd>Workers call the dashboard, so they run behind NAT and firewalls.</dd></div>
+      <div><dt>Dead workers don’t vote</dt><dd>When one stops reporting, the others decide without it and you hear about it.</dd></div>
+      <div><dt>Results survive an outage</dt><dd>If the dashboard is unreachable, a worker keeps checking and sends up to 100,000 results later.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap split wide-right">
+    <div>
+      <h2>Tell people before they ask.</h2>
+      <p class="sub">Publish status pages on your own domain, with incidents, maintenance, history and email updates. Keep the internal ones behind a password.</p>
+      <p><a class="button" href="https://demo.uptimekit.dev/status/acme-status">See a live status page</a></p>
+    </div>
+    <Image class="shot" src={statusPage} widths={[640, 960, 1600]} sizes="(min-width: 60rem) 42rem, 100vw" alt="A public status page: a partial outage with its latest update and progress, above 90 days of uptime for each service." />
+  </section>
+
+  <section class="wrap">
+    <h2 class="hidden">Checks and alerts</h2>
+    <p class="statement">It checks <a href="https://docs.uptimekit.dev/features/monitor-types">HTTP, JSON, keywords, TCP, ping and DNS</a>, watches <a href="https://docs.uptimekit.dev/features/monitors">certificates</a>, and alerts through <a href="https://docs.uptimekit.dev/integrations">Discord, Slack, Telegram, ntfy, Google Chat, email, Apprise or webhooks</a>.</p>
+  </section>
+
+  <section class="wrap split">
+    <h2>Before you install.</h2>
+    <Faq faqs={faqs} />
+  </section>
+
+  <section class="wrap" id="install">
+    <h2>Running in three steps.</h2>
+    <ol class="steps">
+      <li>
+        <h3>Get the files</h3>
+        <div class="cmd"><pre><code>curl -O https://raw.githubusercontent.com/uptimekit/uptimekit/main/docker-compose.yml
+curl -o .env https://raw.githubusercontent.com/uptimekit/uptimekit/main/.env.example</code></pre><button class="button" type="button" hidden>Copy</button></div>
+      </li>
+      <li>
+        <h3>Set APP_URL and APP_SECRET, then start it</h3>
+        <p>Both go in <code>.env</code>. <code>openssl rand -hex 32</code> makes a good secret.</p>
+        <div class="cmd"><pre><code>docker compose up -d</code></pre><button class="button" type="button" hidden>Copy</button></div>
+      </li>
+      <li>
+        <h3>Add workers</h3>
+        <p>Create each one under Admin to get its key.</p>
+      </li>
+    </ol>
+    <div class="actions">
+      <a class="button primary" href="https://docs.uptimekit.dev/installation/dashboard">Read the install guide</a>
+      <a class="button" href="https://docs.uptimekit.dev/installation/worker">Set up a worker</a>
+    </div>
+  </section>
+</Layout>
+
+<script>
+    import "../lib/quorum-demo.js";
+</script>

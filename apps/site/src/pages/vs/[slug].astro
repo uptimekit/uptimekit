@@ -1,0 +1,74 @@
+---
+import Faq from "../../components/Faq.astro";
+import Layout from "../../layouts/Layout.astro";
+import { comparisons } from "../../lib/comparisons";
+import {
+    articleSchema,
+    breadcrumbSchema,
+    faqSchema,
+    formatDate,
+} from "../../lib/site";
+
+export const getStaticPaths = () =>
+    comparisons.map((comparison) => ({
+        params: { slug: comparison.slug },
+        props: comparison,
+    }));
+
+const other = Astro.props;
+const page = { ...other, path: `/vs/${other.slug}/` };
+---
+
+<Layout
+    page={page}
+    article
+    schema={[
+        articleSchema(page),
+        breadcrumbSchema(["Compare", "/vs/"], [`UptimeKit vs ${other.name}`, page.path]),
+        faqSchema(other.faqs),
+    ]}
+>
+    <article>
+        <header class="wrap page-head">
+            <h1>UptimeKit vs {other.name}</h1>
+            <p class="lede">{other.answer}</p>
+        </header>
+        <section class="wrap split">
+            <div>
+                <h2>Choose {other.name} if</h2>
+                <ul class="picks">{other.chooseOther.map((reason) => <li>{reason}</li>)}</ul>
+            </div>
+            <div>
+                <h2>Choose UptimeKit if</h2>
+                <ul class="picks">{other.chooseUptimeKit.map((reason) => <li>{reason}</li>)}</ul>
+            </div>
+        </section>
+        <section class="wrap">
+            <h2>How they differ</h2>
+            <div class="table">
+                <table>
+                    <thead><tr><td></td><th scope="col">UptimeKit</th><th scope="col">{other.name}</th></tr></thead>
+                    <tbody>
+                        {other.rows.map(([label, ours, theirs]) => <tr><th scope="row">{label}</th><td>{ours}</td><td>{theirs}</td></tr>)}
+                    </tbody>
+                </table>
+            </div>
+            <p class="note">
+                Checked on <time datetime={other.updated}>{formatDate(other.updated)}</time> against {other.name} {other.version}. We make UptimeKit, so check the sources:{" "}
+                {other.sources.map(([label, url], index) => <>{index > 0 && ", "}<a href={url}>{label}</a></>)}.
+            </p>
+        </section>
+        <section class="wrap split">
+            <h2>Questions</h2>
+            <Faq faqs={other.faqs} />
+        </section>
+        <section class="wrap">
+            <h2>Try it first.</h2>
+            <p class="sub">The demo is a full copy with sample data. Nothing to install.</p>
+            <div class="actions">
+                <a class="button primary" href="https://demo.uptimekit.dev">Open the demo</a>
+                <a class="button" href="/#install">Install UptimeKit</a>
+            </div>
+        </section>
+    </article>
+</Layout>
