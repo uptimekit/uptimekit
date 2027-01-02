@@ -10,6 +10,7 @@
         "includes": [
             "**",
             "!**/.next",
+            "!**/.astro",
             "!**/dist",
             "!**/.turbo",
             "!**/dev-dist",
@@ -78,5 +79,18 @@
         "parser": {
             "tailwindDirectives": true
         }
-    }
+    },
+    "overrides": [
+        {
+            "includes": ["**/*.astro"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "noUnusedImports": "off",
+                        "noUnusedVariables": "off"
+                    }
+                }
+            }
+        }
+    ]
 }

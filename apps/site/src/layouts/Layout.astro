@@ -1,0 +1,72 @@
+---
+import allo from "../fonts/allo-latin.woff2?url";
+import "../styles/global.css";
+import { comparisons } from "../lib/comparisons";
+import { docs, github, guide, jsonLd, origin, type Page } from "../lib/site";
+
+interface Props {
+    page: Page;
+    article?: boolean;
+    noindex?: boolean;
+    schema?: object[];
+}
+
+const { page, article = false, noindex = false, schema = [] } = Astro.props;
+const title = page.title.includes("UptimeKit")
+    ? page.title
+    : `${page.title} | UptimeKit`;
+const url = origin + page.path;
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={page.description} />
+        {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+        {!noindex && <meta name="robots" content="max-image-preview:large, max-snippet:-1" />}
+        <meta name="color-scheme" content="dark light" />
+        <meta property="og:type" content={article ? "article" : "website"} />
+        <meta property="og:site_name" content="UptimeKit" />
+        <meta property="og:title" content={page.title} />
+        <meta property="og:description" content={page.description} />
+        <meta property="og:url" content={url} />
+        <meta property="og:image" content={`${origin}/og.png`} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="UptimeKit’s overview, with open incidents above a list of monitors" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="sitemap" href="/sitemap.xml" />
+        <link rel="preload" href={allo} as="font" type="font/woff2" crossorigin />
+        {!noindex && <script is:inline type="application/ld+json" set:html={jsonLd(schema)} />}
+    </head>
+    <body>
+        <a class="skip" href="#main">Skip to content</a>
+        <header class="wrap nav">
+            <a class="brand" href="/">
+                <svg viewBox="0 143 1500 1430" width="24" height="23" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M300 142.917C134.314 142.917 0 270.889 0 428.75V1286.25C0 1444.11 134.314 1572.08 300 1572.08H1200C1365.69 1572.08 1500 1444.11 1500 1286.25V428.75C1500 270.889 1365.69 142.917 1200 142.917H300ZM412.5 696.719H786.169L346.209 1115.9L478.793 1242.22L918.75 823.039V1179.06H1106.25V607.396C1106.25 558.065 1064.28 518.073 1012.5 518.073H412.5V696.719Z"></path></svg>
+                UptimeKit
+            </a>
+            <nav aria-label="Main">
+                <a href={docs}>Docs</a>
+                <a href="/vs/">Compare</a>
+                <a href={guide.path}>Guide</a>
+                <a href={github}>GitHub</a>
+            </nav>
+        </header>
+        <main id="main"><slot /></main>
+        <footer class="wrap">
+            <p>UptimeKit, MIT licensed.</p>
+            <nav aria-label="Footer">
+                {comparisons.map(({ slug, name }) => <a href={`/vs/${slug}/`}>vs {name}</a>)}
+                <a href={`${docs}/changelog`}>Changelog</a>
+                <a href={`${github}/issues`}>Report a bug</a>
+                <a href="https://github.com/sponsors/irazvan2745">Sponsor</a>
+            </nav>
+        </footer>
+    </body>
+</html>

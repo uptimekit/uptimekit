@@ -1,0 +1,72 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { comparisons } from "../../lib/comparisons";
+import {
+    articleSchema,
+    breadcrumbSchema,
+    compare,
+    formatDate,
+} from "../../lib/site";
+
+const rows = [
+    [
+        "UptimeKit",
+        "",
+        "Teams that check from several places",
+        "Your workers, several per monitor",
+        "Any, most or every worker",
+        "MIT",
+    ],
+    [
+        "Uptime Kuma",
+        "/vs/uptime-kuma/",
+        "One server, quick setup, most alert services",
+        "The server it runs on, or public Globalping locations",
+        "A monitor fails its retries",
+        "MIT",
+    ],
+    [
+        "Gatus",
+        "/vs/gatus/",
+        "Monitoring as YAML in Git",
+        "The server it runs on",
+        "That server’s check fails",
+        "Apache 2.0",
+    ],
+    [
+        "OneUptime",
+        "/vs/oneuptime/",
+        "On-call, logs and traces in one platform",
+        "Your probes, several per monitor",
+        "A number of probes you set",
+        "Apache 2.0, plus an enterprise license",
+    ],
+];
+---
+
+<Layout page={compare} article schema={[articleSchema(compare), breadcrumbSchema(["Compare", compare.path])]}>
+    <article>
+        <header class="wrap page-head">
+            <h1>Open-source uptime monitors compared</h1>
+            <p class="lede">Uptime Kuma is the simplest, Gatus fits teams that keep everything in Git, OneUptime does the most, and UptimeKit is for checks from several places without a whole platform.</p>
+        </header>
+        <section class="wrap">
+            <h2>At a glance</h2>
+            <div class="table" role="region" aria-label="Four uptime monitors compared" tabindex="0">
+                <table>
+                    <thead><tr><th scope="col">Tool</th><th scope="col">Best for</th><th scope="col">Checks run from</th><th scope="col">Alerts when</th><th scope="col">License</th></tr></thead>
+                    <tbody>
+                        {rows.map(([name, url, ...cells]) => <tr><th scope="row">{url ? <a href={url}>{name}</a> : name}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>)}
+                    </tbody>
+                </table>
+            </div>
+            <p class="note">Checked on <time datetime={compare.updated}>{formatDate(compare.updated)}</time>. We make UptimeKit. Each comparison links to the other project’s own docs.</p>
+        </section>
+        <section class="wrap">
+            <h2>Which one should you use?</h2>
+            <dl class="answers">
+                {comparisons.map(({ name, slug, answer }) => <div><dt><a href={`/vs/${slug}/`}>UptimeKit or {name}</a></dt><dd>{answer}</dd></div>)}
+            </dl>
+        </section>
+    </article>
+</Layout>

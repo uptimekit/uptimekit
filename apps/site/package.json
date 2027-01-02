@@ -1,0 +1,18 @@
+{
+    "name": "@uptimekit/site",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "astro dev",
+        "build": "astro build",
+        "preview": "astro preview",
+        "check-types": "astro sync && tsc --noEmit"
+    },
+    "dependencies": {
+        "astro": "^7.5.2",
+        "sharp": "^0.35.6"
+    },
+    "devDependencies": {
+        "typescript": "^7.0.2"
+    }
+}

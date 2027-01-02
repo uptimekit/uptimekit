@@ -1,0 +1,67 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+    articleSchema,
+    breadcrumbSchema,
+    docs,
+    formatDate,
+    guide,
+} from "../../lib/site";
+---
+
+<Layout page={guide} article schema={[articleSchema(guide), breadcrumbSchema(["Guide", guide.path])]}>
+    <article class="wrap prose">
+        <header class="page-head">
+            <h1>{guide.title}</h1>
+            <p class="lede">Run the same check from at least three servers on different networks, and alert when more than half see the target down. That ignores one bad route and still catches a real outage.</p>
+            <p class="note">Updated <time datetime={guide.updated}>{formatDate(guide.updated)}</time> by the makers of UptimeKit. The advice works with any tool that checks from several places.</p>
+        </header>
+
+        <h2>Why one location isn’t enough</h2>
+        <p>A monitor on one server can’t tell “the site is down” from “I can’t reach the site”. A routing problem, a DNS failure or a full disk on that server all look like an outage. It also goes silent when its own server dies, which is easy to miss.</p>
+
+        <h2>How many locations do you need?</h2>
+        <p>Three is the smallest number that helps. With two, a majority means both, so one that still gets through hides the outage. More locations let you lose more of them:</p>
+        <div class="table" role="region" aria-label="Locations needed for a majority" tabindex="0">
+            <table>
+                <thead><tr><th scope="col">Locations</th><th scope="col">Needed for a majority</th><th scope="col">Wrong ones you can have</th></tr></thead>
+                <tbody>
+                    <tr><th scope="row">1</th><td>1</td><td>0</td></tr>
+                    <tr><th scope="row">2</th><td>2</td><td>0</td></tr>
+                    <tr><th scope="row">3</th><td>2</td><td>1</td></tr>
+                    <tr><th scope="row">5</th><td>3</td><td>2</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Spread them over different providers, not only different cities. Three servers at one host share that host’s network problems.</p>
+
+        <h2>When should it alert?</h2>
+        <ul>
+            <li><strong>Most see it down.</strong> The right default. One broken location can’t wake you up, and one that still gets through can’t hide an outage.</li>
+            <li><strong>Any sees it down.</strong> For services that must work from every region. Expect more alerts.</li>
+            <li><strong>Every one sees it down.</strong> The quietest, and the riskiest: if Europe is down and one US server still connects, nobody is told.</li>
+        </ul>
+        <p>Add a short confirmation period for services that blip during deploys. Start counting when enough locations agree, not at the first failure.</p>
+
+        <h2>What goes wrong in practice</h2>
+        <h3>Dead locations keep voting</h3>
+        <p>If a location stops reporting, its last result was probably “up”. Count that, and it blocks every later alert. Leave out locations that haven’t reported within one check interval plus retries, and alert on the missing location separately.</p>
+        <h3>Clocks disagree</h3>
+        <p>We had this bug ourselves. A worker whose clock ran five minutes fast made the others’ results look old, so they were left out and it decided alone. Use one clock for all results, such as the central server’s, and don’t trust times from the future.</p>
+        <h3>Results arrive late</h3>
+        <p>A location that was cut off sends its stored results when it’s back. Sort them by when the check ran, and don’t let an old failure reopen an incident that has ended.</p>
+
+        <h2>Who watches the monitor?</h2>
+        <p>Checking from five places doesn’t help if one server collects the results and that server dies. Keep it away from what it monitors, and have a second, tiny monitor elsewhere check it and alert through a different channel.</p>
+
+        <h2>How to set it up with UptimeKit</h2>
+        <ol>
+            <li><a href={`${docs}/installation/dashboard`}>Install the dashboard</a> on a server that isn’t part of what you monitor.</li>
+            <li><a href={`${docs}/installation/worker`}>Start a worker</a> on three or more servers with different providers.</li>
+            <li><a href={`${docs}/integrations`}>Connect a notification channel</a>, such as Discord, Telegram or ntfy, and send its test message.</li>
+            <li>Create a monitor, select the workers and the channel, and keep “Most workers see it down” under Advanced settings.</li>
+            <li>Block one worker’s access to the target. The monitor should turn degraded without an alert. Keep going until more than half are blocked, such as two of three or three of five, and the alert should arrive.</li>
+        </ol>
+        <p>Choosing a tool? See how <a href="/vs/">open-source uptime monitors compare</a>.</p>
+    </article>
+</Layout>
