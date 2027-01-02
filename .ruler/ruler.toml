@@ -14,11 +14,11 @@ merge_strategy = "merge"
 # --- MCP Server Definitions ---
 [mcp_servers.context7]
 command = "npx"
-args = ["-y", "@upstash/context7-mcp"]
+args = ["-y", "@upstash/context7-mcp@4.9.22"]
 
 [mcp_servers.shadcn]
 command = "npx"
-args = ["shadcn@latest", "mcp"]
+args = ["shadcn@4.24.2", "mcp"]
 
 
 [mcp_servers.better-auth]
@@ -26,7 +26,7 @@ url = "https://mcp.chonkie.ai/better-auth/better-auth-builder/mcp"
 
 [mcp_servers.next-devtools]
 command = "npx"
-args = ["-y", "next-devtools-mcp@latest"]
+args = ["-y", "next-devtools-mcp@0.4.2"]
 
 # --- Global .gitignore Configuration ---
 [gitignore]
