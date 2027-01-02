@@ -314,17 +314,14 @@ export function getConfiguredWorkerStates(
 }
 
 /** How many of the reporting workers must see the target down. */
-function getRequiredDownWorkers(
-    quorum: IncidentQuorum,
-    reportingWorkers: number,
-) {
+function getRequiredDownWorkers(quorum: IncidentQuorum, workers: number) {
     switch (quorum) {
         case "any":
             return 1;
         case "majority":
-            return Math.floor(reportingWorkers / 2) + 1;
+            return Math.floor(workers / 2) + 1;
         default:
-            return reportingWorkers;
+            return workers;
     }
 }
 
@@ -354,26 +351,10 @@ export function getAggregateMonitorStatus(input: {
         input.workerStatusById,
     );
 
-    if (
-        input.configuredWorkerIds.length === 0 ||
-        !configuredWorkerStates.allWorkersReporting ||
-        configuredWorkerStates.states.some(
-            (state) => state.status === "pending",
-        )
-    ) {
-        return buildAggregateMonitorStatusResult({
-            configuredWorkerIds: input.configuredWorkerIds,
-            workerStatusById: input.workerStatusById,
-            configuredWorkerStates,
-            status: "pending",
-            downSince: null,
-            workerLabels: input.workerLabels,
-        });
-    }
-
+    // Decided first: once enough workers see it down, missing votes can't change it.
     const requiredDownWorkers = getRequiredDownWorkers(
         input.incidentQuorum ?? "all",
-        configuredWorkerStates.states.length,
+        input.configuredWorkerIds.length,
     );
     const downSinceMs = configuredWorkerStates.states
         .filter((state) => state.status === "down")
@@ -389,6 +370,23 @@ export function getAggregateMonitorStatus(input: {
             configuredWorkerStates,
             status: "down",
             downSince: new Date(outageSinceMs),
+            workerLabels: input.workerLabels,
+        });
+    }
+
+    if (
+        input.configuredWorkerIds.length === 0 ||
+        !configuredWorkerStates.allWorkersReporting ||
+        configuredWorkerStates.states.some(
+            (state) => state.status === "pending",
+        )
+    ) {
+        return buildAggregateMonitorStatusResult({
+            configuredWorkerIds: input.configuredWorkerIds,
+            workerStatusById: input.workerStatusById,
+            configuredWorkerStates,
+            status: "pending",
+            downSince: null,
             workerLabels: input.workerLabels,
         });
     }
@@ -616,7 +614,25 @@ export function getWorkerStatusSince(input: {
         return at;
     }
 
-    return previous.since ?? previous.timestamp;
+    // Results stored before clocks were aligned can be dated ahead of this one.
+    const since = previous.since ?? previous.timestamp;
+    return since > at ? at : since;
+}
+
+/**
+ * A retried older report must not replace a newer one. Stored reports dated in the
+ * future came from a wrong clock, so they never outrank a current one.
+ */
+export function isOutdatedReport(
+    previous: WorkerStatusSnapshot | undefined,
+    at: Date,
+    now: Date = new Date(),
+) {
+    return (
+        previous !== undefined &&
+        at < previous.timestamp &&
+        previous.timestamp <= now
+    );
 }
 
 // A dead worker must not veto an outage with its last "up" report.

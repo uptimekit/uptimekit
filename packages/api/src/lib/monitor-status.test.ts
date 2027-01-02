@@ -5,6 +5,7 @@ import {
     getReportingWorkerIds,
     getWorkerStatusSince,
     isAutomaticIncidentOpenEligible,
+    isOutdatedReport,
     type MonitorRuntimeStatus,
     resolveMonitorAggregateStatus,
     type WorkerStatusSnapshot,
@@ -164,6 +165,31 @@ describe("incident quorum", () => {
             at("10:03:00"),
         );
         expect(evaluate("all", downSince).downSince).toEqual(at("10:05:00"));
+    });
+
+    it("doesn't wait for a worker whose vote can't change the result", () => {
+        const withMissingWorker = (
+            incidentQuorum: "all" | "majority" | "any",
+            down: number,
+        ) =>
+            getAggregateMonitorStatus({
+                configuredWorkerIds: ["w0", "w1", "missing"],
+                workerStatusById: toMap(
+                    [0, 1].map((index) => [
+                        `w${index}`,
+                        {
+                            status: index < down ? "down" : "up",
+                            timestamp: at("10:10:00"),
+                        },
+                    ]),
+                ),
+                incidentQuorum,
+            }).status;
+
+        expect(withMissingWorker("any", 1)).toBe("down");
+        expect(withMissingWorker("majority", 2)).toBe("down");
+        expect(withMissingWorker("majority", 1)).toBe("pending");
+        expect(withMissingWorker("all", 2)).toBe("pending");
     });
 
     it("names the workers that still see it up", () => {
@@ -332,6 +358,36 @@ describe("reporting workers", () => {
         expect(result.startedAt?.toISOString()).toBe(
             "2026-04-26T10:01:30.000Z",
         );
+    });
+});
+
+describe("reports stored from a wrong clock", () => {
+    const now = new Date("2026-04-26T10:00:00Z");
+    const ahead = {
+        status: "down" as const,
+        timestamp: new Date("2026-04-26T10:04:00Z"),
+        since: new Date("2026-04-26T10:04:00Z"),
+    };
+
+    it("accepts a current report after a future-dated one", () => {
+        expect(isOutdatedReport(ahead, now, now)).toBe(false);
+    });
+
+    it("still ignores a retried older report", () => {
+        const stored = {
+            status: "up" as const,
+            timestamp: new Date("2026-04-26T09:59:00Z"),
+        };
+        const older = new Date("2026-04-26T09:58:00Z");
+
+        expect(isOutdatedReport(stored, older, now)).toBe(true);
+        expect(isOutdatedReport(undefined, older, now)).toBe(false);
+    });
+
+    it("doesn't start an outage in the future", () => {
+        expect(
+            getWorkerStatusSince({ previous: ahead, status: "down", at: now }),
+        ).toEqual(now);
     });
 });
 

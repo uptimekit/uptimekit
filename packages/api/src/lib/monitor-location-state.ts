@@ -68,7 +68,8 @@ export async function getLatestMonitorLocationStatuses(
 
 /**
  * Upsert the latest status per monitor location, ignoring entries older than
- * what is already stored so out-of-order batches cannot regress state.
+ * what is already stored so out-of-order batches cannot regress state. Stored
+ * entries dated in the future came from a wrong clock and are replaced.
  */
 export async function recordMonitorLocationStatuses(
     statuses: MonitorLocationStatus[],
@@ -101,6 +102,6 @@ export async function recordMonitorLocationStatuses(
                 timestamp: sql`excluded.timestamp`,
                 statusSince: sql`excluded.status_since`,
             },
-            setWhere: sql`excluded.timestamp >= ${monitorLocationState.timestamp}`,
+            setWhere: sql`excluded.timestamp >= ${monitorLocationState.timestamp} or ${monitorLocationState.timestamp} > ${new Date().toISOString()}::timestamp`,
         });
 }
