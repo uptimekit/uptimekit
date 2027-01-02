@@ -18,6 +18,7 @@ function metadata(name: string): MonitorEventMetadata {
             retryInterval: 20,
             incidentPendingDuration: 0,
             incidentRecoveryDuration: 0,
+            incidentQuorum: "all",
             publishIncidentToStatusPage: false,
         },
     };

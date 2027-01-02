@@ -1,5 +1,6 @@
 import { db } from "@uptimekit/db";
 import { incident, incidentMonitor } from "@uptimekit/db/schema/incidents";
+import type { IncidentQuorum } from "@uptimekit/db/schema/monitors";
 import { worker } from "@uptimekit/db/schema/workers";
 import { and, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import { getLatestMonitorLocationStatuses } from "./monitor-location-state";
@@ -30,7 +31,7 @@ export interface AggregateMonitorStatusResult
     extends ConfiguredWorkerStateResult {
     status: MonitorRuntimeStatus;
     lastCheck: Date | null;
-    allWorkersDownSince: Date | null;
+    downSince: Date | null;
     statusReason: string | null;
     affectedWorkerIds: string[];
     downWorkerIds: string[];
@@ -55,11 +56,12 @@ export interface MonitorWorkerAssignment extends MonitorCheckTiming {
     id: string;
     workerIds?: string[] | null;
     locations?: string[] | null;
+    incidentQuorum?: IncidentQuorum;
 }
 
 export interface AutomaticIncidentOpenEvaluation {
     eligible: boolean;
-    allWorkersDownSince: Date | null;
+    downSince: Date | null;
     triggerStatus: "down" | "degraded" | null;
     startedAt: Date | null;
     reason: string | null;
@@ -170,23 +172,7 @@ function getAggregateStatusReason(input: {
         return `Waiting for ${pendingWorkers.text} to report.`;
     }
 
-    if (input.status === "down") {
-        const downWorkerIds = getWorkerIdsWithStatus({
-            configuredWorkerIds: input.configuredWorkerIds,
-            workerStatusById: input.workerStatusById,
-            status: "down",
-        });
-        const downWorkers = formatWorkerSubject(
-            downWorkerIds.length > 0
-                ? downWorkerIds
-                : input.configuredWorkerIds,
-            input.workerLabels,
-        );
-
-        return `${downWorkers.text} ${downWorkers.verb} reporting down.`;
-    }
-
-    if (input.status !== "degraded") {
+    if (input.status !== "down" && input.status !== "degraded") {
         return null;
     }
 
@@ -237,7 +223,7 @@ function buildAggregateMonitorStatusResult(input: {
     workerStatusById: Map<string, WorkerStatusSnapshot>;
     configuredWorkerStates: ConfiguredWorkerStateResult;
     status: MonitorRuntimeStatus;
-    allWorkersDownSince: Date | null;
+    downSince: Date | null;
     workerLabels?: Map<string, string>;
 }): AggregateMonitorStatusResult {
     const downWorkerIds = getWorkerIdsWithStatus({
@@ -268,7 +254,7 @@ function buildAggregateMonitorStatusResult(input: {
                       ),
                   )
                 : null,
-        allWorkersDownSince: input.allWorkersDownSince,
+        downSince: input.downSince,
         statusReason: getAggregateStatusReason({
             status: input.status,
             configuredWorkerIds: input.configuredWorkerIds,
@@ -327,9 +313,22 @@ export function getConfiguredWorkerStates(
     };
 }
 
+/** How many of the reporting workers must see the target down. */
+function getRequiredDownWorkers(quorum: IncidentQuorum, workers: number) {
+    switch (quorum) {
+        case "any":
+            return 1;
+        case "majority":
+            return Math.floor(workers / 2) + 1;
+        default:
+            return workers;
+    }
+}
+
 export function getAggregateMonitorStatus(input: {
     configuredWorkerIds: string[];
     workerStatusById: Map<string, WorkerStatusSnapshot>;
+    incidentQuorum?: IncidentQuorum;
     isUnderMaintenance?: boolean;
     workerLabels?: Map<string, string>;
 }): AggregateMonitorStatusResult {
@@ -342,7 +341,7 @@ export function getAggregateMonitorStatus(input: {
                 states: [],
             },
             status: "maintenance",
-            allWorkersDownSince: null,
+            downSince: null,
             workerLabels: input.workerLabels,
         });
     }
@@ -351,6 +350,29 @@ export function getAggregateMonitorStatus(input: {
         input.configuredWorkerIds,
         input.workerStatusById,
     );
+
+    // Decided first: once enough workers see it down, missing votes can't change it.
+    const requiredDownWorkers = getRequiredDownWorkers(
+        input.incidentQuorum ?? "all",
+        input.configuredWorkerIds.length,
+    );
+    const downSinceMs = configuredWorkerStates.states
+        .filter((state) => state.status === "down")
+        .map((state) => (state.since ?? state.timestamp).getTime())
+        .sort((a, b) => a - b);
+    // The outage starts when the last worker the rule needs went down.
+    const outageSinceMs = downSinceMs[requiredDownWorkers - 1];
+
+    if (outageSinceMs !== undefined) {
+        return buildAggregateMonitorStatusResult({
+            configuredWorkerIds: input.configuredWorkerIds,
+            workerStatusById: input.workerStatusById,
+            configuredWorkerStates,
+            status: "down",
+            downSince: new Date(outageSinceMs),
+            workerLabels: input.workerLabels,
+        });
+    }
 
     if (
         input.configuredWorkerIds.length === 0 ||
@@ -364,28 +386,7 @@ export function getAggregateMonitorStatus(input: {
             workerStatusById: input.workerStatusById,
             configuredWorkerStates,
             status: "pending",
-            allWorkersDownSince: null,
-            workerLabels: input.workerLabels,
-        });
-    }
-
-    const allWorkersDown = configuredWorkerStates.states.every(
-        (state) => state.status === "down",
-    );
-
-    if (allWorkersDown) {
-        return buildAggregateMonitorStatusResult({
-            configuredWorkerIds: input.configuredWorkerIds,
-            workerStatusById: input.workerStatusById,
-            configuredWorkerStates,
-            status: "down",
-            allWorkersDownSince: new Date(
-                Math.max(
-                    ...configuredWorkerStates.states.map((state) =>
-                        (state.since ?? state.timestamp).getTime(),
-                    ),
-                ),
-            ),
+            downSince: null,
             workerLabels: input.workerLabels,
         });
     }
@@ -400,7 +401,7 @@ export function getAggregateMonitorStatus(input: {
             workerStatusById: input.workerStatusById,
             configuredWorkerStates,
             status: "maintenance",
-            allWorkersDownSince: null,
+            downSince: null,
             workerLabels: input.workerLabels,
         });
     }
@@ -413,7 +414,7 @@ export function getAggregateMonitorStatus(input: {
             workerStatusById: input.workerStatusById,
             configuredWorkerStates,
             status: "degraded",
-            allWorkersDownSince: null,
+            downSince: null,
             workerLabels: input.workerLabels,
         });
     }
@@ -424,7 +425,7 @@ export function getAggregateMonitorStatus(input: {
             workerStatusById: input.workerStatusById,
             configuredWorkerStates,
             status: "up",
-            allWorkersDownSince: null,
+            downSince: null,
             workerLabels: input.workerLabels,
         });
     }
@@ -434,7 +435,7 @@ export function getAggregateMonitorStatus(input: {
         workerStatusById: input.workerStatusById,
         configuredWorkerStates,
         status: "degraded",
-        allWorkersDownSince: null,
+        downSince: null,
         workerLabels: input.workerLabels,
     });
 }
@@ -445,6 +446,7 @@ export function isAutomaticIncidentOpenEligible(input: {
     activeIncident: { id: string } | undefined;
     eventTime: Date;
     incidentPendingDurationSeconds: number;
+    incidentQuorum?: IncidentQuorum;
     lastRecoveredAt?: Date | null;
     isUnderMaintenance?: boolean;
     workerLabels?: Map<string, string>;
@@ -452,7 +454,7 @@ export function isAutomaticIncidentOpenEligible(input: {
     if (input.activeIncident) {
         return {
             eligible: false,
-            allWorkersDownSince: null,
+            downSince: null,
             triggerStatus: null,
             startedAt: null,
             reason: null,
@@ -462,17 +464,15 @@ export function isAutomaticIncidentOpenEligible(input: {
     const aggregateStatus = getAggregateMonitorStatus({
         configuredWorkerIds: input.configuredWorkerIds,
         workerStatusById: input.workerStatusById,
+        incidentQuorum: input.incidentQuorum,
         isUnderMaintenance: input.isUnderMaintenance,
         workerLabels: input.workerLabels,
     });
 
-    if (
-        aggregateStatus.status !== "down" ||
-        !aggregateStatus.allWorkersDownSince
-    ) {
+    if (aggregateStatus.status !== "down" || !aggregateStatus.downSince) {
         return {
             eligible: false,
-            allWorkersDownSince: aggregateStatus.allWorkersDownSince,
+            downSince: aggregateStatus.downSince,
             triggerStatus: null,
             startedAt: null,
             reason: aggregateStatus.statusReason,
@@ -482,7 +482,7 @@ export function isAutomaticIncidentOpenEligible(input: {
     // Late or out-of-order reports can carry failures from before the last
     // recovery; those belong to the incident that recovery closed.
     const outageStartMs = Math.max(
-        aggregateStatus.allWorkersDownSince.getTime(),
+        aggregateStatus.downSince.getTime(),
         input.lastRecoveredAt?.getTime() ?? 0,
     );
     const durationMs = input.eventTime.getTime() - outageStartMs;
@@ -490,7 +490,7 @@ export function isAutomaticIncidentOpenEligible(input: {
 
     return {
         eligible,
-        allWorkersDownSince: aggregateStatus.allWorkersDownSince,
+        downSince: aggregateStatus.downSince,
         triggerStatus: eligible ? "down" : null,
         startedAt: eligible ? new Date(outageStartMs) : null,
         reason: aggregateStatus.statusReason,
@@ -614,7 +614,25 @@ export function getWorkerStatusSince(input: {
         return at;
     }
 
-    return previous.since ?? previous.timestamp;
+    // Results stored before clocks were aligned can be dated ahead of this one.
+    const since = previous.since ?? previous.timestamp;
+    return since > at ? at : since;
+}
+
+/**
+ * A retried older report must not replace a newer one. Stored reports dated in the
+ * future came from a wrong clock, so they never outrank a current one.
+ */
+export function isOutdatedReport(
+    previous: WorkerStatusSnapshot | undefined,
+    at: Date,
+    now: Date = new Date(),
+) {
+    return (
+        previous !== undefined &&
+        at < previous.timestamp &&
+        previous.timestamp <= now
+    );
 }
 
 // A dead worker must not veto an outage with its last "up" report.
@@ -832,6 +850,7 @@ export async function getAggregateMonitorStatusesForMonitors(
                 ),
                 now,
                 timing: monitorRecord,
+                incidentQuorum: monitorRecord.incidentQuorum,
             }),
         );
     }
@@ -845,6 +864,7 @@ export function resolveMonitorAggregateStatus(input: {
     isUnderMaintenance?: boolean;
     now?: Date;
     timing?: MonitorCheckTiming;
+    incidentQuorum?: IncidentQuorum;
 }): AggregateMonitorStatusResult {
     const now = input.now ?? new Date();
     const workerLabels = new Map(
@@ -902,7 +922,7 @@ export function resolveMonitorAggregateStatus(input: {
                 lastCheckTimestamps.length > 0
                     ? new Date(Math.max(...lastCheckTimestamps))
                     : null,
-            allWorkersDownSince: null,
+            downSince: null,
             statusReason: `${staleWorkers.text} ${staleWorkers.verb === "is" ? "has" : "have"} not reported recently.`,
             affectedWorkerIds: assignedWorkerIds,
             downWorkerIds: [],
@@ -930,6 +950,7 @@ export function resolveMonitorAggregateStatus(input: {
             (workerRecord) => workerRecord.id,
         ),
         workerStatusById: input.workerStatusById,
+        incidentQuorum: input.incidentQuorum,
         isUnderMaintenance: input.isUnderMaintenance,
         workerLabels: new Map(
             effectiveWorkers.map((workerRecord) => [
@@ -957,7 +978,7 @@ export async function getAggregateMonitorStatusForMonitor(
             lastCheck: null,
             allWorkersReporting: false,
             states: [],
-            allWorkersDownSince: null,
+            downSince: null,
             statusReason:
                 "Waiting for enough worker reports to determine status.",
             affectedWorkerIds: [],

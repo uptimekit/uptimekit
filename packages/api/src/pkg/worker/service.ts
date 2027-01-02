@@ -32,6 +32,7 @@ import {
     getWorkerStatusSince,
     isAutomaticIncidentOpenEligible,
     isAutomaticIncidentResolveEligible,
+    isOutdatedReport,
     normalizeMonitorStatus,
     type WorkerStatusSnapshot,
 } from "../../lib/monitor-status";
@@ -617,7 +618,10 @@ export async function processMonitorEvents(
 
 function getLatestReportTime(statuses: MonitorLocationStatus[]) {
     return new Date(
-        Math.max(...statuses.map((status) => status.timestamp.getTime())),
+        Math.min(
+            Date.now(),
+            Math.max(...statuses.map((status) => status.timestamp.getTime())),
+        ),
     );
 }
 
@@ -924,6 +928,7 @@ async function processMonitorEventGroup(input: {
                       timing: monitorConfig,
                   }),
                   workerStatusById,
+                  incidentQuorum: monitorConfig.incidentQuorum,
                   isUnderMaintenance,
               }).status
             : undefined;
@@ -933,11 +938,7 @@ async function processMonitorEventGroup(input: {
         const eventWorkerId = event.location || workerId;
 
         const previousWorkerStatus = workerStatusById.get(eventWorkerId);
-        // Like the stored state, a retried older report must not replace a newer one.
-        if (
-            previousWorkerStatus &&
-            eventTime < previousWorkerStatus.timestamp
-        ) {
+        if (isOutdatedReport(previousWorkerStatus, eventTime)) {
             continue;
         }
 
@@ -971,6 +972,7 @@ async function processMonitorEventGroup(input: {
         const aggregateStatus = getAggregateMonitorStatus({
             configuredWorkerIds: reportingWorkerIds,
             workerStatusById,
+            incidentQuorum: monitorConfig.incidentQuorum,
             isUnderMaintenance,
             workerLabels,
         });
@@ -1144,6 +1146,7 @@ async function processMonitorEventGroup(input: {
             eventTime,
             incidentPendingDurationSeconds:
                 monitorConfig.incidentPendingDuration,
+            incidentQuorum: monitorConfig.incidentQuorum,
             lastRecoveredAt,
             isUnderMaintenance,
             workerLabels,

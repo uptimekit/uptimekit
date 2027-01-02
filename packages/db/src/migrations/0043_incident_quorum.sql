@@ -1,0 +1,1 @@
+ALTER TABLE "monitor" ADD COLUMN "incident_quorum" text DEFAULT 'all' NOT NULL;

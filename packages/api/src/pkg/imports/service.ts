@@ -270,6 +270,7 @@ export async function commitImport(input: {
                 active: true,
                 incidentPendingDuration: 0,
                 incidentRecoveryDuration: 0,
+                incidentQuorum: "majority",
                 publishIncidentToStatusPage: false,
                 tagIds: m.tagNames
                     .map((name) => tagIdByName.get(name))

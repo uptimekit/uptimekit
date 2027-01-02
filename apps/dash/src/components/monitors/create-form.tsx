@@ -110,6 +110,7 @@ const baseSchema = withMonitorTimingRelations(
         notificationIds: z.array(z.string()).default([]),
         incidentPendingDuration: z.coerce.number().default(0),
         incidentRecoveryDuration: z.coerce.number().default(0),
+        incidentQuorum: z.enum(["all", "majority", "any"]).default("majority"),
         publishIncidentToStatusPage: z.boolean().default(true),
         workerIds: z.array(z.string()),
     }),
@@ -282,6 +283,12 @@ const confirmationPeriodOptions = [
     { label: "3 minutes", value: "180" },
     { label: "5 minutes", value: "300" },
     { label: "10 minutes", value: "600" },
+] as const;
+
+const incidentQuorumOptions = [
+    { label: "Most workers see it down", value: "majority" },
+    { label: "Every worker sees it down", value: "all" },
+    { label: "Any worker sees it down", value: "any" },
 ] as const;
 
 const recoveryPeriodOptions = [
@@ -1237,6 +1244,7 @@ function useCreateMonitorFormModel({
                 defaults.sslCertExpiryNotificationDays || 30,
             incidentPendingDuration: defaults.incidentPendingDuration || 0,
             incidentRecoveryDuration: defaults.incidentRecoveryDuration || 0,
+            incidentQuorum: defaults.incidentQuorum || "majority",
             publishIncidentToStatusPage:
                 defaults.publishIncidentToStatusPage ?? true,
             workerIds: defaults.workerIds || [],
@@ -1298,6 +1306,7 @@ function useCreateMonitorFormModel({
                 notificationIds,
                 incidentPendingDuration,
                 incidentRecoveryDuration,
+                incidentQuorum,
                 publishIncidentToStatusPage,
                 ...rest
             } = data;
@@ -1317,6 +1326,7 @@ function useCreateMonitorFormModel({
                     : {}),
                 incidentPendingDuration,
                 incidentRecoveryDuration,
+                incidentQuorum,
                 publishIncidentToStatusPage,
                 config: rest,
             };
@@ -2228,6 +2238,46 @@ function CreateMonitorFormContentSection8ContentSection7({
                         </FormItem>
                     );
                 }}
+            />
+            <FormField
+                control={form.control}
+                name="incidentQuorum"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Open an incident when</FormLabel>
+                        <Select
+                            onValueChange={field.onChange}
+                            value={field.value}
+                        >
+                            <FormControl>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue>
+                                        {
+                                            incidentQuorumOptions.find(
+                                                (option) =>
+                                                    option.value ===
+                                                    field.value,
+                                            )?.label
+                                        }
+                                    </SelectValue>
+                                </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                {incidentQuorumOptions.map(
+                                    ({ label, value }) => (
+                                        <SelectItem key={value} value={value}>
+                                            {label}
+                                        </SelectItem>
+                                    ),
+                                )}
+                            </SelectContent>
+                        </Select>
+                        <FormDescription>
+                            Workers that stopped reporting are not counted.
+                        </FormDescription>
+                        <FormMessage />
+                    </FormItem>
+                )}
             />
         </div>
     );

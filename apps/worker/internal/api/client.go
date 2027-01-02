@@ -89,6 +89,10 @@ func (c *Client) Heartbeat() ([]monitor.Config, error) {
 	}
 	defer resp.Body.Close()
 
+	if serverTime, err := http.ParseTime(resp.Header.Get("Date")); err == nil {
+		monitor.SetClockOffset(time.Until(serverTime))
+	}
+
 	// Parse response - REST API returns { monitors: [...] } directly
 	var response struct {
 		Monitors []monitor.Config `json:"monitors"`

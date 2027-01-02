@@ -11,6 +11,7 @@ export type MonitorEventConfig = Pick<
     | "retryInterval"
     | "incidentPendingDuration"
     | "incidentRecoveryDuration"
+    | "incidentQuorum"
     | "publishIncidentToStatusPage"
 >;
 

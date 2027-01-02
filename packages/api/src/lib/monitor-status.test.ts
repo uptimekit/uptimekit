@@ -5,6 +5,7 @@ import {
     getReportingWorkerIds,
     getWorkerStatusSince,
     isAutomaticIncidentOpenEligible,
+    isOutdatedReport,
     type MonitorRuntimeStatus,
     resolveMonitorAggregateStatus,
     type WorkerStatusSnapshot,
@@ -49,7 +50,7 @@ describe("aggregate monitor status", () => {
         });
 
         expect(result.status).toBe("down");
-        expect(result.allWorkersDownSince?.toISOString()).toBe(
+        expect(result.downSince?.toISOString()).toBe(
             "2026-04-26T10:00:05.000Z",
         );
         expect(result.lastCheck?.toISOString()).toBe(
@@ -79,7 +80,7 @@ describe("aggregate monitor status", () => {
         });
 
         expect(result.status).toBe("degraded");
-        expect(result.allWorkersDownSince).toBeNull();
+        expect(result.downSince).toBeNull();
         expect(result.statusReason).toBe(
             "worker-a is reporting down while worker-b is reporting up.",
         );
@@ -120,6 +121,81 @@ describe("aggregate monitor status", () => {
         });
 
         expect(result.status).toBe("maintenance");
+    });
+});
+
+describe("incident quorum", () => {
+    const at = (time: string) => new Date(`2026-04-26T${time}Z`);
+    const evaluate = (
+        incidentQuorum: "all" | "majority" | "any",
+        downSince: (string | null)[],
+    ) =>
+        getAggregateMonitorStatus({
+            configuredWorkerIds: downSince.map((_, index) => `w${index}`),
+            workerStatusById: toMap(
+                downSince.map((since, index) => [
+                    `w${index}`,
+                    {
+                        status: since ? "down" : "up",
+                        timestamp: at("10:10:00"),
+                        since: at(since ?? "09:00:00"),
+                    },
+                ]),
+            ),
+            incidentQuorum,
+        });
+
+    it.each([
+        ["any", ["10:01:00", null, null], "down"],
+        ["majority", ["10:01:00", null, null], "degraded"],
+        ["majority", ["10:01:00", "10:02:00", null], "down"],
+        ["majority", ["10:01:00", null], "degraded"],
+        ["majority", ["10:01:00"], "down"],
+        ["all", ["10:01:00", "10:02:00", null], "degraded"],
+        ["any", [null, null], "up"],
+    ] as const)("%s with %j is %s", (quorum, downSince, status) => {
+        expect(evaluate(quorum, [...downSince]).status).toBe(status);
+    });
+
+    it("dates the outage from the worker that completed the quorum", () => {
+        const downSince = ["10:05:00", "10:01:00", "10:03:00"];
+
+        expect(evaluate("any", downSince).downSince).toEqual(at("10:01:00"));
+        expect(evaluate("majority", downSince).downSince).toEqual(
+            at("10:03:00"),
+        );
+        expect(evaluate("all", downSince).downSince).toEqual(at("10:05:00"));
+    });
+
+    it("doesn't wait for a worker whose vote can't change the result", () => {
+        const withMissingWorker = (
+            incidentQuorum: "all" | "majority" | "any",
+            down: number,
+        ) =>
+            getAggregateMonitorStatus({
+                configuredWorkerIds: ["w0", "w1", "missing"],
+                workerStatusById: toMap(
+                    [0, 1].map((index) => [
+                        `w${index}`,
+                        {
+                            status: index < down ? "down" : "up",
+                            timestamp: at("10:10:00"),
+                        },
+                    ]),
+                ),
+                incidentQuorum,
+            }).status;
+
+        expect(withMissingWorker("any", 1)).toBe("down");
+        expect(withMissingWorker("majority", 2)).toBe("down");
+        expect(withMissingWorker("majority", 1)).toBe("pending");
+        expect(withMissingWorker("all", 2)).toBe("pending");
+    });
+
+    it("names the workers that still see it up", () => {
+        expect(
+            evaluate("majority", ["10:01:00", "10:02:00", null]).statusReason,
+        ).toBe("w0, w1 are reporting down while w2 is reporting up.");
     });
 });
 
@@ -282,6 +358,36 @@ describe("reporting workers", () => {
         expect(result.startedAt?.toISOString()).toBe(
             "2026-04-26T10:01:30.000Z",
         );
+    });
+});
+
+describe("reports stored from a wrong clock", () => {
+    const now = new Date("2026-04-26T10:00:00Z");
+    const ahead = {
+        status: "down" as const,
+        timestamp: new Date("2026-04-26T10:04:00Z"),
+        since: new Date("2026-04-26T10:04:00Z"),
+    };
+
+    it("accepts a current report after a future-dated one", () => {
+        expect(isOutdatedReport(ahead, now, now)).toBe(false);
+    });
+
+    it("still ignores a retried older report", () => {
+        const stored = {
+            status: "up" as const,
+            timestamp: new Date("2026-04-26T09:59:00Z"),
+        };
+        const older = new Date("2026-04-26T09:58:00Z");
+
+        expect(isOutdatedReport(stored, older, now)).toBe(true);
+        expect(isOutdatedReport(undefined, older, now)).toBe(false);
+    });
+
+    it("doesn't start an outage in the future", () => {
+        expect(
+            getWorkerStatusSince({ previous: ahead, status: "down", at: now }),
+        ).toEqual(now);
     });
 });
 
