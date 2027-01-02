@@ -11,6 +11,7 @@
         "packages/*"
     ],
     "scripts": {
+        "audit:mcp": "npx --yes agent-config-guard@0.1.2 scan .mcp.json --fail-on warning",
         "check": "pnpm run lint && pnpm run check-types && pnpm run test",
         "lint": "biome check .",
         "prepare": "husky || true",

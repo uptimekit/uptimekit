@@ -2,12 +2,12 @@
     "mcpServers": {
         "context7": {
             "command": "npx",
-            "args": ["-y", "@upstash/context7-mcp"],
+            "args": ["-y", "@upstash/context7-mcp@4.9.22"],
             "type": "stdio"
         },
         "shadcn": {
             "command": "npx",
-            "args": ["shadcn@latest", "mcp"],
+            "args": ["shadcn@4.24.2", "mcp"],
             "type": "stdio"
         },
         "better-auth": {
@@ -16,7 +16,7 @@
         },
         "next-devtools": {
             "command": "npx",
-            "args": ["-y", "next-devtools-mcp@latest"],
+            "args": ["-y", "next-devtools-mcp@0.4.2"],
             "type": "stdio"
         }
     }
