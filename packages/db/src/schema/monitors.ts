@@ -37,6 +37,8 @@ export const monitorGroup = pgTable(
     ],
 );
 
+export type IncidentQuorum = "all" | "majority" | "any";
+
 export const monitor = pgTable(
     "monitor",
     {
@@ -61,6 +63,11 @@ export const monitor = pgTable(
         incidentRecoveryDuration: integer("incident_recovery_duration")
             .default(0)
             .notNull(), // in seconds (recovery period)
+        // How many reporting workers must see the target down: 'all', 'majority' or 'any'
+        incidentQuorum: text("incident_quorum")
+            .$type<IncidentQuorum>()
+            .default("all")
+            .notNull(),
         publishIncidentToStatusPage: boolean("publish_incident_to_status_page")
             .default(false)
             .notNull(),

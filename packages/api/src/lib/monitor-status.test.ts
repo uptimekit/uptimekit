@@ -49,7 +49,7 @@ describe("aggregate monitor status", () => {
         });
 
         expect(result.status).toBe("down");
-        expect(result.allWorkersDownSince?.toISOString()).toBe(
+        expect(result.downSince?.toISOString()).toBe(
             "2026-04-26T10:00:05.000Z",
         );
         expect(result.lastCheck?.toISOString()).toBe(
@@ -79,7 +79,7 @@ describe("aggregate monitor status", () => {
         });
 
         expect(result.status).toBe("degraded");
-        expect(result.allWorkersDownSince).toBeNull();
+        expect(result.downSince).toBeNull();
         expect(result.statusReason).toBe(
             "worker-a is reporting down while worker-b is reporting up.",
         );
@@ -120,6 +120,56 @@ describe("aggregate monitor status", () => {
         });
 
         expect(result.status).toBe("maintenance");
+    });
+});
+
+describe("incident quorum", () => {
+    const at = (time: string) => new Date(`2026-04-26T${time}Z`);
+    const evaluate = (
+        incidentQuorum: "all" | "majority" | "any",
+        downSince: (string | null)[],
+    ) =>
+        getAggregateMonitorStatus({
+            configuredWorkerIds: downSince.map((_, index) => `w${index}`),
+            workerStatusById: toMap(
+                downSince.map((since, index) => [
+                    `w${index}`,
+                    {
+                        status: since ? "down" : "up",
+                        timestamp: at("10:10:00"),
+                        since: at(since ?? "09:00:00"),
+                    },
+                ]),
+            ),
+            incidentQuorum,
+        });
+
+    it.each([
+        ["any", ["10:01:00", null, null], "down"],
+        ["majority", ["10:01:00", null, null], "degraded"],
+        ["majority", ["10:01:00", "10:02:00", null], "down"],
+        ["majority", ["10:01:00", null], "degraded"],
+        ["majority", ["10:01:00"], "down"],
+        ["all", ["10:01:00", "10:02:00", null], "degraded"],
+        ["any", [null, null], "up"],
+    ] as const)("%s with %j is %s", (quorum, downSince, status) => {
+        expect(evaluate(quorum, [...downSince]).status).toBe(status);
+    });
+
+    it("dates the outage from the worker that completed the quorum", () => {
+        const downSince = ["10:05:00", "10:01:00", "10:03:00"];
+
+        expect(evaluate("any", downSince).downSince).toEqual(at("10:01:00"));
+        expect(evaluate("majority", downSince).downSince).toEqual(
+            at("10:03:00"),
+        );
+        expect(evaluate("all", downSince).downSince).toEqual(at("10:05:00"));
+    });
+
+    it("names the workers that still see it up", () => {
+        expect(
+            evaluate("majority", ["10:01:00", "10:02:00", null]).statusReason,
+        ).toBe("w0, w1 are reporting down while w2 is reporting up.");
     });
 });
 

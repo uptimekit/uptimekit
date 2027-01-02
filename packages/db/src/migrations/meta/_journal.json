@@ -302,6 +302,13 @@
             "when": 1798052430533,
             "tag": "0042_isolate_organizations",
             "breakpoints": true
+        },
+        {
+            "idx": 43,
+            "version": "7",
+            "when": 1798899280292,
+            "tag": "0043_incident_quorum",
+            "breakpoints": true
         }
     ]
 }

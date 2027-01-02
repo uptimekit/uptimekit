@@ -4,6 +4,11 @@ description: "Product updates and announcements"
 icon: "list"
 rss: true
 ---
+<Update label="January 2027" description="Unreleased">
+  - **Incident rule:** Each monitor now has an "Open an incident when" setting: most, every or any of its workers see it down. Before, every worker had to, so an outage in most regions only showed as degraded. New monitors, including ones created through the API or an import, use "most". **Upgrade note:** existing monitors keep "every", so check the ones with three or more workers.
+  - **Worker clocks:** A worker whose clock was a few minutes ahead could make the others look silent and open a false incident alone, and one whose clock was behind was not counted. Workers now follow the dashboard's clock, and the dashboard corrects results from older workers that run ahead.
+</Update>
+
 <Update label="December 2026" description="Unreleased">
   - **Beacon theme:** A new status page theme that leads with the worst incident, its latest update and its stage. Accent color, corners, typeface, backdrop, announcement, links and what the page shows are all settings. New status pages start with it.
   - **Upgrade note:** A database migration relabels old log lines like "Incident resolved by Sam", so Beacon can leave them out. The text itself does not change.

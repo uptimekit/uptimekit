@@ -924,6 +924,7 @@ async function processMonitorEventGroup(input: {
                       timing: monitorConfig,
                   }),
                   workerStatusById,
+                  incidentQuorum: monitorConfig.incidentQuorum,
                   isUnderMaintenance,
               }).status
             : undefined;
@@ -971,6 +972,7 @@ async function processMonitorEventGroup(input: {
         const aggregateStatus = getAggregateMonitorStatus({
             configuredWorkerIds: reportingWorkerIds,
             workerStatusById,
+            incidentQuorum: monitorConfig.incidentQuorum,
             isUnderMaintenance,
             workerLabels,
         });
@@ -1144,6 +1146,7 @@ async function processMonitorEventGroup(input: {
             eventTime,
             incidentPendingDurationSeconds:
                 monitorConfig.incidentPendingDuration,
+            incidentQuorum: monitorConfig.incidentQuorum,
             lastRecoveredAt,
             isUnderMaintenance,
             workerLabels,

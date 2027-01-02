@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import type { db } from "@uptimekit/db";
 import { monitorNotification } from "@uptimekit/db/schema/integrations";
-import { monitor } from "@uptimekit/db/schema/monitors";
+import { type IncidentQuorum, monitor } from "@uptimekit/db/schema/monitors";
 import { monitorTag } from "@uptimekit/db/schema/tags";
 
 type TransactionLike = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -21,6 +21,7 @@ export interface InsertMonitorInput {
     active: boolean;
     incidentPendingDuration: number;
     incidentRecoveryDuration: number;
+    incidentQuorum: IncidentQuorum;
     publishIncidentToStatusPage: boolean;
     tagIds: string[];
     notificationIds: string[];
@@ -49,6 +50,7 @@ export async function insertMonitor(
             pauseReason: null,
             incidentPendingDuration: input.incidentPendingDuration,
             incidentRecoveryDuration: input.incidentRecoveryDuration,
+            incidentQuorum: input.incidentQuorum,
             publishIncidentToStatusPage: input.publishIncidentToStatusPage,
         })
         .returning();

@@ -4,6 +4,9 @@ import type { MonitorEvent } from "./service";
 const MAX_ERROR_LENGTH = 2_000;
 // A future timestamp would outrank every real event in "latest status" queries forever.
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+// Older workers stamp events with their own clock. Running ahead, one would make
+// every other worker look silent and decide alone, so such events count as sent now.
+const TOLERATED_CLOCK_SKEW_MS = 5 * 1000;
 const optionalTiming = z.number().finite().nonnegative().optional();
 
 const monitorEventSchema = z.object({
@@ -20,6 +23,11 @@ const monitorEventSchema = z.object({
             (value) =>
                 new Date(value).getTime() <= Date.now() + MAX_CLOCK_SKEW_MS,
             { message: "Timestamp is in the future" },
+        )
+        .transform((value) =>
+            new Date(value).getTime() > Date.now() + TOLERATED_CLOCK_SKEW_MS
+                ? new Date().toISOString()
+                : value,
         ),
     statusCode: z.number().int().min(0).max(999).optional(),
     error: z

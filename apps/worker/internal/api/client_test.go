@@ -49,6 +49,30 @@ func TestHeartbeatRetriesTransientFailures(t *testing.T) {
 	}
 }
 
+func TestHeartbeatAlignsTimestampsWithDashboardClock(t *testing.T) {
+	t.Cleanup(func() { monitor.SetClockOffset(0) })
+
+	for _, skew := range []time.Duration{-10 * time.Minute, 0, 10 * time.Minute} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Date", time.Now().Add(skew).UTC().Format(http.TimeFormat))
+			_, _ = w.Write([]byte(`{"monitors":[]}`))
+		}))
+
+		if _, err := NewClient(server.URL, "test-key").Heartbeat(); err != nil {
+			t.Fatalf("Heartbeat() error = %v", err)
+		}
+		server.Close()
+
+		got, err := time.Parse(monitor.TimestampFormat, monitor.FormatTimestamp(time.Now()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if diff := time.Until(got) - skew; diff.Abs() > 2*time.Second {
+			t.Errorf("skew %v: timestamp is off by %v", skew, diff)
+		}
+	}
+}
+
 func TestPushEventsRetriesRetryableStatusCodes(t *testing.T) {
 	var attempts atomic.Int32
 

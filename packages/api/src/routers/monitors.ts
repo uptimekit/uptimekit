@@ -82,6 +82,7 @@ const MONITOR_TYPES = [
     "keyword",
     "instatus",
 ] as const;
+const incidentQuorumSchema = z.enum(["all", "majority", "any"]);
 const URL_MONITOR_TYPES = new Set(["http", "http-json", "keyword", "instatus"]);
 const EXTERNAL_COMPONENTS_CACHE_TTL_MS = 60_000;
 const EXTERNAL_COMPONENTS_CACHE_MAX_ENTRIES = 64;
@@ -719,6 +720,7 @@ export const monitorsRouter = {
                                 timeout: row.monitor.timeout,
                                 retries: row.monitor.retries,
                                 retryInterval: row.monitor.retryInterval,
+                                incidentQuorum: row.monitor.incidentQuorum,
                             })),
                         );
 
@@ -1036,6 +1038,7 @@ export const monitorsRouter = {
                     notificationIds: z.array(z.string()).optional(),
                     incidentPendingDuration: z.number().min(0).default(0),
                     incidentRecoveryDuration: z.number().min(0).default(0),
+                    incidentQuorum: incidentQuorumSchema.default("majority"),
                     publishIncidentToStatusPage: z.boolean().default(true),
                 }),
             ).refine(hasRequiredWorkers, {
@@ -1094,6 +1097,7 @@ export const monitorsRouter = {
                     active: true,
                     incidentPendingDuration: input.incidentPendingDuration,
                     incidentRecoveryDuration: input.incidentRecoveryDuration,
+                    incidentQuorum: input.incidentQuorum,
                     publishIncidentToStatusPage:
                         input.publishIncidentToStatusPage,
                     tagIds: input.tags ?? [],
@@ -1311,6 +1315,8 @@ export const monitorsRouter = {
                     notificationIds: z.array(z.string()).optional(),
                     incidentPendingDuration: z.number().min(0).default(0),
                     incidentRecoveryDuration: z.number().min(0).default(0),
+                    // No default: clients that don't know it must not reset it.
+                    incidentQuorum: incidentQuorumSchema.optional(),
                     publishIncidentToStatusPage: z.boolean().default(false),
                     active: z.boolean().default(true),
                 }),
@@ -1385,6 +1391,7 @@ export const monitorsRouter = {
                         incidentPendingDuration: input.incidentPendingDuration,
                         incidentRecoveryDuration:
                             input.incidentRecoveryDuration,
+                        incidentQuorum: input.incidentQuorum,
                         publishIncidentToStatusPage:
                             input.publishIncidentToStatusPage,
                         active: input.active,
@@ -1662,6 +1669,7 @@ export const monitorsRouter = {
                         timeout: found.monitor.timeout,
                         retries: found.monitor.retries,
                         retryInterval: found.monitor.retryInterval,
+                        incidentQuorum: found.monitor.incidentQuorum,
                     }),
                 ),
             ]);

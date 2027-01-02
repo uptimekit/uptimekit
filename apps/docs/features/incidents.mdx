@@ -41,6 +41,24 @@ A typical incident flow might look like:
   You can move between states as needed. For example, if an issue recurs during the Monitoring phase, you can move back to Acknowledged or Investigating.
 </Info>
 
+## Automatic Incidents
+
+UptimeKit opens an incident by itself when enough workers see a monitor down. Set how many with **Open an incident when** in the monitor's settings:
+
+| Setting | An incident opens when | Use it for |
+|---------|------------------------|------------|
+| **Most workers see it down** | More than half of the workers report down | Most monitors. One worker with a bad network can't alert you, and one that still gets through can't hide an outage. |
+| **Every worker sees it down** | All workers report down | Targets where only a full outage matters |
+| **Any worker sees it down** | One worker reports down | Targets that must work from every region |
+
+With one or two workers, "most" and "every" mean the same. Until the rule is met, a monitor that only some workers see down is shown as **Degraded**.
+
+Workers that stopped reporting are not counted, so a dead worker can't hold back an alert. The confirmation period starts when the last worker the rule needs goes down. An incident resolves once all reporting workers see the monitor up again.
+
+<Info>
+  New monitors use "Most workers see it down". Monitors created before this setting existed keep "Every worker sees it down" until you change them.
+</Info>
+
 ## Creating Incidents Manually
 
 <Steps>

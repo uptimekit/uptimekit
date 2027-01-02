@@ -1,6 +1,9 @@
 package monitor
 
-import "time"
+import (
+	"sync/atomic"
+	"time"
+)
 
 // Monitor is the interface that all monitor types must implement.
 // Each monitor type (HTTP, TCP, ICMP, etc.) implements this interface.
@@ -99,9 +102,23 @@ type Result struct {
 // second stay distinct.
 const TimestampFormat = "2006-01-02T15:04:05.000Z07:00"
 
-// FormatTimestamp renders t in UTC using TimestampFormat.
+// minClockOffset ignores differences the one-second precision of HTTP dates can cause.
+const minClockOffset = 2 * time.Second
+
+var clockOffset atomic.Int64
+
+// SetClockOffset stores how far the dashboard's clock is ahead of this one.
+// Results of different workers are compared by time, so they need one clock.
+func SetClockOffset(offset time.Duration) {
+	if offset.Abs() < minClockOffset {
+		offset = 0
+	}
+	clockOffset.Store(int64(offset))
+}
+
+// FormatTimestamp renders t on the dashboard's clock, in UTC, using TimestampFormat.
 func FormatTimestamp(t time.Time) string {
-	return t.UTC().Format(TimestampFormat)
+	return t.Add(time.Duration(clockOffset.Load())).UTC().Format(TimestampFormat)
 }
 
 // Status constants

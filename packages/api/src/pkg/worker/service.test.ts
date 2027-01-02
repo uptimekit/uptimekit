@@ -35,7 +35,7 @@ describe("worker automatic incident gating", () => {
         });
 
         expect(result.eligible).toBe(true);
-        expect(result.allWorkersDownSince?.toISOString()).toBe(
+        expect(result.downSince?.toISOString()).toBe(
             "2026-04-26T10:00:00.000Z",
         );
     });
@@ -65,7 +65,7 @@ describe("worker automatic incident gating", () => {
         expect(result.reason).toBe(
             "worker-a is reporting down while worker-b is reporting up.",
         );
-        expect(result.allWorkersDownSince).toBeNull();
+        expect(result.downSince).toBeNull();
     });
 
     it("does not open before every assigned worker is down", () => {
@@ -94,7 +94,7 @@ describe("worker automatic incident gating", () => {
 
         expect(beforeFinalFailure.eligible).toBe(false);
         expect(beforeFinalFailure.triggerStatus).toBeNull();
-        expect(beforeFinalFailure.allWorkersDownSince).toBeNull();
+        expect(beforeFinalFailure.downSince).toBeNull();
 
         workerStatusById.set("worker-c", {
             status: "down",
@@ -111,7 +111,7 @@ describe("worker automatic incident gating", () => {
 
         expect(afterFinalFailure.eligible).toBe(true);
         expect(afterFinalFailure.triggerStatus).toBe("down");
-        expect(afterFinalFailure.allWorkersDownSince?.toISOString()).toBe(
+        expect(afterFinalFailure.downSince?.toISOString()).toBe(
             "2026-04-26T10:00:45.000Z",
         );
     });
@@ -155,7 +155,7 @@ describe("worker automatic incident gating", () => {
         });
 
         expect(tooEarly.eligible).toBe(false);
-        expect(tooEarly.allWorkersDownSince?.toISOString()).toBe(
+        expect(tooEarly.downSince?.toISOString()).toBe(
             "2026-04-26T10:00:25.000Z",
         );
 

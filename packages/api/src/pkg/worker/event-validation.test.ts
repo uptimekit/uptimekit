@@ -35,6 +35,19 @@ describe("parseWorkerEvents", () => {
         expect(events[0]?.location).toBe("worker-1");
     });
 
+    it("treats events from a clock that runs ahead as sent now", () => {
+        const ahead = new Date(Date.now() + 4 * 60_000).toISOString();
+        const { events } = parseWorkerEvents(
+            [valid, { ...valid, timestamp: ahead }],
+            "worker-1",
+        );
+
+        expect(events[0]?.timestamp).toBe(valid.timestamp);
+        expect(
+            new Date(events[1]?.timestamp ?? ahead).getTime(),
+        ).toBeLessThanOrEqual(Date.now());
+    });
+
     it("truncates oversized error messages", () => {
         const { events } = parseWorkerEvents(
             [{ ...valid, status: "down", error: "x".repeat(10_000) }],
